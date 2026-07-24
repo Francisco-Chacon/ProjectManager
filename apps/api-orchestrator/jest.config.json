@@ -1,0 +1,19 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testRegex": ".*\\.(spec|test)\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "collectCoverageFrom": ["src/**/*.(t|j)s", "!src/main.ts"],
+  "coverageDirectory": "./coverage",
+  "testEnvironment": "node",
+  "testTimeout": 120000,
+  "setupFiles": ["<rootDir>/test/jest-setup.ts"],
+  "moduleNameMapper": {
+    "^@/(.*)$": "<rootDir>/src/$1",
+    "^@inverai/contracts$": "<rootDir>/../../packages/contracts/src",
+    "^@inverai/domain$": "<rootDir>/../../packages/domain/src",
+    "^@inverai/authorization$": "<rootDir>/../../packages/authorization/src"
+  }
+}

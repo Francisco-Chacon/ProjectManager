@@ -1,0 +1,698 @@
+# =============================================================================
+# InverAI Platform — Docker Compose (LOCAL DEVELOPMENT ONLY)
+# =============================================================================
+#
+# ESTE ARCHIVO ES EXCLUSIVO PARA DESARROLLO LOCAL Y PRUEBAS.
+# NO DESPLEGAR EN PRODUCCIÓN.
+#
+# Secretos: definidos en archivos .env (gitignored). Ver .env.example para
+# valores de referencia. Nunca commitear secretos reales.
+#
+# Redes (5 redes aisladas según spec):
+#   exposicion  — reverse-proxy + web (única con puertos al host)
+#   aplicacion  — api-orchestrator, hermes-agent (sin puertos públicos)
+#   ejecucion   — pi-worker, sandboxes, graphify-job, skillopt-job
+#   conocimiento — codebase-memory-mcp, RAG
+#   datos       — PostgreSQL, Redis, MinIO (privada, backups)
+# =============================================================================
+
+# ─── REDES ────────────────────────────────────────────────────────────────────
+networks:
+  exposicion:
+    name: inverai_exposicion
+    driver: bridge
+  aplicacion:
+    name: inverai_aplicacion
+    driver: bridge
+    internal: false
+  ejecucion:
+    name: inverai_ejecucion
+    driver: bridge
+    internal: true
+  conocimiento:
+    name: inverai_conocimiento
+    driver: bridge
+    internal: true
+  datos:
+    name: inverai_datos
+    driver: bridge
+    internal: true
+
+# ─── VOLÚMENES ────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    name: inverai_postgres_data
+  redis_data:
+    name: inverai_redis_data
+  minio_data:
+    name: inverai_minio_data
+  mcp_indices:
+    name: inverai_mcp_indices
+  workspace_temp:
+    name: inverai_workspace_temp
+  grafana_data:
+    name: inverai_grafana_data
+
+# ─── SERVICIOS ────────────────────────────────────────────────────────────────
+services:
+
+  # ── REVERSE-PROXY ───────────────────────────────────────────────────────────
+  reverse-proxy:
+    image: traefik:v3.2.0
+    container_name: inverai-reverse-proxy
+    networks:
+      - exposicion
+      - aplicacion
+    ports:
+      - "80:80"
+      - "443:443"
+    command:
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=inverai_exposicion"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--log.level=DEBUG"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.inverai.local`)"
+      - "traefik.http.routers.dashboard.service=api@internal"
+
+  # ── WEB (Next.js Frontend) ─────────────────────────────────────────────────
+  web:
+    image: inverai/web:dev
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile.dev
+    container_name: inverai-web
+    networks:
+      - exposicion
+    expose:
+      - "3000"
+    environment:
+      - NODE_ENV=development
+      - API_UPSTREAM_URL=http://api-orchestrator:4000
+    env_file:
+      - ../../apps/web/.env.local
+    depends_on:
+      api-orchestrator:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.web.rule=Host(`${DOMAIN:-inverai.local}`)"
+      - "traefik.http.routers.web.entrypoints=web"
+      - "traefik.http.services.web.loadbalancer.server.port=3000"
+
+  # ── API-ORCHESTRATOR (NestJS Backend) ───────────────────────────────────────
+  api-orchestrator:
+    image: inverai/api-orchestrator:dev
+    build:
+      context: ../..
+      dockerfile: apps/api-orchestrator/Dockerfile.dev
+    container_name: inverai-api-orchestrator
+    networks:
+      - aplicacion
+      - datos
+      - conocimiento
+    expose:
+      - "4000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - GITHUB_APP_ID=${GITHUB_APP_ID}
+      - GITHUB_APP_PRIVATE_KEY=${GITHUB_APP_PRIVATE_KEY}
+      - OPENCODE_EXEC_URL=http://opencode-runtime:7070
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    env_file:
+      - ../../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ── HERMES-AGENT ────────────────────────────────────────────────────────────
+  hermes-agent:
+    image: inverai/hermes-agent:dev
+    build:
+      context: ../..
+      dockerfile: services/hermes-agent/Dockerfile.dev
+    container_name: inverai-hermes-agent
+    user: "1000:1000"
+    networks:
+      - aplicacion
+      - ejecucion
+      - conocimiento
+    expose:
+      - "5001"
+    environment:
+      - NODE_ENV=development
+      - API_ORCHESTRATOR_URL=http://api-orchestrator:4000
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - HERMES_WORKSPACE=/workspace
+    env_file:
+      - ../../.env
+    volumes:
+      - workspace_temp:/workspace
+    tmpfs:
+      - /tmp:exec,size=256M
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      api-orchestrator:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5001/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ── DOCKER-SOCKET-PROXY ─────────────────────────────────────────────────────
+  # Filtra las llamadas a la API de Docker para minimizar privilegios.
+  # El sandbox-manager NO tiene acceso directo al socket.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: inverai-docker-socket-proxy
+    networks:
+      - ejecucion
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      CONTAINERS: 1  # allow container list/inspect/create/start/stop
+      NETWORKS: 1   # allow network inspect
+      IMAGES: 1     # allow image list/pull
+      INFO: 1       # allow /info
+      POST: 1       # allow POST (create containers, etc.)
+      HEALTH: 1     # allow health checks
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:2375/version"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── SANDBOX-MANAGER ──────────────────────────────────────────────────────────
+  sandbox-manager:
+    image: inverai/sandbox-manager:dev
+    build:
+      context: ../..
+      dockerfile: services/sandbox-manager/Dockerfile.dev
+    container_name: inverai-sandbox-manager
+    networks:
+      - ejecucion
+      - aplicacion
+    expose:
+      - "3001"
+    environment:
+      - NODE_ENV=development
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+    labels:
+      - "inverai.component=sandbox-manager"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health', (r) => { process.exit(r.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      docker-socket-proxy:
+        condition: service_healthy
+
+  # ── PI-WORKER ───────────────────────────────────────────────────────────────
+  pi-worker:
+    image: inverai/pi-worker:dev
+    build:
+      context: ../..
+      dockerfile: services/pi-worker/Dockerfile.dev
+    container_name: inverai-pi-worker
+    user: "1000:1000"
+    networks:
+      - ejecucion
+    expose:
+      - "5002"
+    environment:
+      - NODE_ENV=development
+      - PI_WORKSPACE=/workspace
+    volumes:
+      - workspace_temp:/workspace
+    tmpfs:
+      - /tmp:exec,size=256M
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "1"
+
+  # ── OPENCODE-RUNTIME ─────────────────────────────────────────────────
+  opencode-runtime:
+    image: inverai/opencode-runtime:dev
+    build:
+      context: ../..
+      dockerfile: services/opencode-runtime/Dockerfile.dev
+    container_name: inverai-opencode-runtime
+    networks:
+      - aplicacion
+      - ejecucion
+    expose:
+      - "7070"
+    environment:
+      - PORT=7070
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+    depends_on:
+      docker-socket-proxy:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "1"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7070/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── CODEBASE-MEMORY-MCP ─────────────────────────────────────────────────────
+  codebase-memory-mcp:
+    image: inverai/codebase-memory-mcp:dev
+    build:
+      context: ../..
+      dockerfile: services/codebase-memory-mcp/Dockerfile.dev
+    container_name: inverai-codebase-memory-mcp
+    user: "1000:1000"
+    networks:
+      - conocimiento
+    expose:
+      - "5003"
+    environment:
+      - NODE_ENV=development
+      - MCP_INDICES_PATH=/indices
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    env_file:
+      - ../../.env
+    volumes:
+      - mcp_indices:/indices
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5003/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── GRAPHIFY-JOB (batch) ────────────────────────────────────────────────────
+  graphify-job:
+    image: inverai/graphify-job:dev
+    build:
+      context: ../..
+      dockerfile: jobs/graphify-job/src/Dockerfile
+    container_name: inverai-graphify-job
+    user: "1000:1000"
+    profiles:
+      - batch
+    networks:
+      - ejecucion
+      - conocimiento
+      - datos
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - ../../.env
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "1"
+
+  # ── SKILLOPT-JOB (batch) ────────────────────────────────────────────────────
+  skillopt-job:
+    image: inverai/skillopt-job:dev
+    build:
+      context: ../..
+      dockerfile: jobs/skillopt-job/src/Dockerfile
+    container_name: inverai-skillopt-job
+    user: "1000:1000"
+    profiles:
+      - batch
+    networks:
+      - ejecucion
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - workspace_temp:/workspace
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "1"
+
+  # ── POSTGRES (PostgreSQL + pgvector) ────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: inverai-postgres
+    networks:
+      - datos
+    # Puertos comentados — expuestos solo en docker-compose.override.yml
+    # para herramientas de desarrollo local (DBeaver, psql, etc.).
+    # ports:
+    #   - "5432:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-inverai}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-inverai_dev}
+      - POSTGRES_DB=${POSTGRES_DB:-inverai}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inverai} -d ${POSTGRES_DB:-inverai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── REDIS ───────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: inverai-redis
+    networks:
+      - datos
+    # Puertos comentados — expuestos solo en docker-compose.override.yml
+    # ports:
+    #   - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # ── MINIO (Object Storage) ──────────────────────────────────────────────────
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    container_name: inverai-minio
+    networks:
+      - datos
+    # Puertos comentados — expuestos solo en docker-compose.override.yml
+    # ports:
+    #   - "9000:9000"
+    #   - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── PROMETHEUS ───────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: inverai-prometheus
+    networks:
+      - datos
+      - aplicacion
+      - ejecucion
+      - conocimiento
+      - exposicion
+    expose:
+      - "9090"
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerting-rules.yml:/etc/prometheus/alerting-rules.yml:ro
+      - ../monitoring/alertmanager.yml:/etc/prometheus/alertmanager.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── ALERTMANAGER ──────────────────────────────────────────────────────────────
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: inverai-alertmanager
+    networks:
+      - datos
+    expose:
+      - "9093"
+    volumes:
+      - ../monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+      - "--web.listen-address=:9093"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── GRAFANA (Monitoring Dashboards) ─────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: inverai-grafana
+    networks:
+      - exposicion
+      - datos
+    expose:
+      - "3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../monitoring/grafana-provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../monitoring/grafana-provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── NODE-EXPORTER (Infrastructure metrics) ─────────────────────────────────
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: inverai-node-exporter
+    networks:
+      - exposicion
+    expose:
+      - "9100"
+    command:
+      - "--path.rootfs=/host"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    volumes:
+      - /:/host:ro,rslave
+    pid: host
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9100/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── POSTGRES-EXPORTER ───────────────────────────────────────────────────────
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: inverai-postgres-exporter
+    networks:
+      - datos
+    expose:
+      - "9187"
+    environment:
+      - DATA_SOURCE_NAME=postgresql://${POSTGRES_USER:-inverai}:${POSTGRES_PASSWORD:-inverai_dev}@postgres:5432/${POSTGRES_DB:-inverai}?sslmode=disable
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9187/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── MINIO-INIT (crea bucket inicial) ────────────────────────────────────────
+  minio-init:
+    image: minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    container_name: inverai-minio-init
+    networks:
+      - datos
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    entrypoint: >
+      /bin/sh -c "
+      echo 'Esperando a MinIO...';
+      until mc alias set inverai-minio http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} 2>/dev/null; do
+        sleep 2;
+      done;
+      mc mb --ignore-existing inverai-minio/inverai-dev;
+      mc anonymous set private inverai-minio/inverai-dev;
+      echo 'Bucket inverai-dev listo.';
+      exit 0;
+      "
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "1"

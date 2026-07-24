@@ -1,0 +1,70 @@
+import { Controller, Get, Post, Patch, Param, Body } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { PrismaService } from "../../common/database/prisma.service";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
+import type { Prisma } from "@prisma/client";
+
+@ApiTags("Skills")
+@Controller("skills")
+@Roles("Administrador", "Root")
+export class SkillController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get()
+  async findAll(@CurrentUser("organizationId") orgId: string) {
+    return this.prisma.skill.findMany({ where: { organizationId: orgId } });
+  }
+
+  @Post()
+  async create(
+    @CurrentUser("organizationId") orgId: string,
+    @CurrentUser("id") userId: string,
+    @Body() dto: { name: string; description: string; tools?: string[]; permissions?: string[]; source?: string; sourceUrl?: string; sourceCommit?: string },
+  ) {
+    return this.prisma.skill.create({
+      data: {
+        organizationId: orgId,
+        name: dto.name,
+        description: dto.description,
+        tools: (dto.tools ?? []) as Prisma.InputJsonValue,
+        permissions: (dto.permissions ?? []) as Prisma.InputJsonValue,
+        source: dto.source ?? null,
+        sourceUrl: dto.sourceUrl ?? null,
+        sourceCommit: dto.sourceCommit ?? null,
+        status: "draft",
+        createdBy: userId,
+      },
+    });
+  }
+
+  @Get(":id")
+  async findOne(@Param("id") id: string, @CurrentUser("organizationId") orgId: string) {
+    return this.prisma.skill.findFirst({ where: { id, organizationId: orgId } });
+  }
+
+  @Patch(":id")
+  async update(@Param("id") id: string, @CurrentUser("organizationId") orgId: string, @Body() dto: Record<string, unknown>) {
+    return this.prisma.skill.update({ where: { id }, data: dto });
+  }
+
+  @Post(":id/review")
+  async submitReview(@Param("id") id: string, @CurrentUser("organizationId") _orgId: string) {
+    return this.prisma.skill.update({ where: { id }, data: { status: "review" } });
+  }
+
+  @Post(":id/approve")
+  async approve(@Param("id") id: string, @CurrentUser("organizationId") _orgId: string, @CurrentUser("id") userId: string) {
+    return this.prisma.skill.update({ where: { id }, data: { status: "approved", approvedBy: userId } });
+  }
+
+  @Post(":id/disable")
+  async disable(@Param("id") id: string, @CurrentUser("organizationId") _orgId: string) {
+    return this.prisma.skill.update({ where: { id }, data: { status: "disabled" } });
+  }
+
+  @Post(":id/archive")
+  async archive(@Param("id") id: string, @CurrentUser("organizationId") _orgId: string) {
+    return this.prisma.skill.update({ where: { id }, data: { status: "archived" } });
+  }
+}

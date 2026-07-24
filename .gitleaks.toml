@@ -1,0 +1,35 @@
+# InverAI — Gitleaks Configuration
+# Paths and patterns to exclude from secret scanning.
+
+[allowlist]
+  description = "Allowlist for InverAI repo"
+
+  paths = [
+    # Test fixtures and mocks
+    "(.*/)?__snapshots__/",
+    "(.*/)?fixtures/",
+    "(.*/)?mocks/",
+    "(.*/)?test/.*fixtures",
+
+    # Generated or vendored files
+    "(.*/)?pnpm-lock.yaml",
+    "(.*/)?yarn.lock",
+    "(.*/)?package-lock.json",
+    "(.*/)?dist/",
+
+    # Documentation examples (non-sensitive)
+    "docs/security/",
+    ".env.example",
+
+    # Build artifacts
+    "(.*/)?\.next/",
+    "(.*/)?coverage/",
+  ]
+
+  regexes = [
+    # Test values and placeholders
+    (?i)placeholder,
+    (?i)your-key-here,
+    (?i)changeme,
+    (?i)your_.*_here,
+  ]

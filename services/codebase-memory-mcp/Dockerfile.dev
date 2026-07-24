@@ -1,0 +1,12 @@
+FROM node:20-alpine
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9 --activate
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json tsconfig.base.json ./
+COPY services/codebase-memory-mcp/package.json services/codebase-memory-mcp/
+RUN pnpm install --frozen-lockfile
+COPY . .
+ENV NODE_ENV=development
+EXPOSE 5003
+USER 1000:1000
+CMD ["sh", "-c", "cd services/codebase-memory-mcp && pnpm build && node dist/index.js"]

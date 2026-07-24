@@ -1,0 +1,50 @@
+rules:
+  - id: no-hardcoded-secrets
+    pattern-either:
+      - pattern: process.env["$VAR"]
+      - pattern: process.env.$VAR
+    message: Use SecretManagerPort instead of direct env access
+    severity: WARNING
+    languages: [ts]
+    paths:
+      exclude:
+        - "*.spec.ts"
+        - "*.test.ts"
+        - ".eslintrc*"
+        - "**/node_modules/**"
+        - "infra/database/prisma/seed.ts"
+
+  - id: no-console-log
+    pattern: console.log(...)
+    message: Use Logger from @nestjs/common instead of console.log
+    severity: WARNING
+    languages: [ts]
+    paths:
+      exclude:
+        - "*.spec.ts"
+        - "*.test.ts"
+        - "**/node_modules/**"
+        - "infra/database/prisma/seed.ts"
+
+  - id: no-eval
+    pattern: eval(...)
+    message: eval is prohibited for security reasons
+    severity: ERROR
+    languages: [ts]
+    paths:
+      exclude:
+        - "**/node_modules/**"
+
+  - id: no-sql-injection
+    patterns:
+      - pattern: $db.$queryRawUnsafe(...)
+      - pattern-not-inside: |
+          $db.$queryRawUnsafe($SQL, ...)
+    message: Use parameterized queries to prevent SQL injection
+    severity: ERROR
+    languages: [ts]
+    paths:
+      exclude:
+        - "*.spec.ts"
+        - "*.test.ts"
+        - "**/node_modules/**"

@@ -1,0 +1,22 @@
+{
+  "name": "@inverai/domain",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Domain entities, value objects, aggregates, and state machines for the InverAI platform",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "tsx --test src/**/*.test.ts",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@inverai/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@inverai/eslint-config": "workspace:*",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3"
+  }
+}

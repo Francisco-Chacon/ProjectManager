@@ -1,0 +1,24 @@
+{
+  "name": "@inverai/opencode-runtime",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@inverai/contracts": "workspace:*",
+    "@inverai/sandbox-manager": "workspace:*",
+    "dockerode": "4.0.5"
+  },
+  "devDependencies": {
+    "@types/dockerode": "3.3.36",
+    "@types/node": "22.10.5",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3"
+  }
+}

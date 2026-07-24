@@ -1,0 +1,100 @@
+# =============================================================================
+# InverAI — Security Policy Enforcement
+# =============================================================================
+# Thresholds and rules for security tools in CI.
+# Changes to this file require security review.
+# =============================================================================
+
+# ── Gitleaks ────────────────────────────────────────────────────────────────
+gitleaks:
+  enabled: true
+  block_on: []  # e.g., ["high", "critical"] — empty = warn only
+  allowlist:
+    paths:
+      - __snapshots__
+      - fixtures
+      - mocks
+      - pnpm-lock.yaml
+      - "*.lock"
+      - dist
+      - docs/security
+      - .env.example
+      - .next
+      - coverage
+      - .trivyignore
+    regexes:
+      - placeholder
+      - your-key-here
+      - changeme
+      - your_.*_here
+
+# ── Semgrep ─────────────────────────────────────────────────────────────────
+semgrep:
+  enabled: true
+  block_on: []  # "error" = block on any error-level finding
+  config: p/typescript
+  custom_rules:
+    - id: no-hardcoded-secrets
+      severity: warning
+    - id: no-console-log
+      severity: warning
+    - id: no-eval
+      severity: error
+    - id: no-sql-injection
+      severity: error
+  exclude:
+    - "*.spec.ts"
+    - "*.test.ts"
+    - "*.eslintrc*"
+    - node_modules
+    - infra/database/prisma/seed.ts
+
+# ── Trivy ───────────────────────────────────────────────────────────────────
+trivy:
+  enabled: true
+  block_on: []  # "CRITICAL", "HIGH" — empty = warn only
+  ignore_unfixed: true
+  severity: "CRITICAL,HIGH"
+  scan_types:
+    - fs       # filesystem scan
+    - config   # Dockerfile/IaC scan
+
+# ── Syft ────────────────────────────────────────────────────────────────────
+syft:
+  enabled: true
+  format: spdx-json
+  output: sbom.spdx.json
+
+# ── Grype ───────────────────────────────────────────────────────────────────
+grype:
+  enabled: true
+  block_on: []  # "high", "critical" — empty = warn only
+  only_fixed: true
+  severity_cutoff: high
+
+# ── SBOM ────────────────────────────────────────────────────────────────────
+sbom:
+  required: true
+  format: spdx-json
+  retention_days: 90
+
+# ── Supply chain ────────────────────────────────────────────────────────────
+supply_chain:
+  lockfile_required: true
+  images_pinned: true
+  pnpm_frozen_lockfile: true
+  license_check:
+    enabled: true
+    restricted:
+      - GPL-2.0-only
+      - GPL-3.0-only
+      - AGPL-3.0-only
+      - LGPL-2.1-only
+      - LGPL-3.0-only
+    prohibited:
+      - BUSL-1.1
+      - SSPL-1.0
+      - Elastic-2.0
+      - RSAL-1.0
+      - CC-BY-NC-*
+      - Prosperity-3.0

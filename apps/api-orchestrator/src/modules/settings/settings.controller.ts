@@ -1,0 +1,47 @@
+import { Controller, Get, Post, Body, Query, HttpCode, HttpStatus } from "@nestjs/common";
+import { ApiTags, ApiOperation } from "@nestjs/swagger";
+import { SettingsService } from "./settings.service";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+
+@ApiTags("Settings")
+@Controller("admin/settings")
+export class SettingsController {
+  constructor(private readonly service: SettingsService) {}
+
+  @Get()
+  @ApiOperation({ summary: "Get all settings for the organization" })
+  async getAll(
+    @CurrentUser("organizationId") orgId: string,
+    @Query("group") group?: string,
+  ) {
+    return this.service.getAll(orgId, group);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Update settings for a group" })
+  async updateGroup(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() body: { group: string; values: Record<string, string> },
+  ) {
+    return this.service.updateGroup(orgId, body.group, body.values);
+  }
+
+  @Post("seed")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Seed default settings for the organization" })
+  async seedDefaults(@CurrentUser("organizationId") orgId: string) {
+    await this.service.seedDefaults(orgId);
+    return this.service.getAll(orgId);
+  }
+
+  @Post("test-email")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Send a test email using configured SMTP settings" })
+  async testEmail(
+    @CurrentUser("organizationId") orgId: string,
+    @Body("to") to: string,
+  ) {
+    return this.service.sendTestEmail(orgId, to);
+  }
+}

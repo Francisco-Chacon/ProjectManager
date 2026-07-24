@@ -1,0 +1,49 @@
+# =============================================================================
+# InverAI — Dependency License Policy
+# =============================================================================
+# This policy defines which software licenses are allowed, restricted, or
+# prohibited in InverAI dependencies. Used by CI license-check job to
+# flag violations.
+#
+# HOW TO USE:
+#   1. Run: pnpm licenses list --json | node scripts/audit-licenses.mjs
+#   2. CI runs automatically on push/PR to main and feature/*
+# =============================================================================
+
+allowed:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - Unlicense
+  - CC0-1.0
+  - Python-2.0
+  - MPL-2.0
+  - (MIT AND CC-BY-3.0)
+  - BSD
+
+restricted:
+  # Allow only with explicit review and recorded justification in infra/security/license-exceptions.md
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - LGPL-2.1-only
+  - LGPL-2.1-or-later
+  - LGPL-3.0-only
+  - LGPL-3.0-or-later
+
+prohibited:
+  - BUSL-1.1
+  - SSPL-1.0
+  - Elastic-2.0
+  - RSAL-1.0
+  - CC-BY-NC-*  # Non-commercial — incompatible with commercial use
+  - Prosperity-3.0
+
+# Dependencies permanently exempted with justification.
+# NEVER add an exception without ADR or security review.
+exceptions: []

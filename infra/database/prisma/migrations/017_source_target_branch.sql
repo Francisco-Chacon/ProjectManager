@@ -1,0 +1,2 @@
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source_branch TEXT;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_branch TEXT;

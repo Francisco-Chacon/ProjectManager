@@ -1,0 +1,24 @@
+{
+  "name": "@inverai/github-adapter",
+  "version": "0.0.1",
+  "private": true,
+  "description": "GitHub integration adapter for InverAI platform — GitHub App via Octokit",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "lint": "eslint src/",
+    "test": "tsx --test src/**/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@inverai/contracts": "workspace:*",
+    "@octokit/auth-app": "^6.1.0",
+    "octokit": "^3.2.0"
+  },
+  "devDependencies": {
+    "@inverai/eslint-config": "workspace:*",
+    "typescript": "5.7.3"
+  }
+}

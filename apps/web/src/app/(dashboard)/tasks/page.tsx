@@ -1,0 +1,257 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
+import {
+  Plus,
+  CheckSquare,
+  RotateCw,
+  Clock,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
+import { useTasks, useCreateTask } from "@/hooks/use-tasks";
+import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
+
+const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+  queued: "outline",
+  preparing: "outline",
+  running: "default",
+  validating: "default",
+  delivering: "default",
+  success: "secondary",
+  failed: "destructive",
+  cancelled: "outline",
+};
+
+const statusLabel: Record<string, string> = {
+  queued: "En cola",
+  preparing: "Preparando",
+  running: "Ejecutando",
+  validating: "Validando",
+  delivering: "Entregando",
+  success: "Éxito",
+  failed: "Fallido",
+  cancelled: "Cancelado",
+};
+
+const typeLabel: Record<string, string> = {
+  maintenance: "Modificación",
+  scaffolding: "Nuevo proyecto",
+};
+
+const FILTER_TABS = [
+  { value: "all", label: "Todos" },
+  { value: "queued", label: "En cola" },
+  { value: "running", label: "Ejecutando" },
+  { value: "validating", label: "Validando" },
+  { value: "success", label: "Éxito" },
+  { value: "failed", label: "Fallido" },
+];
+
+export default function TasksPage() {
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+
+  const { data: tasks, isLoading, isError, refetch } = useTasks(
+    statusFilter !== "all" ? { status: statusFilter } : undefined
+  );
+  const createTask = useCreateTask();
+
+  const StatusIcon = ({ status }: { status: string }) => {
+    switch (status) {
+      case "queued":
+        return <Clock className="h-4 w-4" />;
+      case "preparing":
+      case "running":
+      case "validating":
+      case "delivering":
+        return <Loader2 className="h-4 w-4 animate-spin" />;
+      case "success":
+        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+      case "failed":
+        return <XCircle className="h-4 w-4 text-red-500" />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Tareas</h1>
+          <p className="text-sm text-muted-foreground">Seguimiento de tareas de desarrollo</p>
+        </div>
+        <Button onClick={() => setShowCreateDialog(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Nueva tarea
+        </Button>
+      </div>
+
+      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <TabsList className="w-full overflow-x-auto">
+          {FILTER_TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value} className="text-xs">
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {statusFilter === "all" ? "Todas las tareas" : statusLabel[statusFilter] ?? `Filtro: ${statusFilter}`}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
+            </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <CheckSquare className="h-12 w-12 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">Error al cargar tareas</p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                <RotateCw className="mr-2 h-4 w-4" />
+                Reintentar
+              </Button>
+            </div>
+          ) : !tasks || tasks.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <CheckSquare className="h-12 w-12 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">
+                {statusFilter !== "all"
+                  ? `No hay tareas en estado "${statusLabel[statusFilter] ?? statusFilter}"`
+                  : "No hay tareas aún"}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setShowCreateDialog(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Crear primera tarea
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              {/* Desktop table */}
+              <table className="w-full text-sm hidden md:table">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="pb-3 font-medium text-muted-foreground">ID</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Tipo</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Requerimiento</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Repositorio</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Estado</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Progreso</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.map((task) => (
+                    <tr key={task.id} className="border-b last:border-0">
+                      <td className="py-3">
+                        <Link
+                          href={`/tasks/${task.id}`}
+                          className="font-mono text-primary hover:underline"
+                        >
+                          {task.id}
+                        </Link>
+                      </td>
+                      <td className="py-3">
+                        <Badge variant="outline" className="text-xs">
+                          {typeLabel[task.type] ?? task.type}
+                        </Badge>
+                      </td>
+                      <td className="py-3 max-w-[200px] truncate">
+                        {task.requirementTitle || "-"}
+                      </td>
+                      <td className="py-3">
+                        <span className="font-mono text-xs">
+                          {task.repositoryName || "-"}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-1.5">
+                          <StatusIcon status={task.status} />
+                          <Badge variant={statusVariant[task.status] ?? "outline"}>
+                            {statusLabel[task.status] ?? task.status}
+                          </Badge>
+                        </div>
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-2 max-w-[120px]">
+                          <Progress value={task.progress} className="h-1.5" />
+                          <span className="text-xs text-muted-foreground">
+                            {task.progress}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 text-muted-foreground text-xs">
+                        {new Date(task.createdAt).toLocaleDateString("es-AR")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Mobile cards */}
+              <div className="space-y-3 md:hidden">
+                {tasks.map((task) => (
+                  <Link key={task.id} href={`/tasks/${task.id}`}>
+                    <Card className="hover:bg-accent/50 transition-colors">
+                      <CardContent className="pt-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-sm text-primary">
+                            {task.id}
+                          </span>
+                          <Badge variant={statusVariant[task.status] ?? "outline"}>
+                            {statusLabel[task.status] ?? task.status}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusIcon status={task.status} />
+                          <Badge variant="outline" className="text-xs">
+                            {typeLabel[task.type] ?? task.type}
+                          </Badge>
+                        </div>
+                        {task.requirementTitle && (
+                          <p className="text-sm truncate">{task.requirementTitle}</p>
+                        )}
+                        <div className="flex items-center gap-2">
+                          <Progress value={task.progress} className="h-1.5 flex-1" />
+                          <span className="text-xs text-muted-foreground">
+                            {task.progress}%
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <CreateTaskDialog
+        open={showCreateDialog}
+        onOpenChange={setShowCreateDialog}
+        onSubmit={async (data) => {
+          await createTask.mutateAsync(data);
+          setShowCreateDialog(false);
+        }}
+        isSubmitting={createTask.isPending}
+      />
+    </div>
+  );
+}

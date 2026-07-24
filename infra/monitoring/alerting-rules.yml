@@ -1,0 +1,143 @@
+groups:
+  - name: inverai_alerts
+    interval: 30s
+    rules:
+      - alert: HighProviderErrorRate
+        expr: rate(inverai_provider_errors_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          component: ai-providers
+        annotations:
+          summary: "Provider error rate exceeds 10%"
+          description: "The error rate across AI providers is {{ $value | humanize }}/s over the last 5 minutes."
+
+      - alert: BudgetExceeded
+        expr: inverai_cost_per_requirement_cents > 5000
+        for: 1m
+        labels:
+          severity: critical
+          component: costs
+        annotations:
+          summary: "Cost per requirement exceeded $50"
+          description: "Organization {{ $labels.organization_id }} has a cost of {{ $value }} cents per requirement."
+
+      - alert: SecurityIncidentDetected
+        expr: rate(inverai_security_incidents_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: security
+        annotations:
+          summary: "Security incident detected"
+          description: "Incident type: {{ $labels.incident_type }} in organization {{ $labels.organization_id }}."
+
+      - alert: PermissionViolation
+        expr: rate(inverai_permission_incidents_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: authorization
+        annotations:
+          summary: "Permission violation detected"
+          description: "Resource: {{ $labels.resource_type }}, Action: {{ $labels.action }} in organization {{ $labels.organization_id }}."
+
+      - alert: HighTaskBlockRate
+        expr: inverai_blocked_tasks > 5
+        for: 10m
+        labels:
+          severity: warning
+          component: tasks
+        annotations:
+          summary: "High number of blocked tasks"
+          description: "{{ $value }} tasks are currently blocked in organization {{ $labels.organization_id }}."
+
+      - alert: LowRAGPrecision
+        expr: inverai_rag_precision < 0.25
+        for: 15m
+        labels:
+          severity: warning
+          component: rag
+        annotations:
+          summary: "RAG precision below 25%"
+          description: "RAG precision is at {{ $value }} in organization {{ $labels.organization_id }}."
+
+      - alert: HighProviderLatency
+        expr: histogram_quantile(0.95, rate(inverai_provider_latency_seconds_bucket[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: ai-providers
+        annotations:
+          summary: "Provider P95 latency exceeds 10s"
+          description: "Provider {{ $labels.provider }} has P95 latency of {{ $value }}s for operation {{ $labels.operation }}."
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: infrastructure
+        annotations:
+          summary: "Service {{ $labels.service }} is down"
+          description: "{{ $labels.service }} on {{ $labels.network }} network has been unreachable for 2 minutes."
+
+      - alert: HighFallbackRate
+        expr: rate(inverai_fallback_total[15m]) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: ai-providers
+        annotations:
+          summary: "Elevated fallback rate"
+          description: "{{ $value }}/s fallbacks from {{ $labels.from_provider }} to {{ $labels.to_provider }} due to {{ $labels.reason }}."
+
+      - alert: ScaffoldingFailure
+        expr: rate(inverai_scaffolding_total{outcome!="success"}[1h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: scaffolding
+        annotations:
+          summary: "Scaffolding failures detected"
+          description: "{{ $value }}/s scaffolding failures with outcome {{ $labels.outcome }} in organization {{ $labels.organization_id }}."
+
+      - alert: HighQueueDepth
+        expr: inverai_queue_depth > 100
+        for: 10m
+        labels:
+          severity: warning
+          component: jobs
+        annotations:
+          summary: "Queue depth exceeds 100"
+          description: "Queue {{ $labels.queue_name }} has {{ $value }} pending jobs in organization {{ $labels.organization_id }}."
+
+      - alert: MemoryUsageHigh
+        expr: inverai_memory_usage_mb > 1024
+        for: 30m
+        labels:
+          severity: info
+          component: memory
+        annotations:
+          summary: "Memory usage exceeds 1GB"
+          description: "{{ $labels.memory_type }} memory usage is {{ $value }}MB in organization {{ $labels.organization_id }}."
+
+      - alert: StorageUsageHigh
+        expr: inverai_storage_usage_mb > 5120
+        for: 1h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: "Storage usage exceeds 5GB"
+          description: "{{ $labels.storage_type }} storage is at {{ $value }}MB in organization {{ $labels.organization_id }}."
+
+      - alert: SandboxExcessiveUsage
+        expr: histogram_quantile(0.95, rate(inverai_sandbox_resource_usage_bucket{resource="duration_seconds"}[15m])) > 600
+        for: 5m
+        labels:
+          severity: warning
+          component: sandbox
+        annotations:
+          summary: "Sandbox P95 duration exceeds 10m"
+          description: "Sandbox {{ $labels.resource }} P95 is {{ $value }} in organization {{ $labels.organization_id }}."

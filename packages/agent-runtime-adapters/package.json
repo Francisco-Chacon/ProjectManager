@@ -1,0 +1,22 @@
+{
+  "name": "@inverai/agent-runtime-adapters",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Agent runtime adapters for InverAI platform",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "test": "tsx --test src/**/*.test.ts",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@inverai/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@inverai/eslint-config": "workspace:*",
+    "typescript": "5.7.3"
+  }
+}

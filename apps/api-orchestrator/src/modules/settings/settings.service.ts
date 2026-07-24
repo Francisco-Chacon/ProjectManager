@@ -1,0 +1,243 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../../common/database/prisma.service";
+import { CryptoService } from "../../common/crypto.service";
+
+@Injectable()
+export class SettingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+  ) {}
+
+  async getAll(orgId: string, group?: string) {
+    const where: any = { organizationId: orgId };
+    if (group) where.group = group;
+    const settings = await this.prisma.systemSetting.findMany({
+      where,
+      orderBy: { group: "asc" },
+    });
+    return settings.map((s) => ({
+      ...s,
+      value: s.isSensitive ? "••••••••" : s.value,
+    }));
+  }
+
+  async getRawValue(
+    orgId: string,
+    group: string,
+    key: string,
+  ): Promise<string | null> {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: {
+        organizationId_group_key: { organizationId: orgId, group, key },
+      },
+    });
+    if (!setting) return null;
+    if (setting.isSensitive && setting.encryptedValue) {
+      return this.crypto.decrypt(setting.encryptedValue);
+    }
+    return setting.value;
+  }
+
+  async _isSensitive(orgId: string, group: string, key: string): Promise<boolean> {
+    const existing = await this.prisma.systemSetting.findUnique({
+      where: { organizationId_group_key: { organizationId: orgId, group, key } },
+      select: { isSensitive: true },
+    });
+    return existing?.isSensitive ?? false;
+  }
+
+  async updateGroup(
+    orgId: string,
+    group: string,
+    values: Record<string, string>,
+  ) {
+    const results = [];
+    for (const [key, value] of Object.entries(values)) {
+      if (value.match(/^[••]+$/)) continue;
+
+      const sensitive = await this._isSensitive(orgId, group, key);
+      const data: any = {};
+      if (sensitive) {
+        data.encryptedValue = this.crypto.encrypt(value);
+        data.value = "••••••••";
+      } else {
+        data.value = value;
+      }
+
+      const setting = await this.prisma.systemSetting.upsert({
+        where: {
+          organizationId_group_key: { organizationId: orgId, group, key },
+        },
+        update: data,
+        create: {
+          organizationId: orgId,
+          group,
+          key,
+          value: sensitive ? "••••••••" : value,
+          encryptedValue: sensitive ? this.crypto.encrypt(value) : undefined,
+          type: "string",
+        },
+      });
+      results.push(setting);
+    }
+    return results;
+  }
+
+  async seedDefaults(orgId: string) {
+    const defaults = [
+      {
+        group: "email",
+        key: "host",
+        value: "",
+        label: "Servidor SMTP",
+        type: "string",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "port",
+        value: "587",
+        label: "Puerto",
+        type: "number",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "username",
+        value: "",
+        label: "Usuario",
+        type: "string",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "password",
+        value: "",
+        label: "Contraseña",
+        type: "string",
+        isSensitive: true,
+      },
+      {
+        group: "email",
+        key: "from_name",
+        value: "InverAI Platform",
+        label: "Nombre remitente",
+        type: "string",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "from_email",
+        value: "",
+        label: "Email remitente",
+        type: "string",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "ssl",
+        value: "true",
+        label: "SSL",
+        type: "boolean",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "tls",
+        value: "true",
+        label: "TLS",
+        type: "boolean",
+        isSensitive: false,
+      },
+      {
+        group: "email",
+        key: "auth",
+        value: "true",
+        label: "Autenticación",
+        type: "boolean",
+        isSensitive: false,
+      },
+      {
+        group: "api_keys",
+        key: "openrouter_key",
+        value: "",
+        label: "OpenRouter API Key",
+        type: "string",
+        isSensitive: true,
+      },
+      {
+        group: "api_keys",
+        key: "openai_key",
+        value: "",
+        label: "OpenAI API Key",
+        type: "string",
+        isSensitive: true,
+      },
+      {
+        group: "api_keys",
+        key: "github_app_id",
+        value: "",
+        label: "GitHub App ID",
+        type: "string",
+        isSensitive: false,
+      },
+      {
+        group: "api_keys",
+        key: "github_private_key",
+        value: "",
+        label: "GitHub Private Key",
+        type: "string",
+        isSensitive: true,
+      },
+    ];
+
+    for (const d of defaults) {
+      await this.prisma.systemSetting.upsert({
+        where: {
+          organizationId_group_key: {
+            organizationId: orgId,
+            group: d.group,
+            key: d.key,
+          },
+        },
+        update: {},
+        create: { organizationId: orgId, ...d },
+      });
+    }
+  }
+
+  async sendTestEmail(orgId: string, to: string) {
+    const host = await this.getRawValue(orgId, "email", "host");
+    const port = await this.getRawValue(orgId, "email", "port");
+    const user = await this.getRawValue(orgId, "email", "username");
+    const pass = await this.getRawValue(orgId, "email", "password");
+    const fromName = await this.getRawValue(orgId, "email", "from_name");
+    const fromEmail = await this.getRawValue(orgId, "email", "from_email");
+    const ssl = await this.getRawValue(orgId, "email", "ssl");
+    const auth = await this.getRawValue(orgId, "email", "auth");
+
+    if (!host || !port || !user || !pass) {
+      throw new Error(
+        "SMTP not configured. Set host, port, username, and password.",
+      );
+    }
+
+    const { default: nodemailer } = await import("nodemailer");
+    const transporter = nodemailer.createTransport({
+      host,
+      port: parseInt(port),
+      secure: ssl === "true",
+      auth: auth === "true" ? { user, pass } : undefined,
+    });
+
+    await transporter.sendMail({
+      from: `"${fromName || "InverAI"}" <${fromEmail || user}>`,
+      to,
+      subject: "InverAI — Test Email",
+      html: "<h1>InverAI Platform</h1><p>Email de prueba enviado correctamente.</p>",
+    });
+
+    return { success: true, message: `Test email sent to ${to}` };
+  }
+}

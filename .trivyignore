@@ -1,0 +1,5 @@
+# InverAI — Trivy vulnerability ignore list
+# Only for CVEs confirmed as false positives or accepted risks.
+
+# Example:
+# CVE-2023-XXXXX - False positive in dev dependency

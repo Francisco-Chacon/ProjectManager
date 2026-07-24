@@ -1,0 +1,10 @@
+FROM node:20-alpine
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9 --activate
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json tsconfig.base.json ./
+COPY apps/api-orchestrator/package.json apps/api-orchestrator/tsconfig.json apps/api-orchestrator/tsconfig.build.json apps/api-orchestrator/nest-cli.json apps/api-orchestrator/.swcrc ./apps/api-orchestrator/
+RUN pnpm install --frozen-lockfile
+COPY . .
+EXPOSE 4000
+CMD ["sh", "-c", "cd apps/api-orchestrator && npx prisma generate --schema=../../infra/database/prisma/schema.prisma && pnpm start:dev"]

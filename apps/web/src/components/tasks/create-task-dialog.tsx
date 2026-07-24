@@ -1,0 +1,370 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChevronLeft, ChevronRight, Check, AlertTriangle } from "lucide-react";
+import { useRequirements } from "@/hooks/use-requirements";
+import { useRepositories } from "@/hooks/use-repositories";
+
+const STEPS = [
+  { key: "requirement", label: "Requerimiento" },
+  { key: "repository", label: "Repositorio" },
+  { key: "type", label: "Tipo de tarea" },
+  { key: "review", label: "Revisar" },
+  { key: "confirm", label: "Confirmar" },
+];
+
+interface CreateTaskDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (data: {
+    requirementId: string;
+    repositoryId: string;
+    type: "maintenance" | "scaffolding";
+    plan?: string;
+  }) => void;
+  isSubmitting: boolean;
+}
+
+export function CreateTaskDialog({
+  open,
+  onOpenChange,
+  onSubmit,
+  isSubmitting,
+}: CreateTaskDialogProps) {
+  const [step, setStep] = useState(0);
+  const [selectedReqId, setSelectedReqId] = useState<string>("");
+  const [selectedRepoId, setSelectedRepoId] = useState<string>("");
+  const [taskType, setTaskType] = useState<"maintenance" | "scaffolding">("maintenance");
+  const [plan, setPlan] = useState("");
+
+  const { data: requirements, isLoading: reqsLoading } = useRequirements();
+  const { data: repositories, isLoading: reposLoading } = useRepositories();
+
+  const approvedReqs = requirements?.filter(
+    (r) => r.status === "approved"
+  );
+  const activeRepos = repositories?.filter(
+    (r) => r.status === "active"
+  );
+
+  const selectedReq = requirements?.find((r) => r.id === selectedReqId);
+  const selectedRepo = repositories?.find((r) => r.id === selectedRepoId);
+
+  const reset = () => {
+    setStep(0);
+    setSelectedReqId("");
+    setSelectedRepoId("");
+    setTaskType("maintenance");
+    setPlan("");
+  };
+
+  const handleClose = (open: boolean) => {
+    if (!open) reset();
+    onOpenChange(open);
+  };
+
+  const canProceed = () => {
+    switch (step) {
+      case 0:
+        return !!selectedReqId;
+      case 1:
+        return !!selectedRepoId;
+      case 2:
+        return true;
+      case 3:
+        return true;
+      default:
+        return true;
+    }
+  };
+
+  const handleSubmit = () => {
+    onSubmit({
+      requirementId: selectedReqId,
+      repositoryId: selectedRepoId,
+      type: taskType,
+      plan: plan || undefined,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Nueva tarea</DialogTitle>
+          <DialogDescription>
+            Configura los parámetros para ejecutar una nueva tarea de desarrollo
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-2 py-2">
+          {STEPS.map((s, i) => (
+            <div key={s.key} className="flex items-center gap-1">
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium ${
+                  i < step
+                    ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
+                    : i === step
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {i < step ? <Check className="h-4 w-4" /> : i + 1}
+              </div>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                {s.label}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="min-h-[200px]">
+          {step === 0 && (
+            <div className="space-y-4">
+              <Label>Selecciona un requerimiento aprobado</Label>
+              {reqsLoading ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : !approvedReqs || approvedReqs.length === 0 ? (
+                <div className="rounded-lg border-2 border-dashed p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No hay requerimientos aprobados disponibles.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {approvedReqs.map((req) => (
+                    <button
+                      key={req.id}
+                      className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                        selectedReqId === req.id
+                          ? "border-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={() => setSelectedReqId(req.id)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {req.id}
+                        </span>
+                        <Badge variant="outline" className="text-xs">
+                          {req.priority === "critical"
+                            ? "Crítica"
+                            : req.priority === "high"
+                              ? "Alta"
+                              : req.priority === "medium"
+                                ? "Media"
+                                : "Baja"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm font-medium">{req.title}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-2">
+                        {req.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="space-y-4">
+              <Label>Selecciona un repositorio autorizado</Label>
+              {reposLoading ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : !activeRepos || activeRepos.length === 0 ? (
+                <div className="rounded-lg border-2 border-dashed p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No hay repositorios activos disponibles.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {activeRepos.map((repo) => (
+                    <button
+                      key={repo.id}
+                      className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                        selectedRepoId === repo.id
+                          ? "border-primary bg-primary/5"
+                          : ""
+                      }`}
+                      onClick={() => setSelectedRepoId(repo.id)}
+                    >
+                      <p className="font-mono text-sm">{repo.fullPath}</p>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{repo.projectName}</span>
+                        <span>·</span>
+                        <span>{repo.defaultBranch}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-4">
+              <Label>Tipo de tarea</Label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  className={`rounded-lg border p-4 text-left transition-colors hover:bg-accent ${
+                    taskType === "maintenance"
+                      ? "border-primary bg-primary/5"
+                      : ""
+                  }`}
+                  onClick={() => setTaskType("maintenance")}
+                >
+                  <p className="font-medium text-sm">Modificación</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Modifica un proyecto existente. El agente creará una rama con
+                    los cambios.
+                  </p>
+                </button>
+                <button
+                  className={`rounded-lg border p-4 text-left transition-colors hover:bg-accent ${
+                    taskType === "scaffolding"
+                      ? "border-primary bg-primary/5"
+                      : ""
+                  }`}
+                  onClick={() => setTaskType("scaffolding")}
+                >
+                  <p className="font-medium text-sm">Proyecto nuevo</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Genera un proyecto nuevo desde cero en un repositorio vacío.
+                  </p>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
+              <Label>Revisión del plan</Label>
+
+              {selectedReq && (
+                <div className="rounded-lg border p-4 space-y-3">
+                  <div>
+                    <span className="text-xs text-muted-foreground">Requerimiento</span>
+                    <p className="text-sm font-medium">{selectedReq.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedReq.description.slice(0, 200)}
+                      {selectedReq.description.length > 200 ? "..." : ""}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span className="text-xs text-muted-foreground">Repositorio</span>
+                    <p className="text-sm font-mono">{selectedRepo?.fullPath}</p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <span className="text-xs text-muted-foreground">Tipo</span>
+                      <Badge variant="outline" className="ml-1">
+                        {taskType === "maintenance" ? "Modificación" : "Proyecto nuevo"}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="plan" className="text-xs">
+                      Notas del plan (opcional)
+                    </Label>
+                    <Textarea
+                      id="plan"
+                      className="mt-1"
+                      rows={3}
+                      value={plan}
+                      onChange={(e) => setPlan(e.target.value)}
+                      placeholder="Instrucciones adicionales para el agente..."
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                <span className="text-sm font-medium">Confirmar ejecución</span>
+              </div>
+
+              <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-950">
+                <p className="text-sm">
+                  Se creará una tarea para{" "}
+                  <strong>{selectedReq?.title}</strong> en{" "}
+                  <span className="font-mono">{selectedRepo?.fullPath}</span>.
+                </p>
+                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                  <li>· El agente creará una rama de trabajo</li>
+                  <li>· Se ejecutarán pruebas automáticas</li>
+                  <li>· Se generará un Pull Request para revisión</li>
+                  <li>· Se registrarán costos y métricas</li>
+                </ul>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Costo estimado:{" "}
+                <span className="font-medium">
+                  {taskType === "maintenance" ? "$0.05 - $0.50" : "$0.10 - $2.00"}
+                </span>{" "}
+                (dependiendo del modelo y complejidad)
+              </p>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <div className="flex items-center justify-between w-full">
+            <Button
+              variant="ghost"
+              onClick={() => setStep(Math.max(0, step - 1))}
+              disabled={step === 0}
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Anterior
+            </Button>
+
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => handleClose(false)}>
+                Cancelar
+              </Button>
+              {step < 4 ? (
+                <Button onClick={() => setStep(step + 1)} disabled={!canProceed()}>
+                  Siguiente
+                  <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              ) : (
+                <Button onClick={handleSubmit} disabled={isSubmitting}>
+                  {isSubmitting ? "Creando tarea..." : "Ejecutar tarea"}
+                </Button>
+              )}
+            </div>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

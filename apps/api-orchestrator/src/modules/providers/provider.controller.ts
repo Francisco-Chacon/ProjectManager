@@ -1,0 +1,115 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from "@nestjs/common";
+import { ApiTags, ApiOperation } from "@nestjs/swagger";
+import { ProviderService } from "./provider.service";
+import { SettingsService } from "../settings/settings.service";
+import { PrismaService } from "../../common/database/prisma.service";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { CreateProviderDto, UpdateProviderDto } from "./dto/create-provider.dto";
+
+@ApiTags("Providers")
+@Controller("providers")
+@Roles("Administrador", "Root")
+export class ProviderController {
+  constructor(
+    private readonly providerService: ProviderService,
+    private readonly settingsService: SettingsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Post()
+  @ApiOperation({ summary: "Create a provider" })
+  create(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() dto: CreateProviderDto,
+  ) {
+    return this.providerService.create(orgId, dto.name, dto.baseUrl, dto.apiKey, dto.config);
+  }
+
+  @Get()
+  @ApiOperation({ summary: "List all providers" })
+  findAll(@CurrentUser("organizationId") orgId: string) {
+    return this.providerService.findAll(orgId);
+  }
+
+  @Get("discover-models")
+  @ApiOperation({ summary: "Discover available models from a provider's API" })
+  async discoverModels(
+    @CurrentUser("organizationId") orgId: string,
+    @Query("provider") provider: string,
+  ) {
+    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", `${provider}_key`);
+    if (!apiKey) {
+      return { error: "API key no configurada. Agregala en Ajustes → API Keys." };
+    }
+
+    // OpenRouter is the unified gateway
+    const url = "https://openrouter.ai/api/v1/models";
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const data = (await response.json()) as { data?: any[] };
+
+    return (data.data || []).map((m: any) => ({
+      id: m.id,
+      name: m.name || m.id,
+      contextLength: m.context_length,
+      pricing: m.pricing,
+    }));
+  }
+
+  @Get("keys")
+  async listKeys(@CurrentUser("organizationId") orgId: string) {
+    const settings = await this.prisma.systemSetting.findMany({
+      where: { organizationId: orgId, group: "api_keys" },
+    });
+    return settings.map((s) => ({
+      id: s.id, key: s.key, label: s.label || s.key,
+      provider: s.key.replace(/_key$/, ""),
+      hasValue: !!s.value, isSensitive: s.isSensitive,
+    }));
+  }
+
+  @Post("keys")
+  async addKey(@CurrentUser("organizationId") orgId: string, @Body() dto: { provider: string; label: string; key: string }) {
+    const settingKey = `${dto.provider}_key`;
+    await this.prisma.systemSetting.upsert({
+      where: { organizationId_group_key: { organizationId: orgId, group: "api_keys", key: settingKey } },
+      update: { value: dto.key, label: dto.label },
+      create: { organizationId: orgId, group: "api_keys", key: settingKey, value: dto.key, label: dto.label, type: "string", isSensitive: true },
+    });
+    return { ok: true, provider: dto.provider };
+  }
+
+  @Delete("keys/:key")
+  async deleteKey(@CurrentUser("organizationId") orgId: string, @Param("key") key: string) {
+    await this.prisma.systemSetting.deleteMany({ where: { organizationId: orgId, group: "api_keys", key } });
+    return { ok: true };
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "Get a provider by ID" })
+  findOne(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+  ) {
+    return this.providerService.findOne(id, orgId);
+  }
+
+  @Patch(":id")
+  @ApiOperation({ summary: "Update a provider" })
+  update(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+    @Body() dto: UpdateProviderDto,
+  ) {
+    return this.providerService.update(id, orgId, dto as Record<string, unknown>);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Disable a provider" })
+  remove(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+  ) {
+    return this.providerService.remove(id, orgId);
+  }
+}

@@ -1,0 +1,656 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Extension required for pgvector ──────────────────────────
+// CREATE EXTENSION IF NOT EXISTS vector;
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  plan      String   @default("free")
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users          User[]
+  projects       Project[]
+  repositories   Repository[]
+  conversations  Conversation[]
+  requirements   Requirement[]
+  tasks          Task[]
+  skills         Skill[]
+  auditEvents    AuditEvent[]
+  memories       Memory[]
+  documents      Document[]
+  budgets        Budget[]
+  providers        Provider[]
+  retrievalEvents  RetrievalEvent[]
+  deletionProofs   DeletionProof[]
+  userProviderKeys UserProviderKey[]
+  providerBlocks   ProviderBlock[]
+
+  @@map("organizations")
+}
+
+model User {
+  id                  String   @id @default(uuid())
+  organizationId      String   @map("organization_id")
+  email               String   @unique
+  name                String?
+  avatarUrl           String?  @map("avatar_url")
+  passwordHash        String?  @map("password_hash")
+  mustChangePassword  Boolean   @default(true) @map("must_change_password")
+  tokenVersion        Int       @default(0) @map("token_version")
+  tempPasswordExpiresAt DateTime? @map("temp_password_expires_at")
+  roles               Json      @default("[]")
+  settings            Json      @default("{}")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  organization    Organization       @relation(fields: [organizationId], references: [id])
+  conversations   Conversation[]
+  requirements   Requirement[]
+  userRepositories UserRepository[]
+  userProviderKeys UserProviderKey[]
+  providerBlocks   ProviderBlock[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Project {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  name           String
+  slug           String
+  description    String?
+  status         String   @default("active")
+  config         Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization  Organization    @relation(fields: [organizationId], references: [id])
+  repositories  Repository[]
+  requirements  Requirement[]
+  tasks         Task[]
+  memories      Memory[]
+  documents     Document[]
+  conversations Conversation[]
+
+  @@unique([organizationId, slug])
+  @@map("projects")
+}
+
+model Repository {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String   @map("project_id")
+  githubId       Int      @map("github_id")
+  fullName       String   @map("full_name")
+  url            String
+  defaultBranch  String   @default("main") @map("default_branch")
+  isAuthorized   Boolean  @default(false) @map("is_authorized")
+  platform       String   @default("github")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization    Organization       @relation(fields: [organizationId], references: [id])
+  project         Project            @relation(fields: [projectId], references: [id])
+  tasks           Task[]
+  pullRequests    PullRequest[]
+  userRepositories UserRepository[]
+
+  @@unique([organizationId, fullName])
+  @@map("repositories")
+}
+
+model Conversation {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String?  @map("project_id")
+  userId         String   @map("user_id")
+  title          String?
+  model          String?  @default("openai/gpt-4o")
+  status         String   @default("active")
+  correlationId  String?  @map("correlation_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  project      Project?     @relation(fields: [projectId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+  messages     Message[]
+  requirements Requirement[]
+
+  @@index([organizationId, userId])
+  @@index([organizationId, status])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  role           String
+  content        String   @db.Text
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  attachments  Attachment[]
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+model Attachment {
+  id             String   @id @default(uuid())
+  messageId      String   @map("message_id")
+  fileName       String   @map("file_name")
+  mimeType       String   @map("mime_type")
+  size           Int
+  storageKey     String   @map("storage_key")
+  hash           String?
+  classification String   @default("internal")
+  status         String   @default("uploading")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id])
+
+  @@map("attachments")
+}
+
+model Requirement {
+  id                 String    @id @default(uuid())
+  organizationId     String    @map("organization_id")
+  projectId          String?   @map("project_id")
+  conversationId     String    @map("conversation_id")
+  title              String
+  description        String    @db.Text
+  scope              String?   @db.Text
+  acceptanceCriteria Json      @default("[]") @map("acceptance_criteria")
+  priority           String    @default("medium")
+  impact             String?
+  status             String    @default("draft")
+  version            Int       @default(1)
+  linkedIssue        Int?      @map("linked_issue")
+  linkedIssueUrl     String?   @map("linked_issue_url")
+  createdBy          String    @map("created_by")
+  approvedBy         String?   @map("approved_by")
+  approvedAt         DateTime? @map("approved_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  project        Project?      @relation(fields: [projectId], references: [id])
+  conversation   Conversation  @relation(fields: [conversationId], references: [id])
+  createdByUser  User          @relation(fields: [createdBy], references: [id])
+  tasks          Task[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, createdBy])
+  @@map("requirements")
+}
+
+model Task {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  projectId      String    @map("project_id")
+  repositoryId   String    @map("repository_id")
+  requirementId  String?   @map("requirement_id")
+  type           String    @default("modification")
+  status         String    @default("queued")
+  branch         String?
+  sourceBranch   String?   @map("source_branch")
+  targetBranch   String?   @map("target_branch")
+  baseCommit     String?   @map("base_commit")
+  plan           Json?
+  config         Json      @default("{}")
+  limits         Json      @default("{}")
+  correlationId  String    @map("correlation_id")
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  project      Project      @relation(fields: [projectId], references: [id])
+  repository   Repository   @relation(fields: [repositoryId], references: [id])
+  requirement  Requirement? @relation(fields: [requirementId], references: [id])
+  agentRuns    AgentRun[]
+  pullRequests PullRequest[]
+
+  @@index([organizationId, status])
+  @@map("tasks")
+}
+
+model AgentRun {
+  id               String    @id @default(uuid())
+  taskId           String    @map("task_id")
+  runId            String    @map("run_id")
+  agentType        String    @map("agent_type")
+  model            String
+  skills           Json      @default("[]")
+  tools            Json      @default("[]")
+  promptTokens     Int       @default(0) @map("prompt_tokens")
+  completionTokens Int       @default(0) @map("completion_tokens")
+  totalTokens      Int       @default(0) @map("total_tokens")
+  cost             Decimal   @default(0) @db.Decimal(10, 6)
+  status           String    @default("running")
+  startedAt        DateTime  @default(now()) @map("started_at")
+  finishedAt       DateTime? @map("finished_at")
+  checkpoint       Json?     @map("checkpoint")
+  artifacts        Json      @default("[]")
+  error            String?   @db.Text
+
+  task        Task         @relation(fields: [taskId], references: [id])
+  toolCalls   ToolCall[]
+  memoryLinks MemoryLink[]
+
+  @@index([taskId])
+  @@map("agent_runs")
+}
+
+model ToolCall {
+  id         String   @id @default(uuid())
+  agentRunId String   @map("agent_run_id")
+  toolName   String   @map("tool_name")
+  input      Json
+  output     Json?
+  status     String   @default("success")
+  durationMs Int      @default(0) @map("duration_ms")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  agentRun AgentRun @relation(fields: [agentRunId], references: [id])
+
+  @@map("tool_calls")
+}
+
+model PullRequest {
+  id             String    @id @default(uuid())
+  taskId         String    @map("task_id")
+  repositoryId   String    @map("repository_id")
+  githubPrNumber Int       @map("github_pr_number")
+  title          String
+  body           String    @db.Text
+  branch         String
+  baseBranch     String    @map("base_branch")
+  files          Json      @default("[]")
+  checksStatus   String?   @map("checks_status")
+  status         String    @default("open")
+  url            String
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  task       Task       @relation(fields: [taskId], references: [id])
+  repository Repository @relation(fields: [repositoryId], references: [id])
+
+  @@index([repositoryId])
+  @@index([taskId])
+  @@map("pull_requests")
+}
+
+model Memory {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  projectId      String    @map("project_id")
+  repositoryId   String?   @map("repository_id")
+  type           String
+  title          String
+  content        String    @db.Text
+  source         String?
+  sourceVersion  String?   @map("source_version")
+  author         String?
+  classification String    @default("internal") @map("data_classification")
+  confidence     String    @default("medium")
+  status         String    @default("captured")
+  version        Int       @default(1)
+  expiresAt      DateTime? @map("expires_at")
+  searchText     String?   @map("search_text")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  embedding Unsupported("vector(1536)")?
+
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+  project         Project          @relation(fields: [projectId], references: [id])
+  memoryLinks     MemoryLink[]
+  retrievalEvents RetrievalEvent[]
+
+  @@index([organizationId, projectId, type])
+  @@map("memories")
+}
+
+model MemoryLink {
+  id         String   @id @default(uuid())
+  memoryId   String   @map("memory_id")
+  agentRunId String   @map("agent_run_id")
+  wasUseful  Boolean? @map("was_useful")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  memory   Memory   @relation(fields: [memoryId], references: [id])
+  agentRun AgentRun @relation(fields: [agentRunId], references: [id])
+
+  @@index([memoryId])
+  @@index([agentRunId])
+  @@map("memory_links")
+}
+
+model RetrievalEvent {
+  id            String   @id @default(uuid())
+  memoryId      String   @map("memory_id")
+  organizationId String  @map("organization_id")
+  query         String?
+  context       String?
+  relevanceScore Float?  @map("relevance_score")
+  wasUseful     Boolean? @map("was_useful")
+  source        String?  @default("retrieve")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  memory Memory @relation(fields: [memoryId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([memoryId])
+  @@index([organizationId])
+  @@index([createdAt])
+  @@map("retrieval_events")
+}
+
+model DeletionProof {
+  id             String   @id @default(uuid())
+  resourceType   String   @map("resource_type")
+  resourceId     String   @map("resource_id")
+  organizationId String   @map("organization_id")
+  contentHash    String   @map("content_hash")
+  deletedAt      DateTime @default(now()) @map("deleted_at")
+  deletionKey    String   @map("deletion_key")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([resourceType, resourceId])
+  @@index([organizationId])
+  @@map("deletion_proofs")
+}
+
+model Document {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String   @map("project_id")
+  fileName       String   @map("file_name")
+  mimeType       String   @map("mime_type")
+  size           Int
+  storageKey     String   @map("storage_key")
+  hash           String?
+  classification String   @default("internal")
+  status         String   @default("pending")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  project      Project         @relation(fields: [projectId], references: [id])
+  chunks       DocumentChunk[]
+
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id         String   @id @default(uuid())
+  documentId String   @map("document_id")
+  sequence   Int
+  content    String   @db.Text
+  metadata   Json     @default("{}")
+  checksum   String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  embedding Unsupported("vector(1536)")?
+
+  document Document @relation(fields: [documentId], references: [id])
+
+  @@map("document_chunks")
+}
+
+model Skill {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  name           String
+  description    String    @db.Text
+  version        Int       @default(1)
+  source         String?
+  sourceUrl      String?   @map("source_url")
+  sourceCommit   String?   @map("source_commit")
+  status         String    @default("draft")
+  tools          Json      @default("[]")
+  permissions    Json      @default("[]")
+  createdBy      String?   @map("created_by")
+  reviewedBy     String?   @map("reviewed_by")
+  approvedBy     String?   @map("approved_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("skills")
+}
+
+model ComponentRegistry {
+  id                  String    @id @default(uuid())
+  name                String
+  repositoryUrl       String    @map("repository_url")
+  license             String?
+  versionOrCommit     String    @map("version_or_commit")
+  hash                String?
+  maintainer          String?
+  status              String    @default("pending")
+  reviewDate          DateTime? @map("review_date")
+  vulnerabilityStatus String?   @map("vulnerability_status")
+  updateMechanism     String?   @map("update_mechanism")
+  rollbackStrategy    String?   @map("rollback_strategy")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@map("component_registry")
+}
+
+model AuditEvent {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String?  @map("project_id")
+  taskId         String?  @map("task_id")
+  runId          String?  @map("run_id")
+  userId         String?  @map("user_id")
+  action         String
+  resourceType   String   @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  oldValue       Json?    @map("old_value")
+  newValue       Json?    @map("new_value")
+  metadata       Json     @default("{}")
+  correlationId  String?  @map("correlation_id")
+  ipAddress      String?  @map("ip_address")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([taskId])
+  @@index([correlationId])
+  @@map("audit_events")
+}
+
+model Budget {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  userId         String?  @map("user_id")
+  name           String
+  amount         Decimal  @db.Decimal(10, 2)
+  period         String
+  used           Decimal  @default(0) @db.Decimal(10, 2)
+  status         String   @default("active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, userId])
+  @@map("budgets")
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  userId         String   @map("user_id")
+  type           String
+  title          String
+  body           String   @db.Text
+  resourceType   String?
+  resourceId     String?
+  read           Boolean  @default(false) @map("read")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId, read])
+  @@index([organizationId, createdAt])
+  @@map("notifications")
+}
+
+model Provider {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  name           String
+  baseUrl        String   @map("base_url")
+  apiKeyEncrypted Bytes?   @map("api_key_encrypted")
+  config         Json     @default("{}")
+  status         String   @default("active")
+  locked         Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  models       AIModel[]
+
+  @@index([organizationId])
+  @@map("providers")
+}
+
+model UserProviderKey {
+  id               String   @id @default(uuid())
+  organizationId   String   @map("organization_id")
+  userId           String   @map("user_id")
+  provider         String
+  label            String   @default("")
+  apiKeyEncrypted  Bytes    @map("api_key_encrypted")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@unique([organizationId, userId, provider])
+  @@index([userId])
+  @@map("user_provider_keys")
+}
+
+model ProviderBlock {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  userId         String   @map("user_id")
+  provider       String
+  blockedBy      String?  @map("blocked_by")
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@unique([organizationId, userId, provider])
+  @@map("provider_blocks")
+}
+
+model AIModel {
+  id         String   @id @default(uuid())
+  providerId String   @map("provider_id")
+  name       String
+  variant    String   @default("default")
+  type       String
+  config     Json     @default("{}")
+  costPer1k  Decimal  @default(0) @db.Decimal(10, 6) @map("cost_per_1k")
+  status     String   @default("active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@index([providerId])
+  @@map("ai_models")
+}
+
+model UserRepository {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  repositoryId String   @map("repository_id")
+  permission   String   @default("read") // read | write | admin
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User       @relation(fields: [userId], references: [id])
+  repository Repository @relation(fields: [repositoryId], references: [id])
+
+  @@unique([userId, repositoryId])
+  @@index([userId])
+  @@index([repositoryId])
+  @@map("user_repositories")
+}
+
+// ── Multi-org membership ───────────────────────────────────────
+
+
+model SystemSetting {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  group          String
+  key            String
+  value          String   @db.Text
+  encryptedValue Bytes?   @map("encrypted_value")
+  type           String   @default("string")
+  isSensitive    Boolean  @default(false) @map("is_sensitive")
+  label          String?
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, group, key])
+  @@index([organizationId, group])
+  @@map("system_settings")
+}
+
+model Role {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  name           String
+  description    String?
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  permissions RolePermission[]
+
+  @@unique([organizationId, name])
+  @@map("roles")
+}
+
+model RolePermission {
+  id         String  @id @default(uuid())
+  roleId     String  @map("role_id")
+  module     String
+  permission String
+  granted    Boolean @default(false)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, module, permission])
+  @@index([roleId])
+  @@map("role_permissions")
+}

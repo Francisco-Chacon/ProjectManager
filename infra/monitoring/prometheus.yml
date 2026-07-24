@@ -1,0 +1,70 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: inverai
+    environment: development
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - "/etc/prometheus/alerting-rules.yml"
+
+scrape_configs:
+  - job_name: "inverai-api"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["api-orchestrator:4000"]
+        labels:
+          service: api-orchestrator
+          network: aplicacion
+
+  - job_name: "inverai-hermes"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["hermes-agent:5001"]
+        labels:
+          service: hermes-agent
+          network: aplicacion
+
+  - job_name: "inverai-sandbox-manager"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["sandbox-manager:3001"]
+        labels:
+          service: sandbox-manager
+          network: ejecucion
+
+  - job_name: "inverai-codebase-mcp"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["codebase-memory-mcp:5003"]
+        labels:
+          service: codebase-memory-mcp
+          network: conocimiento
+
+  - job_name: "prometheus"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: prometheus
+
+  - job_name: "node-exporter"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          service: node-exporter
+          network: exposicion
+
+  - job_name: "postgres-exporter"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          service: postgres-exporter
+          network: datos

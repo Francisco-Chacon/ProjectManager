@@ -1,0 +1,185 @@
+# =============================================================================
+# InverAI Platform — Docker Compose STAGING OVERRIDE
+# =============================================================================
+# Usage: docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up -d
+#
+# Staging replica de producción pero con:
+#   - NODE_ENV=staging (no "production")
+#   - Sin HTTPS real (puerto 80 sin LetsEncrypt)
+#   - Sin source mounts
+#   - Mismos resource limits
+#   - Seed data opcional
+#   - Rate limits más permisivos
+# =============================================================================
+
+services:
+
+  # ── REVERSE-PROXY (staging: HTTP only, sin LetsEncrypt) ───────────────────
+  reverse-proxy:
+    ports:
+      - "80:80"
+      - "8080:8080"
+    command:
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=inverai_exposicion"
+      - "--entrypoints.web.address=:80"
+      - "--log.level=INFO"
+    restart: always
+
+  # ── WEB (staging) ─────────────────────────────────────────────────────────
+  web:
+    ports: []
+    volumes: []
+    environment:
+      - NODE_ENV=staging
+    command: pnpm start
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+
+  # ── API-ORCHESTRATOR (staging) ────────────────────────────────────────────
+  api-orchestrator:
+    ports: []
+    volumes: []
+    env_file: .env.staging
+    environment:
+      - NODE_ENV=staging
+      - THROTTLER_SHORT_LIMIT=100
+      - THROTTLER_MEDIUM_LIMIT=500
+      - THROTTLER_LONG_LIMIT=2000
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "1G"
+
+  # ── API-MIGRATE (staging) ────────────────────────────────────────────────
+  api-migrate:
+    image: inverai/api-orchestrator:staging
+    env_file: .env.staging
+    networks:
+      - datos
+    environment:
+      - NODE_ENV=staging
+      - AUTO_MIGRATE=true
+    command: node dist/main.js
+    restart: "no"
+    profiles:
+      - migrate
+
+  # ── HERMES-AGENT (staging) ────────────────────────────────────────────────
+  hermes-agent:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: "2G"
+
+  # ── PI-WORKER (staging) ──────────────────────────────────────────────────
+  pi-worker:
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+
+  # ── SANDBOX-MANAGER (staging) ────────────────────────────────────────────
+  sandbox-manager:
+    ports: []
+    volumes: []
+    environment:
+      - NODE_ENV=staging
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+
+  # ── OPENCODE-RUNTIME (staging) ───────────────────────────────────────────
+  opencode-runtime:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "1G"
+
+  # ── CODEBASE-MEMORY-MCP (staging) ───────────────────────────────────────
+  codebase-memory-mcp:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+
+  # ── POSTGRES (staging) ───────────────────────────────────────────────────
+  postgres:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: "4G"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # ── REDIS (staging) ──────────────────────────────────────────────────────
+  redis:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+
+  # ── MINIO (staging) ──────────────────────────────────────────────────────
+  minio:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "2G"
+
+  # ── GRAFANA (staging) ─────────────────────────────────────────────────────
+  grafana:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+
+  # ── PROMETHEUS (staging) ─────────────────────────────────────────────────
+  prometheus:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"

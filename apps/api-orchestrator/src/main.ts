@@ -1,0 +1,72 @@
+import "reflect-metadata";
+import helmet from "helmet";
+import compression from "compression";
+import { NestFactory } from "@nestjs/core";
+import { ValidationPipe, Logger } from "@nestjs/common";
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { AppModule } from "./app.module";
+import { PinoLoggerService } from "./common/pino-logger.service";
+import { initTracer } from "@inverai/observability";
+import { validateEnv } from "./common/validators/env-validation";
+
+async function bootstrap(): Promise<void> {
+  const startupLogger = new Logger("Bootstrap");
+
+  validateEnv(startupLogger);
+
+  initTracer("api-orchestrator");
+
+  const logger = new PinoLoggerService();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger,
+    rawBody: true,
+    bodyParser: true,
+  });
+
+  app.use(helmet());
+  app.use(compression());
+
+  const allowedOrigins = (process.env["CORS_ORIGINS"] || "http://localhost:3000").split(",");
+  app.enableCors({
+    origin: allowedOrigins,
+    credentials: true,
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-correlation-id"],
+  });
+
+  app.setGlobalPrefix("api/v1");
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
+
+  const config = new DocumentBuilder()
+    .setTitle("InverAI API")
+    .setVersion("0.0.1")
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup("api/v1/docs", app, document);
+
+  const port = process.env["PORT"] ?? 4000;
+  await app.listen(port);
+  logger.log(`API running on http://localhost:${port}/api/v1`);
+  logger.log(`Swagger: http://localhost:${port}/api/v1/docs`);
+  logger.log(`Environment: ${process.env["NODE_ENV"] ?? "development"}`);
+
+  const signals = ["SIGTERM", "SIGINT"];
+  for (const signal of signals) {
+    process.on(signal, async () => {
+      logger.log(`Received ${signal} — initiating graceful shutdown...`);
+      await app.close();
+      logger.log(`Application shut down gracefully`);
+      process.exit(0);
+    });
+  }
+}
+
+void bootstrap();

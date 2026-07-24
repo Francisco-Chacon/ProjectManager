@@ -1,0 +1,244 @@
+# =============================================================================
+# Security — Análisis de Seguridad y Cadena de Suministro
+# =============================================================================
+#
+# Se ejecuta en push y pull request a main y feature/*.
+# Jobs paralelos: Gitleaks (secretos), Semgrep (SAST), Trivy (Dockerfiles),
+# Syft (SBOM), y verificación de licencias.
+#
+# Por ahora los hallazgos NO bloquean el PR (warning only).
+# Hallazgos críticos/altos se reportan como comentario en el PR.
+#
+# Triggers:
+#   - push:       main, feature/*
+#   - pull_request: main, feature/*
+# =============================================================================
+
+name: Security
+
+on:
+  push:
+    branches:
+      - main
+      - feature/*
+  pull_request:
+    branches:
+      - main
+      - feature/*
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Gitleaks (detección de secretos) ───────────────────────────────────────
+  gitleaks:
+    name: Gitleaks — Secret Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
+  # ── Semgrep (análisis estático) ────────────────────────────────────────────
+  semgrep:
+    name: Semgrep — Static Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep
+        run: |
+          semgrep ci \
+            --config=auto \
+            --sarif --output=semgrep-results.sarif \
+            --suppress-errors \
+          || true
+
+      - name: Upload Semgrep SARIF
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-results
+          path: semgrep-results.sarif
+
+      - name: Comment PR with high/critical findings
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('semgrep-results.sarif')) return;
+
+            const sarif = JSON.parse(fs.readFileSync('semgrep-results.sarif', 'utf8'));
+            const results = sarif.runs?.[0]?.results || [];
+
+            const highCritical = results.filter(r => {
+              const severity = r.level || 'warning';
+              return severity === 'error';
+            });
+
+            if (highCritical.length === 0) {
+              console.log('No high/critical Semgrep findings');
+              return;
+            }
+
+            const body = `### 🔒 Semgrep — High/Critical Findings\n\n`
+              + highCritical.slice(0, 10).map(r =>
+                `- **${r.ruleId || 'unknown'}**: ${r.message?.text || 'no message'}`
+                + ` (\`${r.locations?.[0]?.physicalLocation?.artifactLocation?.uri || '?'}\`)`
+              ).join('\n')
+              + (highCritical.length > 10 ? `\n\n...and ${highCritical.length - 10} more` : '');
+
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+  # ── Trivy (escaneo de Dockerfiles) ─────────────────────────────────────────
+  trivy-scan:
+    name: Trivy — Dockerfile Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scan Dockerfiles with Trivy
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: sarif
+          output: trivy-config-results.sarif
+          exit-code: 0
+          severity: HIGH,CRITICAL
+
+      - name: Upload Trivy SARIF
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-config-results
+          path: trivy-config-results.sarif
+
+  # ── SBOM (Syft) ────────────────────────────────────────────────────────────
+  sbom:
+    name: Syft — SBOM Generation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: ./
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+
+  # ── License Check ──────────────────────────────────────────────────────────
+  license-check:
+    name: License Compliance Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check licenses
+        run: |
+          echo "## License Summary" > license-report.txt
+          echo '```' >> license-report.txt
+          pnpm licenses list --json 2>/dev/null | node -e "
+            const data = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
+            const restricted = /GPL|AGPL|LGPL|BUSL|SSPL|Elastic|RSAL|CC BY-NC/i;
+            const counts = {};
+            for (const [name, info] of Object.entries(data)) {
+              const lic = info.licenses || 'UNKNOWN';
+              counts[lic] = (counts[lic] || 0) + 1;
+            }
+            for (const [lic, count] of Object.entries(counts).sort()) {
+              const flag = restricted.test(lic) ? ' ⚠️ RESTRICTED' : '';
+              console.log(lic + ': ' + count + flag);
+            }
+          " >> license-report.txt
+          echo '```' >> license-report.txt
+
+          cat license-report.txt
+
+      - name: Upload license report
+        uses: actions/upload-artifact@v4
+        with:
+          name: license-report
+          path: license-report.txt
+
+  # ── Grype (escaneo de vulnerabilidades del SBOM) ───────────────────────────
+  grype-scan:
+    name: Grype — Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: sbom
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom
+
+      - name: Scan SBOM with Grype
+        uses: anchore/grype-action@v0
+        with:
+          sbom: sbom.spdx.json
+          fail-build: false
+          output-format: sarif
+          only-fixed: true
+          severity-cutoff: high
+
+      - name: Upload Grype SARIF
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grype-results
+          path: grype-results.sarif

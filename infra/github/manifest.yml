@@ -1,0 +1,28 @@
+# InverAI GitHub App — Manifest
+name: InverAI
+url: https://inverai.example.com
+hook_attributes:
+  url: https://api.inverai.example.com/api/v1/webhooks/github
+  active: true
+public: false
+default_events:
+  - pull_request
+  - pull_request_review
+  - push
+  - issues
+  - issue_comment
+  - check_run
+  - check_suite
+  - create
+  - delete
+default_permissions:
+  actions: read
+  checks: write
+  contents: write
+  issues: write
+  metadata: read
+  pull_requests: write
+  statuses: read
+redirect_url: https://api.inverai.example.com/api/v1/auth/github/callback
+setup_url: https://inverai.example.com/setup
+setup_on_update: true

@@ -1,0 +1,17 @@
+FROM node:20-alpine AS builder
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9 --activate
+COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY services/opencode-runtime/package.json services/opencode-runtime/tsconfig.json ./services/opencode-runtime/
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm --filter @inverai/opencode-runtime build
+
+FROM node:20-alpine
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9 --activate
+COPY --from=builder /app/services/opencode-runtime/dist ./dist
+COPY --from=builder /app/services/opencode-runtime/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+EXPOSE 7070
+CMD ["node", "dist/index.js"]

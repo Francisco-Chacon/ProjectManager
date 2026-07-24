@@ -1,0 +1,23 @@
+{
+  "name": "@inverai/provider-adapters",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Model provider adapters for InverAI platform",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test src/**/*.test.ts",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@inverai/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@inverai/eslint-config": "workspace:*",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3"
+  }
+}

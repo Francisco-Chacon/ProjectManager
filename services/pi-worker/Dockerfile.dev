@@ -1,0 +1,18 @@
+FROM node:20-alpine
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@9 --activate
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json tsconfig.base.json ./
+COPY services/pi-worker/package.json services/pi-worker/tsconfig.json ./services/pi-worker/
+COPY packages/contracts/package.json ./packages/contracts/
+
+RUN pnpm install --frozen-lockfile
+
+COPY services/pi-worker/ ./services/pi-worker/
+
+WORKDIR /app/services/pi-worker
+EXPOSE 9090
+USER 1000:1000
+CMD ["npx", "tsx", "src/index.ts"]

@@ -1,0 +1,408 @@
+"use client";
+
+import { useState, useRef, useEffect, useCallback } from "react";
+import { ChatMessage } from "@/components/chat/chat-message";
+import { ChatInput } from "@/components/chat/chat-input";
+import { ModelSelector } from "@/components/shared/model-selector";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Plus,
+  Search,
+  MessageSquare,
+  RotateCw,
+  PanelLeftClose,
+  PanelLeft,
+  AlertTriangle,
+  Trash2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  useConversations,
+  useConversationMessages,
+  useCreateConversation,
+  useSendMessage,
+  type ConversationAttachment,
+} from "@/hooks/use-conversations";
+
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api-client";
+function ConversationListSkeleton() {
+  return (
+    <div className="space-y-2 p-2">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Skeleton key={i} className="h-12 w-full rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+function MessagesSkeleton() {
+  return (
+    <div className="flex-1 space-y-4 px-6 py-4">
+      <div className="flex items-start gap-3">
+        <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+        <Skeleton className="h-16 w-2/3 rounded-lg" />
+      </div>
+      <div className="flex items-start justify-end gap-3">
+        <Skeleton className="h-12 w-1/2 rounded-lg" />
+        <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+      </div>
+      <div className="flex items-start gap-3">
+        <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+        <Skeleton className="h-20 w-3/4 rounded-lg" />
+      </div>
+      <div className="flex items-start justify-end gap-3">
+        <Skeleton className="h-10 w-1/3 rounded-lg" />
+        <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+        <MessageSquare className="h-8 w-8 text-muted-foreground" />
+      </div>
+      <div>
+        <h3 className="text-lg font-semibold">{title}</h3>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export default function ChatPage() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isAdminOrRoot = user?.roles?.some((r) => r === "Administrador" || r === "Root");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [search, setSearch] = useState("");
+  const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const {
+    data: conversations,
+    isLoading: convLoading,
+    isError: convError,
+    refetch: refetchConvs,
+  } = useConversations();
+
+  const {
+    data: messages,
+    isLoading: msgsLoading,
+    isError: msgsError,
+    refetch: refetchMsgs,
+  } = useConversationMessages(selectedId ?? "");
+
+  const createConv = useCreateConversation();
+  const sendMsg = useSendMessage();
+
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    if (messages) scrollToBottom();
+  }, [messages, scrollToBottom]);
+
+  const filteredConversations = conversations?.filter(
+    (c) =>
+      !search ||
+      c.title.toLowerCase().includes(search.toLowerCase()) ||
+      c.lastMessage?.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const selectedConversation = conversations?.find((c) => c.id === selectedId);
+
+  const handleNewConversation = async () => {
+    try {
+      const conv = await createConv.mutateAsync({
+        title: "Nueva conversación",
+        message: "",
+      });
+      setSelectedId(conv.id);
+    } catch {
+      // Error handled by mutation state
+    }
+  };
+
+  const handleSend = async (content: string, _files: File[]) => {
+    void _files;
+    let conversationId = selectedId;
+
+    if (!conversationId) {
+      try {
+        const conv = await createConv.mutateAsync({
+          title: content.slice(0, 60) || "Nueva conversación",
+          message: content,
+        });
+        conversationId = conv.id;
+        setSelectedId(conv.id);
+      } catch {
+        return;
+      }
+    }
+
+    if (!conversationId) return;
+
+    try {
+      // Call AI chat endpoint with selected model
+      const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: selectedModel || "openai/gpt-4o", message: content }),
+      });
+      const result = await response.json();
+      
+      if (result.error && !result.userMessage) {
+        console.error("AI Error:", result.error);
+      }
+    } catch (err) {
+      console.error("Chat error:", err);
+    }
+
+    // Refresh messages and conversations
+    refetchMsgs();
+    queryClient.invalidateQueries({ queryKey: ["conversations"] });
+  };
+
+  const handleModelChange = async (model: string) => {
+    setSelectedModel(model);
+    if (selectedId) {
+      try {
+        await apiClient(`/conversations/${selectedId}`, {
+          method: "PATCH",
+          body: { model },
+        });
+      } catch {}
+    }
+  };
+
+  const handleSelectConversation = (id: string) => {
+    setSelectedId(id);
+    // Load saved model for this conversation
+    const conv = conversations?.find((c) => c.id === id);
+    if (conv?.model) setSelectedModel(conv.model);
+  };
+
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  const handleDeleteConv = (convId: string) => {
+    setDeleteTarget(convId);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    apiClient(`/conversations/${deleteTarget}`, { method: "DELETE" }).then(() => {
+      if (selectedId === deleteTarget) setSelectedId(null);
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setDeleteTarget(null);
+    });
+  };
+
+  return (
+    <div className="flex h-full -m-6">
+      {/* Sidebar */}
+      <div
+        className={cn(
+          "flex flex-col border-r bg-background transition-all duration-300",
+          sidebarOpen ? "w-72" : "w-0 overflow-hidden border-r-0",
+        )}
+      >
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar conversaciones..."
+              className="pl-7 h-8 text-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleNewConversation}>
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {convLoading ? (
+            <ConversationListSkeleton />
+          ) : convError ? (
+            <div className="flex flex-col items-center gap-3 p-6 text-center">
+              <AlertTriangle className="h-8 w-8 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">Error al cargar conversaciones</p>
+              <Button variant="outline" size="sm" onClick={() => refetchConvs()}>
+                <RotateCw className="mr-2 h-3 w-3" />
+                Reintentar
+              </Button>
+            </div>
+          ) : filteredConversations && filteredConversations.length > 0 ? (
+            filteredConversations.map((conv) => (
+              <button
+                key={conv.id}
+                onClick={() => handleSelectConversation(conv.id)}
+                className={cn(
+                  "flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-accent transition-colors",
+                  selectedId === conv.id && "bg-accent",
+                )}
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{conv.title}</p>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {new Date(conv.updatedAt).toLocaleDateString("es-AR")}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{conv.lastMessage}</p>
+                </div>
+                {isAdminOrRoot && (
+                  <Trash2
+                    className="h-4 w-4 shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
+                    onClick={(e) => { e.stopPropagation(); handleDeleteConv(conv.id); }}
+                  />
+                )}
+              </button>
+            ))
+          ) : (
+            <div className="p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                {search ? "No se encontraron conversaciones" : "No hay conversaciones aún"}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center gap-3 border-b px-4 py-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeft className="h-4 w-4" />
+            )}
+          </Button>
+
+          {selectedConversation ? (
+            <div className="flex-1">
+              <h2 className="text-sm font-semibold">{selectedConversation.title}</h2>
+              <p className="text-xs text-muted-foreground">
+                {selectedConversation.status === "archived" ? "Archivada" : "Activa"}
+              </p>
+            </div>
+          ) : (
+            <div className="flex-1">
+              <h2 className="text-sm font-semibold text-muted-foreground">
+                Selecciona una conversación
+              </h2>
+            </div>
+          )}
+
+          {selectedId && (
+            <div className="w-56">
+              <ModelSelector
+                value={selectedModel}
+                onChange={handleModelChange}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Messages */}
+        {!selectedId ? (
+          <EmptyState
+            title="Tus Conversaciones"
+            description="Selecciona una conversación o inicia una nueva para comenzar."
+            action={
+              <Button onClick={handleNewConversation} disabled={createConv.isPending}>
+                <Plus className="mr-2 h-4 w-4" />
+                {createConv.isPending ? "Creando..." : "Nueva conversación"}
+              </Button>
+            }
+          />
+        ) : msgsLoading ? (
+          <MessagesSkeleton />
+        ) : msgsError ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+            <AlertTriangle className="h-12 w-12 text-muted-foreground/50" />
+            <p className="text-sm text-muted-foreground">Error al cargar mensajes</p>
+            <Button variant="outline" size="sm" onClick={() => refetchMsgs()}>
+              <RotateCw className="mr-2 h-4 w-4" />
+              Reintentar
+            </Button>
+          </div>
+        ) : messages && messages.length > 0 ? (
+          <div className="flex-1 overflow-y-auto px-6">
+            {messages.map((msg) => (
+              <ChatMessage
+                key={msg.id}
+                role={msg.role}
+                content={msg.content}
+                timestamp={new Date(msg.createdAt).toLocaleTimeString("es-AR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                attachments={msg.attachments as ConversationAttachment[] | undefined}
+              />
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+        ) : (
+          <EmptyState
+            title="Inicia la conversación"
+            description="Escribe tu primer mensaje para comenzar a trabajar en tus requerimientos."
+          />
+        )}
+
+        {/* Input */}
+        {selectedId && (
+          <ChatInput
+            onSend={handleSend}
+            disabled={sendMsg.isPending || createConv.isPending}
+          />
+        )}
+      </div>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Eliminar conversación</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro? Esta acción no se puede deshacer. La conversación se archivará.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={confirmDelete}>Eliminar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

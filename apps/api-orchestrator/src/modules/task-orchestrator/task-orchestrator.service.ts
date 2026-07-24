@@ -1,0 +1,563 @@
+import { Injectable, Inject, Optional, Logger } from "@nestjs/common";
+import { PrismaService } from "../../common/database/prisma.service";
+import { EventService } from "./event.service";
+import { RedisLockService } from "./redis-lock.service";
+import { BudgetService } from "../budgets/budget.service";
+import { CheckpointService } from "../checkpoint/checkpoint.service";
+import { NotificationService } from "../notifications/notification.service";
+import { createRuntimeAdapter, getRuntimeEntry } from "./runtime-factory";
+import {
+  OctokitAdapter,
+  OctokitAdapterConfig,
+  buildPRBody,
+} from "@inverai/github-adapter";
+import type {
+  AgentRuntimePort,
+  GitHubPort,
+  SandboxPort,
+  TaskContext,
+  AgentRuntimeConfig,
+  AgentPermissions,
+  FileOperation,
+} from "@inverai/contracts";
+import { DataClassification } from "@inverai/contracts";
+import type { Prisma } from "@prisma/client";
+import type { FileChange, TestResult } from "@inverai/github-adapter";
+import { checkBudget } from "./stop-conditions";
+
+export const GITHUB_PORT_TOKEN = "GitHubPort";
+export const RUNTIME_PORT_TOKEN = "RuntimePort";
+export const SANDBOX_PORT_TOKEN = "SandboxPort";
+
+const DEFAULT_ESTIMATED_COST_CENTS = 500;
+
+@Injectable()
+export class TaskOrchestratorService {
+  private readonly logger = new Logger(TaskOrchestratorService.name);
+  private githubAdapter: GitHubPort | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventService: EventService,
+    private readonly lockService: RedisLockService,
+    private readonly budgetService: BudgetService,
+    private readonly checkpointService: CheckpointService,
+    private readonly notificationService: NotificationService,
+    @Optional() @Inject(GITHUB_PORT_TOKEN) injectedGitHub?: GitHubPort,
+    @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
+    @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
+  ) {
+    if (injectedGitHub) {
+      this.githubAdapter = injectedGitHub;
+    }
+  }
+
+  private getGitHub(): GitHubPort {
+    if (!this.githubAdapter) {
+      const config: OctokitAdapterConfig = {
+        appId: process.env["GITHUB_APP_ID"] ?? "",
+        privateKey: (
+          process.env["GITHUB_APP_PRIVATE_KEY"] ?? ""
+        ).replace(/\\n/g, "\n"),
+        clientId: process.env["GITHUB_APP_CLIENT_ID"] ?? undefined,
+        clientSecret: process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined,
+      };
+      this.githubAdapter = new OctokitAdapter(config);
+    }
+    return this.githubAdapter;
+  }
+
+  async executeTask(taskId: string, runId: string): Promise<void> {
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      include: {
+        repository: true,
+        requirement: true,
+        project: true,
+      },
+    });
+
+    if (!task) {
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: "failed",
+        error: "Task not found",
+      });
+      return;
+    }
+
+    if (task.status !== "queued") {
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: task.status,
+        error: `Task is not queued (current: ${task.status})`,
+      });
+      return;
+    }
+
+    const budgetCheck = await this.budgetService.checkBudget(
+      task.organizationId,
+      DEFAULT_ESTIMATED_COST_CENTS,
+    );
+
+    if (!budgetCheck.fits) {
+      await this.failTask(
+        task.id,
+        task.organizationId,
+        `Budget exceeded: remaining ${budgetCheck.remaining}c is less than estimated ${DEFAULT_ESTIMATED_COST_CENTS}c`,
+      );
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: "failed",
+        error: "Organization budget exceeded",
+      });
+      return;
+    }
+
+    const fullName = task.repository?.fullName ?? "";
+    const owner = fullName.split("/")[0] ?? "";
+    const repoName = fullName.split("/")[1] ?? "";
+    const branch = `agent/${taskId}-${Date.now()}`;
+    const worktreeId = `${task.repositoryId}:${branch}`;
+    const correlationId = task.correlationId;
+
+    const agentRun = await this.prisma.agentRun.create({
+      data: {
+        taskId,
+        runId,
+        agentType: "opencode",
+        model: "gpt-4o",
+        skills: [] as unknown as Prisma.InputJsonValue,
+        tools: [] as unknown as Prisma.InputJsonValue,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        cost: 0,
+        status: "running",
+        startedAt: new Date(),
+      },
+    });
+
+    await this.transition(task.id, task.organizationId, "preparing");
+
+    const createdBy = (task as any).createdBy as string | undefined;
+
+    const repoLockInfo = await this.lockService.getLockInfo(worktreeId, correlationId as any);
+    if (repoLockInfo.ok && repoLockInfo.value) {
+      const lockedByUser = repoLockInfo.value.metadata?.userId;
+      if (lockedByUser && lockedByUser !== createdBy) {
+        throw new Error(
+          `Este repositorio ya está siendo trabajado por otro usuario. Liberá el lock e intentá de nuevo.`,
+        );
+      }
+    }
+
+    try {
+      const lockResult = await this.lockService.acquire(
+        worktreeId,
+        taskId,
+        {
+          ttlMs: 30 * 60 * 1000,
+          metadata: {
+            taskId: taskId as any,
+            runId: runId as any,
+            userId: createdBy ?? "unknown",
+            repositoryId: task.repositoryId as any,
+            branch,
+            worktreeId: worktreeId as any,
+          },
+        },
+        correlationId as any,
+      );
+
+      if (!lockResult.ok) {
+        throw new Error(
+          `Could not acquire lock on ${worktreeId}: ${lockResult.error.message}`,
+        );
+      }
+
+      const gh = this.getGitHub();
+
+      const defaultBranch = task.repository?.defaultBranch ?? "main";
+      const baseBranch = task.sourceBranch ?? defaultBranch;
+
+      const shaResult = await gh.getBranchSha(
+        owner,
+        repoName,
+        baseBranch,
+        correlationId as any,
+      );
+
+      if (!shaResult.ok) {
+        throw new Error(
+          `Could not get base branch SHA: ${shaResult.error.message}`,
+        );
+      }
+
+      const baseSha = shaResult.value;
+
+      const branchResult = await gh.createBranch(
+        owner,
+        repoName,
+        branch,
+        baseSha,
+        correlationId as any,
+      );
+
+      if (!branchResult.ok) {
+        throw new Error(
+          `Could not create branch ${branch}: ${branchResult.error.message}`,
+        );
+      }
+
+      await this.transition(task.id, task.organizationId, "running");
+      const cfg = task.config as Record<string, unknown> | undefined;
+      await this.checkpointService.save(agentRun.id, "pipeline.setup", {
+        branch, baseSha, worktreeId, runtimeName: cfg?.["agentRuntime"] ?? "opencode",
+      });
+
+      const taskConfig = task.config as Record<string, unknown> | undefined;
+      const runtimeName = (taskConfig?.["agentRuntime"] as string | undefined) ?? "opencode";
+      const maxBudgetInCents = (taskConfig?.["maxBudgetInCents"] as number | undefined) ?? budgetCheck.remaining;
+
+      const runtime = this.injectedRuntime ?? createRuntimeAdapter(runtimeName);
+      if (!runtime) {
+        throw new Error(`Runtime ${runtimeName} not available or no adapter found`);
+      }
+
+      const registryEntry = this.injectedRuntime
+        ? { version: "injected", hash: "injected" }
+        : getRuntimeEntry(runtimeName);
+      if (!registryEntry) {
+        throw new Error(`Runtime ${runtimeName} not registered`);
+      }
+
+      const description = task.requirement?.description ?? "";
+
+      const taskContext: TaskContext = {
+        taskId: taskId as any,
+        runId: runId as any,
+        correlationId: correlationId as any,
+        organizationId: task.organizationId as any,
+        projectId: task.projectId as any,
+        repositoryId: task.repositoryId as any,
+        worktreeId: worktreeId as any,
+        sessionId: runId as any,
+        userId: "agent" as any,
+        description,
+        requirementId: task.requirementId ?? undefined,
+        skills: [],
+        dataClassification: DataClassification.Internal,
+        branch,
+        baseCommit: baseSha,
+        timeoutSeconds: 600,
+        maxBudgetInCents: maxBudgetInCents as any,
+      };
+
+      const permissions: AgentPermissions = {
+        allowedPaths: ["/workspace"],
+        allowedCommands: [
+          "npm",
+          "npx",
+          "node",
+          "git",
+          "cat",
+          "ls",
+          "cp",
+          "mv",
+          "rm",
+          "echo",
+        ],
+        allowedNetworkDestinations: ["github.com", "api.github.com"],
+        canModifyFiles: true,
+        canExecuteCommands: true,
+        canAccessNetwork: true,
+      };
+
+      const runtimeConfig: AgentRuntimeConfig = {
+        runtime: runtimeName,
+        version: registryEntry.version,
+        hash: registryEntry.hash,
+        image: "node:20-slim",
+        tools: [],
+        permissions,
+        limits: {
+          maxCpuCores: 2,
+          maxMemoryMb: 2048,
+          maxDiskMb: 4096,
+          maxProcesses: 50,
+          maxTimeoutSeconds: 600,
+        },
+      };
+
+      await this.checkpointService.save(agentRun.id, "runtime.start", {
+        runtimeName, branch, baseSha: baseSha, maxBudgetInCents, timeoutSeconds: 600,
+      });
+
+      const execResult = await runtime.executeTask(taskContext, runtimeConfig);
+
+      if (!execResult.ok) {
+        throw new Error(
+          `Agent execution failed: ${execResult.error.message}`,
+        );
+      }
+
+      const result = execResult.value;
+      await this.checkpointService.save(agentRun.id, "runtime.complete", {
+        totalTokens: result.totalTokensUsed, totalCost: result.totalCostInCents, fileCount: result.fileOperations.length,
+      });
+
+      const budgetStop = checkBudget(taskContext, result.totalCostInCents);
+      if (!budgetStop.passed) {
+        throw new Error(budgetStop.reason ?? "Budget exceeded during execution");
+      }
+
+      await this.budgetService.recordUsage(
+        task.organizationId,
+        result.totalCostInCents,
+      ).catch((err: unknown) => {
+        this.eventService.emit({
+          taskId,
+          runId,
+          status: "warning",
+          data: { warning: `Failed to record budget usage: ${err instanceof Error ? err.message : String(err)}` },
+        });
+      });
+
+      await this.transition(task.id, task.organizationId, "validating");
+
+      if (result.fileOperations.length > 0) {
+        const files = new Map<string, string>();
+        for (const op of result.fileOperations) {
+          files.set(op.path, op.content ?? `// Modified by InverAI agent\n`);
+        }
+
+        const commitResult = await gh.createCommit(
+          owner,
+          repoName,
+          branch,
+          `feat: ${result.summary.slice(0, 100)}`,
+          files,
+          { name: "InverAI Agent", email: "agent@inverai.io" },
+          correlationId as any,
+        );
+
+        if (!commitResult.ok) {
+          throw new Error(`Commit failed: ${commitResult.error.message}`);
+        }
+      }
+
+      await this.transition(task.id, task.organizationId, "delivering");
+
+      const fileChanges: FileChange[] = result.fileOperations.map(
+        (f: FileOperation) => ({
+          path: f.path,
+          action: f.operation === "renamed" ? "modified" : (f.operation as FileChange["action"]),
+          additions: f.linesAdded ?? 0,
+          deletions: f.linesRemoved ?? 0,
+        }),
+      );
+
+      const testResults: TestResult[] = result.toolExecutions
+        .filter((t) => t.toolName === "test")
+        .map((t) => ({
+          name: t.toolName,
+          status: t.success
+            ? ("passed" as const)
+            : ("failed" as const),
+          duration: Math.max(0, t.endTime - t.startTime),
+          error: t.errorMessage ?? undefined,
+        }));
+
+      const prBody = buildPRBody({
+        requirementRef: task.requirementId ?? owner,
+        objective: result.summary || "No summary provided",
+        plan: result.summary
+          ? `Automated execution via ${runtimeName}`
+          : "No plan available",
+        files: fileChanges,
+        testResults,
+        risks: [],
+        warnings: result.warnings,
+        validationSteps: [
+          "Review changed files for correctness",
+          "Run tests locally if applicable",
+          "Verify no sensitive information is exposed",
+        ],
+        model: "gpt-4o",
+        skills: [],
+        tools: result.toolExecutions.map((t) => t.toolName),
+        evidence: [],
+        incomplete: [],
+      });
+
+      const prResult = await gh.createPullRequest(
+        owner,
+        repoName,
+        {
+          title: `[InverAI] ${result.summary.slice(0, 72)}`,
+          body: prBody,
+          sourceBranch: branch,
+          targetBranch: task.targetBranch ?? defaultBranch,
+          draft: true,
+        },
+        correlationId as any,
+      );
+
+      if (!prResult.ok) {
+        throw new Error(`PR creation failed: ${prResult.error.message}`);
+      }
+
+      await this.prisma.pullRequest.create({
+        data: {
+          taskId,
+          repositoryId: task.repositoryId,
+          githubPrNumber: prResult.value.number,
+          title: prResult.value.title,
+          body: prResult.value.body,
+          branch,
+          baseBranch: task.targetBranch ?? defaultBranch,
+          files: result.fileOperations.map((f) => f.path) as unknown as Prisma.InputJsonValue,
+          status: "open",
+          url: prResult.value.htmlUrl,
+        },
+      });
+
+      await this.prisma.agentRun.update({
+        where: { id: agentRun.id },
+        data: {
+          status: "completed",
+          finishedAt: new Date(),
+          totalTokens: result.totalTokensUsed,
+          cost: result.totalCostInCents as unknown as Prisma.Decimal,
+          artifacts: {
+            prUrl: prResult.value.htmlUrl,
+            prNumber: prResult.value.number,
+            summary: result.summary,
+            fileOperations: result.fileOperations,
+            durationMs: result.durationMs,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+
+      await this.transition(task.id, task.organizationId, "success");
+
+      if (task.createdBy) {
+        await this.notificationService.notify({
+          orgId: task.organizationId,
+          userId: task.createdBy,
+          type: "task.completed",
+          title: "Tarea completada",
+          body: `PR listo: ${prResult.value.htmlUrl}`,
+          resourceType: "task",
+          resourceId: task.id,
+        });
+      }
+
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: "success",
+        data: {
+          prUrl: prResult.value.htmlUrl,
+          branch,
+          summary: result.summary,
+        },
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unknown error";
+
+      await this.failTask(task.id, task.organizationId, message);
+
+      await this.prisma.agentRun
+        .update({
+          where: { id: agentRun.id },
+          data: {
+            status: "failed",
+            error: message,
+            finishedAt: new Date(),
+          },
+        })
+        .catch(() => {});
+
+      if (task.createdBy) {
+        await this.notificationService.notify({
+          orgId: task.organizationId,
+          userId: task.createdBy,
+          type: "task.failed",
+          title: "Tarea falló",
+          body: message,
+          resourceType: "task",
+          resourceId: task.id,
+        });
+      }
+
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: "failed",
+        error: message,
+      });
+    } finally {
+      await this.lockService
+        .release(worktreeId, taskId, correlationId as any)
+        .catch(() => {});
+    }
+  }
+
+  private async transition(
+    id: string,
+    organizationId: string,
+    status: string,
+  ): Promise<void> {
+    await this.prisma.task.updateMany({
+      where: { id, organizationId },
+      data: { status },
+    });
+
+    this.eventService.emit({ taskId: id, status });
+  }
+
+  async resumeTask(taskId: string, runId: string): Promise<void> {
+    const checkpoint = await this.checkpointService.findByTask(taskId);
+    if (!checkpoint?.checkpoint) {
+      this.logger.warn(`No checkpoint found for task ${taskId}, starting fresh`);
+      await this.executeTask(taskId, runId);
+      return;
+    }
+
+    this.logger.log(`Resuming task ${taskId} from phase: ${checkpoint.checkpoint.phase}`);
+    const phase = checkpoint.checkpoint.phase;
+
+    if (phase === "runtime.start" || phase === "runtime.complete") {
+      const task = await this.prisma.task.findUnique({
+        where: { id: taskId },
+        select: { status: true },
+      });
+      if (task && task.status !== "failed" && task.status !== "queued") {
+        this.logger.warn(`Task ${taskId} is in state ${task.status}, cannot resume`);
+        return;
+      }
+      await this.checkpointService.clear(checkpoint.id);
+    }
+
+    await this.executeTask(taskId, runId);
+  }
+
+  private async failTask(
+    id: string,
+    organizationId: string,
+    error: string,
+  ): Promise<void> {
+    await this.prisma.task.updateMany({
+      where: { id, organizationId },
+      data: { status: "failed" },
+    });
+
+    this.eventService.emit({ taskId: id, status: "failed", error });
+  }
+}

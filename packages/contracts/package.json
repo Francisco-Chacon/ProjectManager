@@ -1,0 +1,20 @@
+{
+  "name": "@inverai/contracts",
+  "version": "0.0.1",
+  "private": true,
+  "description": "TypeScript contracts and shared interfaces for the InverAI platform",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "lint": "eslint src/",
+    "test": "tsx --test src/**/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@inverai/eslint-config": "workspace:*",
+    "typescript": "5.7.3"
+  }
+}
