@@ -1,12 +1,15 @@
 import { Injectable, BadRequestException, PayloadTooLargeException, UnsupportedMediaTypeException } from "@nestjs/common";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { TranscriptionResult, CorrelationId } from "@inverai/contracts";
+import { SettingsService } from "../settings/settings.service";
 
 const ALLOWED_MIME_TYPES = ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/x-wav", "audio/x-m4a"];
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 @Injectable()
 export class AudioService {
+  constructor(private readonly settings: SettingsService) {}
+
   validateFile(mimeType: string, size: number): void {
     if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
       throw new UnsupportedMediaTypeException(
@@ -25,10 +28,15 @@ export class AudioService {
     mimeType: string,
     options: { model?: string; language?: string; responseFormat?: "json" | "text" | "srt" | "vtt"; temperature?: number },
     correlationId: CorrelationId,
+    orgId?: string,
   ): Promise<TranscriptionResult> {
     this.validateFile(mimeType, audioBuffer.length);
 
-    const adapter = new OpenRouterAdapter();
+    const apiKey = orgId
+      ? await this.settings.getRawValue(orgId, "api_keys", "openrouter_key")
+      : process.env.OPENROUTER_API_KEY;
+
+    const adapter = new OpenRouterAdapter({ apiKey: apiKey ?? undefined });
     const result = await adapter.transcribeAudio(
       audioBuffer,
       {

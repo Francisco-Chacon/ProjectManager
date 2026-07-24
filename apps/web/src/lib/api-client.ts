@@ -127,12 +127,15 @@ export async function apiClient<T = unknown>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const makeRequest = () =>
-    fetch(`${API_BASE_URL}${endpoint}`, {
+  const makeRequest = () => {
+    const isFormData = options.body instanceof FormData;
+    const reqHeaders = isFormData ? { ...headers } : { ...headers, "Content-Type": "application/json" };
+    return fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
-      headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      headers: reqHeaders,
+      body: isFormData ? options.body : (options.body ? JSON.stringify(options.body) : undefined),
     });
+  };
 
   let response = await makeRequest();
 

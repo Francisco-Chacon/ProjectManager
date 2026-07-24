@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { DataTable, type Column } from "@/components/shared/data-table";
 import { SearchInput } from "@/components/shared/search-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
-  Plus, Trash2, Pencil, Shield, UserPlus, X, MoreHorizontal,
+  Plus, Trash2, Pencil, Shield, UserPlus, X, MoreHorizontal, Github, Download,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -26,6 +27,7 @@ import {
   useRepositoryPermissions, useGrantPermission, useRevokePermission,
   type Repository,
 } from "@/hooks/admin/use-admin-repositories";
+import { api } from "@/lib/api-client";
 import { useProjects } from "@/hooks/admin/use-projects";
 import { useUsers } from "@/hooks/admin/use-users";
 import { useForm } from "react-hook-form";
@@ -56,6 +58,7 @@ export default function AdminRepositoriesPage() {
   const [editRepo, setEditRepo] = useState<Repository | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null);
   const [permRepo, setPermRepo] = useState<Repository | null>(null);
+  const [showImport, setShowImport] = useState(false);
 
   const { data, isLoading, isError, refetch } = useAdminRepositories({ search, projectId: projectFilter !== "all" ? projectFilter : undefined, page });
   const { data: projData } = useProjects();
@@ -66,6 +69,17 @@ export default function AdminRepositoriesPage() {
   const deleteRepo = useDeleteRepository();
   const grantPerm = useGrantPermission();
   const revokePerm = useRevokePermission();
+
+  const { data: ghRepos, isLoading: ghLoading, refetch: ghRefetch } = useQuery({
+    queryKey: ["github-repos"],
+    queryFn: () => api.get<{ id: number; full_name: string; private: boolean; default_branch: string }[]>("/github/repos"),
+    enabled: showImport,
+  });
+
+  const importRepo = useMutation({
+    mutationFn: (fullName: string) => api.post("/github/import-repo", { fullName }),
+    onSuccess: () => { refetch(); ghRefetch(); },
+  });
 
   const form = useForm<RepoForm>({ resolver: zodResolver(repoSchema), defaultValues: { fullName: "", projectId: "", defaultBranch: "main" } });
   const editForm = useForm<RepoForm>({ resolver: zodResolver(repoSchema) });
@@ -130,9 +144,14 @@ export default function AdminRepositoriesPage() {
           <h1 className="text-2xl font-bold tracking-tight">Repositorios (Admin)</h1>
           <p className="text-sm text-muted-foreground">Gestión completa de repositorios y permisos</p>
         </div>
-        <Button onClick={() => { form.reset({ fullName: "", projectId: "", defaultBranch: "main" }); setShowCreate(true); }}>
-          <Plus className="mr-2 h-4 w-4" />Nuevo repositorio
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowImport(true)}>
+            <Github className="mr-2 h-4 w-4" />Importar desde GitHub
+          </Button>
+          <Button onClick={() => { form.reset({ fullName: "", projectId: "", defaultBranch: "main" }); setShowCreate(true); }}>
+            <Plus className="mr-2 h-4 w-4" />Nuevo repositorio
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -304,6 +323,45 @@ export default function AdminRepositoriesPage() {
                 </Button>
               </div>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showImport} onOpenChange={setShowImport}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Importar repositorios desde GitHub</DialogTitle>
+            <DialogDescription>
+              Seleccioná los repositorios que querés importar. Necesitás un token de GitHub configurado en Ajustes.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {ghLoading ? (
+              <p className="text-sm text-muted-foreground">Cargando repositorios...</p>
+            ) : ghRepos && ghRepos.length > 0 ? (
+              ghRepos.filter((r) => r.full_name.startsWith("INVERING-DEV/")).slice(0, 50).map((r) => (
+                <div key={r.id} className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <p className="font-mono text-sm">{r.full_name}</p>
+                    <div className="flex gap-2 mt-1">
+                      <Badge variant="outline" className="text-[10px]">{r.private ? "Privado" : "Público"}</Badge>
+                      <span className="text-xs text-muted-foreground">{r.default_branch}</span>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => importRepo.mutate(r.full_name)}
+                    disabled={importRepo.isPending}
+                  >
+                    <Download className="mr-1 h-3 w-3" />
+                    Importar
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá tu token en Ajustes > Tokens GitHub.</p>
+            )}
           </div>
         </DialogContent>
       </Dialog>

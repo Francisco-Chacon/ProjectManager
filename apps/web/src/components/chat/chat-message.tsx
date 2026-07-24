@@ -99,7 +99,7 @@ export function ChatMessage({ role, content, timestamp, attachments }: ChatMessa
           )}
         >
           {isUser ? (
-            <p className="whitespace-pre-wrap">{content}</p>
+            <p className="whitespace-pre-wrap break-all overflow-hidden">{content}</p>
           ) : (
             <div className="prose prose-sm dark:prose-invert max-w-none [&_pre]:bg-secondary [&_pre]:rounded [&_pre]:p-2 [&_code]:bg-secondary [&_code]:px-1 [&_code]:rounded [&_table]:text-xs [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>

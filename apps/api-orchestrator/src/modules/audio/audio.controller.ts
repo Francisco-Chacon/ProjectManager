@@ -1,6 +1,7 @@
 import { Controller, Post, Body, UploadedFile, UseInterceptors, BadRequestException } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { AudioService } from "./audio.service";
 import { TranscribeAudioDto } from "./dto/transcribe-audio.dto";
 import type { CorrelationId } from "@inverai/contracts";
@@ -28,6 +29,7 @@ export class AudioController {
   async transcribe(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: TranscribeAudioDto,
+    @CurrentUser("organizationId") orgId: string,
   ): Promise<Record<string, unknown>> {
     if (!file) {
       throw new BadRequestException("Audio file is required");
@@ -43,6 +45,7 @@ export class AudioController {
         temperature: dto.temperature,
       },
       `audio-${Date.now()}` as CorrelationId,
+      orgId,
     );
 
     return {

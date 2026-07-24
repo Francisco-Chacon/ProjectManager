@@ -31,20 +31,18 @@ interface ModelSelectorProps {
   provider?: string;
 }
 
-export function ModelSelector({
-  value,
-  onChange,
-  provider = "openrouter",
-}: ModelSelectorProps) {
+function modelDisplay(m: ModelInfo) {
+  const parts = m.id.split("/");
+  const prov = parts.length > 1 ? parts[0] : null;
+  const name = parts.length > 1 ? parts.slice(1).join("/") : m.id;
+  return { prov, name };
+}
+
+export function ModelSelector({ value, onChange, provider = "openrouter" }: ModelSelectorProps) {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
-  
-  const {
-    data: models,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
+
+  const { data: models, isLoading, isError, refetch } = useQuery({
     queryKey: ["models", "discover", provider],
     queryFn: async () => {
       const data = await api.get<ModelInfo[]>(`/providers/discover-models?provider=${provider}`);
@@ -59,9 +57,8 @@ export function ModelSelector({
     if (!Array.isArray(models)) return [];
     if (!debouncedSearch) return models;
     const q = debouncedSearch.toLowerCase();
-    return models.filter((m: ModelInfo) => 
-      m.id.toLowerCase().includes(q) || 
-      (m.name && m.name.toLowerCase().includes(q))
+    return models.filter(
+      (m) => m.id.toLowerCase().includes(q) || (m.name && m.name.toLowerCase().includes(q)),
     );
   }, [models, debouncedSearch]);
 
@@ -111,18 +108,25 @@ export function ModelSelector({
                 {debouncedSearch ? "Sin resultados" : "Cargando..."}
               </div>
             ) : (
-              filteredModels.map((m: ModelInfo) => (
-              <SelectItem key={m.id} value={m.id}>
-                <div className="flex items-center gap-2">
-                  <span>{m.name || m.id}</span>
-                  {m.contextLength && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {Math.round(m.contextLength / 1000)}k ctx
-                    </Badge>
-                  )}
-                </div>
-              </SelectItem>
-            )))}
+              filteredModels.map((m: ModelInfo) => {
+                const d = modelDisplay(m);
+                return (
+                  <SelectItem key={m.id} value={m.id}>
+                    <div className="flex items-center gap-2 w-full">
+                      <span className="truncate">{d.name}</span>
+                      {d.prov && (
+                        <Badge variant="outline" className="text-[10px] shrink-0 ml-auto">{d.prov}</Badge>
+                      )}
+                      {m.contextLength && (
+                        <Badge variant="secondary" className="text-[10px] shrink-0">
+                          {Math.round(m.contextLength / 1000)}k
+                        </Badge>
+                      )}
+                    </div>
+                  </SelectItem>
+                );
+              })
+            )}
           </SelectContent>
         </Select>
       )}

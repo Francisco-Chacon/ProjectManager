@@ -43,12 +43,17 @@ export class ProviderController {
       return { error: "API key no configurada. Agregala en Ajustes → API Keys." };
     }
 
-    // OpenRouter is the unified gateway
-    const url = "https://openrouter.ai/api/v1/models";
+    // Resolver URL del proveedor: registrado en DB → su baseUrl, sino OpenRouter como gateway
+    const registered = await this.providerService.findByName(orgId, provider);
+    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
+    const url = `${baseUrl}/models`;
+
     const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
     const data = (await response.json()) as { data?: any[] };
 
-    return (data.data || []).map((m: any) => ({
+    return (data.data || [])
+      .filter((m: any) => provider === "openrouter" || (m.id && m.id.startsWith(`${provider}/`)))
+      .map((m: any) => ({
       id: m.id,
       name: m.name || m.id,
       contextLength: m.context_length,

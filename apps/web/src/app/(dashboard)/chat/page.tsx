@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { ChatInput } from "@/components/chat/chat-input";
 import { ModelSelector } from "@/components/shared/model-selector";
@@ -17,6 +17,13 @@ import {
   AlertTriangle,
   Trash2,
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -28,8 +35,8 @@ import {
 } from "@/hooks/use-conversations";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api-client";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { apiClient, api } from "@/lib/api-client";
 function ConversationListSkeleton() {
   return (
     <div className="space-y-2 p-2">
@@ -94,7 +101,20 @@ export default function ChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
+  const [selectedProvider, setSelectedProvider] = useState("openrouter");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const { data: providerKeys } = useQuery({
+    queryKey: ["provider-keys"],
+    queryFn: () => api.get<{ provider: string; hasValue: boolean }[]>("/providers/keys"),
+    enabled: isAdminOrRoot,
+  });
+
+  const configuredProviders = useMemo(() => {
+    if (!providerKeys) return ["openrouter"];
+    const active = providerKeys.filter((k) => k.hasValue).map((k) => k.provider);
+    return active.length > 0 ? active : ["openrouter"];
+  }, [providerKeys]);
 
   const {
     data: conversations,
@@ -325,11 +345,28 @@ export default function ChatPage() {
           )}
 
           {selectedId && (
-            <div className="w-56">
-              <ModelSelector
-                value={selectedModel}
-                onChange={handleModelChange}
-              />
+            <div className="flex items-center gap-2">
+              {configuredProviders.length > 1 && (
+                <div className="w-36">
+                  <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Proveedor" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {configuredProviders.map((p) => (
+                        <SelectItem key={p} value={p}>{p}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="w-56">
+                <ModelSelector
+                  value={selectedModel}
+                  onChange={handleModelChange}
+                  provider={selectedProvider}
+                />
+              </div>
             </div>
           )}
         </div>

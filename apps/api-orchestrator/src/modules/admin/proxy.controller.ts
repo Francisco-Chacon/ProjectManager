@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from "@nestjs/common";
+import { Controller, Get, Delete, Param, Query } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -24,6 +24,12 @@ export class ProxyController {
   async projects(@CurrentUser("organizationId") orgId: string, @Query("page") page?: string) {
     const data = await this.prisma.project.findMany({ where: { organizationId: orgId } });
     return paginate(data, page);
+  }
+
+  @Delete("projects/:id")
+  async deleteProject(@CurrentUser("organizationId") orgId: string, @Param("id") id: string) {
+    await this.prisma.project.deleteMany({ where: { id, organizationId: orgId } });
+    return { ok: true };
   }
 
   @Get("components")

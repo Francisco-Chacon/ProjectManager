@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from "@nestjs/common";
+import { Controller, Get, Param, Delete } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RepositoriesService } from "./repositories.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -16,5 +16,11 @@ export class RepositoriesController {
   @Get(":id")
   async findOne(@Param("id") id: string, @CurrentUser("organizationId") orgId: string) {
     return this.service.findOne(id, orgId);
+  }
+
+  @Delete(":id")
+  async remove(@Param("id") id: string, @CurrentUser("organizationId") orgId: string) {
+    await this.service.remove(id, orgId);
+    return { ok: true };
   }
 }

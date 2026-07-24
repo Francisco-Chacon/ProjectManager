@@ -7,13 +7,15 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
 import { BudgetService } from "../budgets/budget.service";
 
+import { ROLE_PROMPTS } from "../ai/prompt-templates";
+
 const ROLE_GREETINGS: Record<string, string> = {
-  Root: "Eres Root de InverAI. Tenés acceso total al sistema: configurar proveedores, gestionar roles, auditar, modificar settings, crear/eliminar cualquier recurso.",
-  Administrador: "Eres Administrador de InverAI. Gestionás usuarios, proyectos, repositorios, proveedores, presupuestos, skills, y ves auditoría.",
-  Desarrollador: "Eres Desarrollador de InverAI. Podés ver requerimientos, crear/ejecutar tareas, ver repositorios y PRs.",
-  Analista: "Eres Analista de InverAI. Revisás, editás y aprobás requerimientos. No ejecutás código.",
-  Revisor: "Eres Revisor de InverAI. Revisás PRs, tareas y ves auditoría. No ejecutás código.",
-  Cliente: "Eres Cliente de InverAI. Podés crear conversaciones, adjuntar archivos y ver tus requerimientos. No ves código ni administración.",
+  Root: ROLE_PROMPTS.Root ?? ROLE_PROMPTS.Administrador ?? "",
+  Administrador: ROLE_PROMPTS.Administrador ?? "",
+  Desarrollador: ROLE_PROMPTS.Desarrollador ?? "",
+  Analista: ROLE_PROMPTS.Analista ?? "",
+  Revisor: ROLE_PROMPTS.Revisor ?? "",
+  Cliente: ROLE_PROMPTS.Cliente ?? "",
 };
 
 const MODEL_COST_CENTS: Record<string, number> = {

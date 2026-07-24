@@ -12,4 +12,8 @@ export class RepositoriesService {
   async findOne(id: string, orgId: string) {
     return this.prisma.repository.findFirst({ where: { id, organizationId: orgId } });
   }
+
+  async remove(id: string, orgId: string) {
+    return this.prisma.repository.deleteMany({ where: { id, organizationId: orgId } });
+  }
 }

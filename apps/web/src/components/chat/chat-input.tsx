@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
-import { Send, Paperclip, X, FileText, Music, Loader2, AlertCircle } from "lucide-react";
+import { useState, useRef, useEffect, type KeyboardEvent, type ChangeEvent, useCallback } from "react";
+import { Send, Paperclip, X, FileText, Music, Loader2, AlertCircle, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api-client";
 
 const ALLOWED_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "mp3", "wav", "pdf", "docx", "txt"];
 const ALLOWED_MIME_TYPES = [
@@ -101,6 +102,10 @@ interface ChatInputProps {
 export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
   const [message, setMessage] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
@@ -184,6 +189,39 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
 
   const hasContent = message.trim().length > 0 || selectedFiles.length > 0;
 
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (chunksRef.current.length === 0) return;
+        setTranscribing(true);
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const form = new FormData();
+        form.append("file", blob, "recording.webm");
+        form.append("language", "es");
+        try {
+          const result = await api.post<{ text: string }>("/audio/transcribe", form);
+          if (result?.text) setMessage((prev) => prev + (prev ? " " : "") + result.text);
+        } catch { /* transcription failed silently */ }
+        setTranscribing(false);
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecording(true);
+    } catch { /* permission denied */ }
+  }, []);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+    }
+  }, []);
+
   return (
     <div className="border-t bg-background">
       {selectedFiles.length > 0 && (
@@ -210,6 +248,17 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
         <Button
           variant="ghost"
           size="icon"
+          className={cn("shrink-0", recording && "text-red-500 animate-pulse")}
+          disabled={disabled || transcribing}
+          onClick={recording ? stopRecording : startRecording}
+        >
+          {recording ? <Square className="h-5 w-5" /> : transcribing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="h-5 w-5" />}
+          <span className="sr-only">{recording ? "Detener grabación" : "Grabar audio"}</span>
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon"
           className="shrink-0"
           disabled={disabled || selectedFiles.length >= 5}
           onClick={() => fileInputRef.current?.click()}
@@ -218,14 +267,20 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
           <span className="sr-only">Adjuntar archivo</span>
         </Button>
 
-        <div className="flex-1 space-y-1">
+        <div className="flex-1">
           <Textarea
             ref={textareaRef}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => {
+              setMessage(e.target.value);
+              if (textareaRef.current) {
+                textareaRef.current.style.height = "auto";
+                textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+              }
+            }}
             onKeyDown={handleKeyDown}
-            placeholder="Escribe tu mensaje..."
-            className="min-h-[44px] max-h-[200px] resize-none"
+            placeholder="Escribí tu mensaje o usá el micrófono para dictar..."
+            className="min-h-[48px] max-h-[200px] resize-none border-0 bg-transparent text-base placeholder:text-muted-foreground/60 focus-visible:ring-0 focus-visible:ring-offset-0 p-2 overflow-y-auto"
             rows={1}
             disabled={disabled}
           />

@@ -30,6 +30,7 @@ const PRESETS = [
   { provider: "google", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   { provider: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1" },
   { provider: "together", label: "Together AI", baseUrl: "https://api.together.xyz/v1" },
+  { provider: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1" },
 ];
 
 export function ApiKeysTab() {
