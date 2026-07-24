@@ -9,8 +9,10 @@ import { createRuntimeAdapter, getRuntimeEntry } from "./runtime-factory";
 import {
   OctokitAdapter,
   OctokitAdapterConfig,
+  GitHubTokenResolver,
   buildPRBody,
 } from "@inverai/github-adapter";
+import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
 import type {
   AgentRuntimePort,
   GitHubPort,
@@ -43,6 +45,7 @@ export class TaskOrchestratorService {
     private readonly budgetService: BudgetService,
     private readonly checkpointService: CheckpointService,
     private readonly notificationService: NotificationService,
+    private readonly githubUserTokenSource: GitHubUserTokenSource,
     @Optional() @Inject(GITHUB_PORT_TOKEN) injectedGitHub?: GitHubPort,
     @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
     @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
@@ -52,7 +55,7 @@ export class TaskOrchestratorService {
     }
   }
 
-  private getGitHub(): GitHubPort {
+  private getGitHub(userId?: string): GitHubPort {
     if (!this.githubAdapter) {
       const config: OctokitAdapterConfig = {
         appId: process.env["GITHUB_APP_ID"] ?? "",
@@ -62,8 +65,12 @@ export class TaskOrchestratorService {
         clientId: process.env["GITHUB_APP_CLIENT_ID"] ?? undefined,
         clientSecret: process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined,
       };
-      this.githubAdapter = new OctokitAdapter(config);
+      const adapter = new OctokitAdapter(config);
+      const resolver = new GitHubTokenResolver(null, this.githubUserTokenSource);
+      adapter.setTokenResolver(resolver);
+      this.githubAdapter = adapter;
     }
+    (this.githubAdapter as OctokitAdapter).setCurrentUser(userId);
     return this.githubAdapter;
   }
 
@@ -179,7 +186,7 @@ export class TaskOrchestratorService {
         );
       }
 
-      const gh = this.getGitHub();
+      const gh = this.getGitHub(createdBy);
 
       const defaultBranch = task.repository?.defaultBranch ?? "main";
       const baseBranch = task.sourceBranch ?? defaultBranch;

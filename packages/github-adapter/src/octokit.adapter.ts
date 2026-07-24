@@ -27,6 +27,7 @@ import type {
 } from "@inverai/contracts";
 import { AppError } from "@inverai/contracts";
 import { GitHubAppService } from "./github-app.service";
+import { GitHubTokenResolver } from "./user-token-resolver";
 import {
   assertNotProtected,
   validateBranchName,
@@ -49,6 +50,8 @@ export interface OctokitAdapterConfig {
 export class OctokitAdapter implements GitHubPort {
   private readonly octokit: Octokit;
   private readonly tokenService: GitHubAppService;
+  private tokenResolver: GitHubTokenResolver | null = null;
+  private currentUserId: string | undefined;
 
   constructor(config: OctokitAdapterConfig) {
     if (!config.appId || config.appId.length === 0) {
@@ -75,6 +78,16 @@ export class OctokitAdapter implements GitHubPort {
     this.tokenService = new GitHubAppService();
   }
 
+  /** Injecta el resolver de tokens por usuario */
+  setTokenResolver(resolver: GitHubTokenResolver): void {
+    this.tokenResolver = resolver;
+  }
+
+  /** Establece el usuario actual para que las operaciones usen su PAT */
+  setCurrentUser(userId: string | undefined): void {
+    this.currentUserId = userId;
+  }
+
   // -----------------------------------------------------------------------
   // Private helpers
   // -----------------------------------------------------------------------
@@ -83,6 +96,14 @@ export class OctokitAdapter implements GitHubPort {
     owner: string,
     repo: string,
   ): Promise<Octokit> {
+    // Prioridad: token del usuario > GitHub App installation token
+    if (this.tokenResolver && this.currentUserId) {
+      const resolved = await this.tokenResolver.resolve(this.currentUserId);
+      if (resolved && resolved.source === "user") {
+        return new Octokit({ auth: resolved.token });
+      }
+    }
+
     const cached = this.tokenService.get(owner, repo);
     if (cached) {
       return new Octokit({ auth: cached });

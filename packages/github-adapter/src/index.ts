@@ -7,6 +7,9 @@ export type { OctokitAdapterConfig } from "./octokit.adapter";
 
 export { GitHubAppService } from "./github-app.service";
 
+export { GitHubTokenResolver } from "./user-token-resolver";
+export type { UserTokenSource } from "./user-token-resolver";
+
 export {
   ALLOWED_PERMISSIONS,
   FORBIDDEN_ACTIONS,
