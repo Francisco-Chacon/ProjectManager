@@ -131,9 +131,9 @@ export async function apiClient<T = unknown>(
     const isFormData = options.body instanceof FormData;
     const reqHeaders = isFormData ? { ...headers } : { ...headers, "Content-Type": "application/json" };
     return fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
+      ...(options as RequestInit),
       headers: reqHeaders,
-      body: isFormData ? options.body : (options.body ? JSON.stringify(options.body) : undefined),
+      body: isFormData ? (options.body as BodyInit) : (options.body ? JSON.stringify(options.body) : undefined),
     });
   };
 

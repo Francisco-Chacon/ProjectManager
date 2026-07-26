@@ -34,6 +34,7 @@ export function GitHubTokensTab() {
     queryKey: ["auth", "me"],
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const canManage = user?.permissions?.includes("admin_settings:ver") ?? false;
 
   const addMutation = useMutation({
@@ -46,8 +47,8 @@ export function GitHubTokensTab() {
       setLabel("");
       setError("");
     },
-    onError: (err: any) => {
-      setError(err?.message ?? "Error al guardar el token");
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : String(err));
     },
   });
 

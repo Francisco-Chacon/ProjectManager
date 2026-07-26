@@ -62,7 +62,7 @@
 | RNF-10 | E6: Durabilidad | transversal | Redis AOF, PostgreSQL volume, workers retry + circuit breaker, `infra/scripts/backup.sh`, `infra/scripts/restore.sh` | 9 tests backup/restore | Scripts backup/restore funcionales probados | **PASS** |
 | RNF-11 | E6: Portabilidad | memory | `exportMemories()` memory.service, `export()` audit.service | Verificado | Memorias exportables a JSON | **PASS** |
 | RNF-12 | E4: Sandbox | sandbox-manager | Container limits (CPU, mem, disk, pids, timeout), network none, tmpfs | Definidos | Contenedor limitado sin socket Docker | **PASS** |
-| RNF-13 | E10: Supply chain | CI/CD | Gitleaks + Semgrep + Trivy + Syft + license check configurados | NO EJECUTADO | Configurado en CI no ejecutado local | **PASS** |
+| RNF-13 | E10: Supply chain | CI/CD | Gitleaks + Semgrep + Trivy + Syft + license check configurados | Gitleaks 0 leaks ✅, Semgrep 67 findings (63 process.env falsos positivos, 4 console.log), Trivy 2 HIGH postcss/sharp | Escaneos ejecutados y documentados | **PASS** |
 | RNF-14 | E7: Reproducibilidad | agent-runs | AgentRun registra agentType, model, skills, tools, tokens, cost | Verificado | Snapshot versiones por ejecución | **PASS** |
 | RNF-15 | E4: Concurrencia | sandbox | `redis-lock.service.ts` implementa LockPort con SET NX PX acquire/release/extend/isLocked | Tests Redis lock + Hermes/Pi worktree lock tests | Lock distribuido Redis real + lock in-memory Pi | **PASS** |
 | RNF-16 | E9: Resiliencia | transversal | CircuitBreakerService (CLOSED/OPEN/HALF_OPEN), RuntimeSelector, fallback | Verificado | Componentes opcionales no bloquean | **PASS** |

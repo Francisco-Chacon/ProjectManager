@@ -22,14 +22,14 @@
     ".env.example",
 
     # Build artifacts
-    "(.*/)?\.next/",
-    "(.*/)?coverage/",
+    '(.*/)?\.next/',
+    '(.*/)?coverage/',
   ]
 
   regexes = [
     # Test values and placeholders
-    (?i)placeholder,
-    (?i)your-key-here,
-    (?i)changeme,
-    (?i)your_.*_here,
+    '(?i)placeholder',
+    '(?i)your-key-here',
+    '(?i)changeme',
+    '(?i)your_.*_here',
   ]

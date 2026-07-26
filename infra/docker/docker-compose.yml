@@ -36,7 +36,7 @@ networks:
   datos:
     name: inverai_datos
     driver: bridge
-    internal: true
+    # internal: true  # Comentado en dev para permitir acceso desde host
 
 # ─── VOLÚMENES ────────────────────────────────────────────────────────────────
 volumes:
@@ -446,10 +446,8 @@ services:
     container_name: inverai-postgres
     networks:
       - datos
-    # Puertos comentados — expuestos solo en docker-compose.override.yml
-    # para herramientas de desarrollo local (DBeaver, psql, etc.).
-    # ports:
-    #   - "5432:5432"
+    ports:
+      - "5432:5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-inverai}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-inverai_dev}
@@ -476,9 +474,8 @@ services:
     container_name: inverai-redis
     networks:
       - datos
-    # Puertos comentados — expuestos solo en docker-compose.override.yml
-    # ports:
-    #   - "6379:6379"
+    ports:
+      - "6379:6379"
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
@@ -534,6 +531,8 @@ services:
       - ejecucion
       - conocimiento
       - exposicion
+    ports:
+      - "9090:9090"
     expose:
       - "9090"
     volumes:
@@ -593,6 +592,8 @@ services:
     networks:
       - exposicion
       - datos
+    ports:
+      - "3001:3000"
     expose:
       - "3000"
     environment:

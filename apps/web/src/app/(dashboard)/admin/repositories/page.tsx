@@ -360,7 +360,7 @@ export default function AdminRepositoriesPage() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá tu token en Ajustes > Tokens GitHub.</p>
+              <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá tu token en Ajustes {'>'} Tokens GitHub.</p>
             )}
           </div>
         </DialogContent>
