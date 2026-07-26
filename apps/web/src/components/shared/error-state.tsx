@@ -19,7 +19,7 @@ export function ErrorState({
   className,
 }: ErrorStateProps) {
   return (
-    <div className={cn("flex flex-col items-center gap-3 py-12 text-center", className)}>
+    <div role="alert" className={cn("flex flex-col items-center gap-3 py-12 text-center", className)}>
       {Icon ? (
         <Icon className="h-12 w-12 text-muted-foreground/50" />
       ) : (

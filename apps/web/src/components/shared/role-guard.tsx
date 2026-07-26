@@ -14,7 +14,7 @@ export function RoleGuard({ permission, children, fallback = null }: RoleGuardPr
 
   if (!user) return null;
 
-  if (!can(permission)) return <>{fallback}</>;
+  if (!can(permission)) return <div role="status">{fallback}</div>;
 
-  return <>{children}</>;
+  return <div role="region" aria-label={`Contenido restringido: ${permission}`}>{children}</div>;
 }

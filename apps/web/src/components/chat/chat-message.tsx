@@ -83,7 +83,11 @@ export function ChatMessage({ role, content, timestamp, attachments }: ChatMessa
   const isUser = role === "user";
 
   return (
-    <div className={cn("flex gap-3 py-4", isUser ? "justify-end" : "justify-start")}>
+    <div
+      className={cn("flex gap-3 py-4", isUser ? "justify-end" : "justify-start")}
+      role="listitem"
+      aria-label={`Mensaje de ${isUser ? "usuario" : "asistente"}`}
+    >
       {!isUser && (
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
           <Bot className="h-5 w-5 text-primary" />

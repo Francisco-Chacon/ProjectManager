@@ -30,7 +30,7 @@ export function TaskProgress({ status, durationPerStep }: TaskProgressProps) {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" role="progressbar" aria-label="Progreso de la tarea" aria-valuenow={currentStepIndex + 1} aria-valuemin={0} aria-valuemax={STEPS.length}>
       <div className="absolute left-[15px] top-2 bottom-2 w-px bg-border" aria-hidden="true" />
 
       <div className="space-y-4">

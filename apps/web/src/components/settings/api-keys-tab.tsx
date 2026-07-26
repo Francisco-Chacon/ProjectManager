@@ -185,6 +185,7 @@ export function ApiKeysTab() {
                     size="icon"
                     className="h-7 w-7 shrink-0"
                     onClick={() => setShowKeys((p) => ({ ...p, [k.key]: !p[k.key] }))}
+                    aria-label={showKeys[k.key] ? "Ocultar API key" : "Mostrar API key"}
                   >
                     {showKeys[k.key] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </Button>
@@ -195,6 +196,7 @@ export function ApiKeysTab() {
                 size="icon"
                 className="h-8 w-8 shrink-0 text-destructive"
                 onClick={() => deleteKey.mutate(k.key)}
+                aria-label={`Eliminar proveedor ${k.label}`}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

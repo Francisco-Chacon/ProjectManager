@@ -25,7 +25,7 @@ export function EmptyState({
   children,
 }: EmptyStateProps) {
   return (
-    <div className={cn("flex flex-col items-center gap-3 py-12 text-center", className)}>
+    <div role="status" className={cn("flex flex-col items-center gap-3 py-12 text-center", className)}>
       {Icon && <Icon className="h-12 w-12 text-muted-foreground/50" />}
       <p className="text-sm font-medium text-muted-foreground">{title}</p>
       {description && <p className="text-xs text-muted-foreground">{description}</p>}

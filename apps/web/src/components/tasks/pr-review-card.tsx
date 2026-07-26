@@ -62,6 +62,7 @@ export function PrReviewCard({ pr, onRequestCorrections }: PrReviewCardProps) {
                 pr.status === "merged" && "bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-400",
                 pr.status === "closed" && "bg-muted text-muted-foreground"
               )}
+              aria-hidden="true"
             >
               <GitPullRequest className="h-5 w-5" />
             </div>

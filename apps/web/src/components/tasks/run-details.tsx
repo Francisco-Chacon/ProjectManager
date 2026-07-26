@@ -59,6 +59,11 @@ function RunCard({ run }: { run: AgentRun }) {
       <CardHeader
         className="cursor-pointer hover:bg-muted/50 transition-colors"
         onClick={() => setExpanded(!expanded)}
+        role="button"
+        aria-expanded={expanded}
+        aria-controls={`run-content-${run.id}`}
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -81,7 +86,7 @@ function RunCard({ run }: { run: AgentRun }) {
       </CardHeader>
 
       {expanded && (
-        <CardContent className="space-y-4">
+        <CardContent id={`run-content-${run.id}`} className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="flex items-center gap-2">
               <Cpu className="h-4 w-4 text-muted-foreground" />

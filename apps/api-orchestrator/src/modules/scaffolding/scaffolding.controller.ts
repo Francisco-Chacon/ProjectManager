@@ -25,9 +25,10 @@ export class ScaffoldingController {
       name: dto.name,
       type: dto.type,
       language: dto.language,
-      files: result.files.map((f) => ({ path: f.path, size: f.content.length })),
+      files: result.files.map((f) => ({ path: f.path, content: f.content, size: f.content.length })),
       fileCount: result.files.length,
       summary: result.summary,
+      writtenPaths: result.writtenPaths,
     };
   }
 }

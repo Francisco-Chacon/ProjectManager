@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
 
 interface ScaffoldFile {
   path: string;
@@ -129,11 +131,30 @@ export class ScaffoldingService {
     return files;
   }
 
-  async execute(config: ScaffoldConfig): Promise<{ files: ScaffoldFile[]; summary: string }> {
+  async writeToDirectory(rootDir: string, files: ScaffoldFile[]): Promise<string[]> {
+    const written: string[] = [];
+    for (const file of files) {
+      const fullPath = join(rootDir, file.path);
+      await mkdir(dirname(fullPath), { recursive: true });
+      await writeFile(fullPath, file.content, "utf-8");
+      written.push(fullPath);
+    }
+    return written;
+  }
+
+  async execute(config: ScaffoldConfig): Promise<{ files: ScaffoldFile[]; summary: string; writtenPaths?: string[] }> {
     const files = this.generate(config);
-    return {
+    const result: { files: ScaffoldFile[]; summary: string; writtenPaths?: string[] } = {
       files,
       summary: `Scaffolding generated for ${config.name} (${config.type}, ${config.language}): ${files.length} files`,
     };
+
+    if (config.targetPath) {
+      const writtenPaths = await this.writeToDirectory(config.targetPath, files);
+      result.writtenPaths = writtenPaths;
+      result.summary += ` — ${writtenPaths.length} files written to ${config.targetPath}`;
+    }
+
+    return result;
   }
 }

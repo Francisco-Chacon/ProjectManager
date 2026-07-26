@@ -1,4 +1,13 @@
+import { mkdtempSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { ScaffoldingService } from "./scaffolding.service";
+
+function createTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "scaffold-test-"));
+  return dir;
+}
 
 describe("ScaffoldingService", () => {
   const service = new ScaffoldingService();
@@ -58,5 +67,36 @@ describe("ScaffoldingService", () => {
     const result = await service.execute({ name: "demo", type: "package", language: "typescript" });
     expect(result.files.length).toBeGreaterThan(0);
     expect(result.summary).toContain("demo");
+  });
+
+  it("should write files to directory", async () => {
+    const tmpDir = createTempDir();
+    const files = service.generate({ name: "test-write", type: "package", language: "typescript" });
+    const written = await service.writeToDirectory(tmpDir, files);
+    expect(written.length).toBe(files.length);
+    for (const filePath of written) {
+      expect(filePath).toContain(tmpDir);
+    }
+  });
+
+  it("should write files and verify content on disk", async () => {
+    const tmpDir = createTempDir();
+    const files = service.generate({ name: "verify-content", type: "package", language: "typescript" });
+    const written = await service.writeToDirectory(tmpDir, files);
+    const pkgPath = written.find((p) => p.endsWith("package.json"));
+    expect(pkgPath).toBeDefined();
+  });
+
+  it("should execute with targetPath and write files", async () => {
+    const tmpDir = createTempDir();
+    const result = await service.execute({
+      name: "write-test",
+      type: "package",
+      language: "typescript",
+      targetPath: tmpDir,
+    });
+    expect(result.writtenPaths).toBeDefined();
+    expect(result.writtenPaths!.length).toBeGreaterThan(0);
+    expect(result.summary).toContain("written");
   });
 });

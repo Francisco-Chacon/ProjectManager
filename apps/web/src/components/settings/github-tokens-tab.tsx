@@ -103,6 +103,7 @@ export function GitHubTokensTab() {
                   size="icon"
                   onClick={() => deleteMutation.mutate("github")}
                   disabled={deleteMutation.isPending}
+                  aria-label="Eliminar token de GitHub"
                 >
                   <Trash2 className="h-4 w-4 text-red-500" />
                 </Button>
