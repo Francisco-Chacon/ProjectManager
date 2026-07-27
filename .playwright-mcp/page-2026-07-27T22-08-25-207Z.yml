@@ -1,0 +1,45 @@
+- generic [active] [ref=f19e1]:
+  - link "Saltar al contenido principal" [ref=f19e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f19e3]:
+    - complementary [ref=f19e4]:
+      - generic [ref=f19e5]:
+        - link "InverAI" [ref=f19e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f19e11] [cursor=pointer]
+      - navigation [ref=f19e12]:
+        - generic [ref=f19e13]:
+          - link "Dashboard" [ref=f19e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f19e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f19e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f19e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f19e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f19e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f19e48]:
+      - banner [ref=f19e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f19e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f19e51] [cursor=pointer]:
+          - generic [ref=f19e52]: "??"
+      - main [ref=f19e54]:
+        - generic [ref=f19e55]:
+          - generic [ref=f19e56]:
+            - heading "Ajustes" [level=1] [ref=f19e57]
+            - paragraph [ref=f19e58]: Configuración del sistema (solo Root)
+          - generic [ref=f19e59]:
+            - tablist [ref=f19e60]:
+              - tab "API Keys (IA)" [selected] [ref=f19e61] [cursor=pointer]
+              - tab "Tokens GitHub" [ref=f19e62] [cursor=pointer]
+              - tab "SMTP / Email" [ref=f19e63] [cursor=pointer]
+            - tabpanel "API Keys (IA)" [ref=f19e64]:
+              - generic [ref=f19e66]:
+                - generic [ref=f19e67]: API Keys
+                - generic [ref=f19e68]: Credenciales de proveedores externos
+  - region "Notifications (F8)":
+    - list

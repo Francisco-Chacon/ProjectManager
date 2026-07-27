@@ -1,0 +1,35 @@
+- generic [active] [ref=f10e1]:
+  - link "Saltar al contenido principal" [ref=f10e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f10e3]:
+    - complementary [ref=f10e4]:
+      - generic [ref=f10e5]:
+        - link "InverAI" [ref=f10e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f10e11] [cursor=pointer]
+      - navigation [ref=f10e12]:
+        - generic [ref=f10e13]:
+          - link "Dashboard" [ref=f10e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f10e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f10e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f10e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f10e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f10e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f10e48]:
+      - banner [ref=f10e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f10e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f10e51] [cursor=pointer]:
+          - generic [ref=f10e52]: "??"
+      - main [ref=f10e54]:
+        - generic [ref=f10e57]:
+          - heading "Repositorios" [level=1] [ref=f10e58]
+          - paragraph [ref=f10e59]: Repositorios autorizados para el agente
+  - region "Notifications (F8)":
+    - list

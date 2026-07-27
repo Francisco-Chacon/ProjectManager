@@ -1,0 +1,41 @@
+- generic [active] [ref=f11e1]:
+  - link "Saltar al contenido principal" [ref=f11e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f11e3]:
+    - complementary [ref=f11e4]:
+      - generic [ref=f11e5]:
+        - link "InverAI" [ref=f11e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f11e11] [cursor=pointer]
+      - navigation [ref=f11e12]:
+        - generic [ref=f11e13]:
+          - link "Dashboard" [ref=f11e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f11e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f11e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f11e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f11e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f11e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f11e48]:
+      - banner [ref=f11e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f11e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f11e51] [cursor=pointer]:
+          - generic [ref=f11e52]: "??"
+      - main [ref=f11e54]:
+        - generic [ref=f11e55]:
+          - generic [ref=f11e57]:
+            - heading "Usuarios" [level=1] [ref=f11e58]
+            - paragraph [ref=f11e59]: Gestión de usuarios de la plataforma
+          - generic [ref=f11e60]:
+            - textbox "Buscar usuarios..." [ref=f11e65]
+            - combobox "Filtrar por rol" [ref=f11e66] [cursor=pointer]
+            - combobox [ref=f11e69]
+          - generic [ref=f11e70]: Todos los usuarios
+  - region "Notifications (F8)":
+    - list

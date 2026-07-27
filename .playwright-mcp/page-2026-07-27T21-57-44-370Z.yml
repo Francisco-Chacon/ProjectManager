@@ -1,0 +1,228 @@
+- generic:
+  - link:
+    - /url: "#main-content"
+    - text: Saltar al contenido principal
+  - generic:
+    - complementary:
+      - generic:
+        - link:
+          - /url: /dashboard
+          - generic: InverAI
+        - button
+      - navigation:
+        - generic:
+          - link:
+            - /url: /dashboard
+            - generic: Dashboard
+          - link:
+            - /url: /chat
+            - generic: Conversaciones
+          - link:
+            - /url: /requirements
+            - generic: Requerimientos
+          - link:
+            - /url: /tasks
+            - generic: Tareas
+          - link:
+            - /url: /repositories
+            - generic: Repositorios
+          - link:
+            - /url: /pull-requests
+            - generic: Pull Requests
+        - generic:
+          - button [expanded]:
+            - generic: Administración
+          - generic:
+            - link:
+              - /url: /admin/users
+              - generic: Usuarios
+            - link:
+              - /url: /admin/organizations
+              - generic: Organizaciones
+            - link:
+              - /url: /admin/projects
+              - generic: Proyectos
+            - link:
+              - /url: /admin/repositories
+              - generic: Repositorios
+            - link:
+              - /url: /admin/providers
+              - generic: Proveedores
+            - link:
+              - /url: /admin/budgets
+              - generic: Presupuestos
+            - link:
+              - /url: /admin/skills
+              - generic: Skills
+            - link:
+              - /url: /admin/roles
+              - generic: Roles
+            - link:
+              - /url: /admin/audit
+              - generic: Auditoría
+            - link:
+              - /url: /admin/components
+              - generic: Componentes
+            - link:
+              - /url: /admin/settings
+              - generic: Ajustes
+    - generic:
+      - banner:
+        - generic: Root
+        - button
+        - button
+        - button:
+          - generic: A
+      - main:
+        - generic:
+          - generic:
+            - generic:
+              - heading [level=1]: Roles y Permisos
+              - paragraph: Gestiona roles y asigna permisos por módulo
+            - button: Nuevo rol
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Administrador
+                    - generic: Admin
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Agente IA
+                    - generic: Agente
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Analista
+                    - generic: Analista
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Cliente
+                    - generic: Cliente
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Desarrollador
+                    - generic: Dev
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Revisor
+                    - generic: Revisor
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: Root
+                    - generic: Superadmin
+                  - generic: Sistema
+                - generic:
+                  - button: Editar
+  - list
+  - status [ref=f4e210]:
+    - generic [ref=f4e215]:
+      - text: Static route
+      - button [ref=f4e221] [cursor=pointer]
+  - alert
+  - dialog [ref=f4e223]:
+    - heading "Editar rol" [level=2] [ref=f4e225]
+    - generic [ref=f4e226]:
+      - generic [ref=f4e227]:
+        - generic [ref=f4e228]:
+          - text: Nombre del rol
+          - 'textbox "Ej: Editor" [active] [ref=f4e229]': Administrador
+        - generic [ref=f4e230]:
+          - text: Descripción
+          - textbox "Descripción del rol" [ref=f4e231]: Admin
+      - generic [ref=f4e232]:
+        - textbox "Buscar módulo..." [ref=f4e237]
+        - tablist [ref=f4e239]:
+          - tab "Todos" [selected] [ref=f4e240] [cursor=pointer]
+          - tab "Admin" [ref=f4e241] [cursor=pointer]
+          - tab "General" [ref=f4e242] [cursor=pointer]
+      - generic [ref=f4e243]:
+        - generic [ref=f4e245] [cursor=pointer]:
+          - generic [ref=f4e246]: Dashboard
+          - generic [ref=f4e247]: "0"
+        - generic [ref=f4e249] [cursor=pointer]:
+          - generic [ref=f4e250]: Chat / Conversaciones
+          - generic [ref=f4e251]: "0"
+        - generic [ref=f4e253] [cursor=pointer]:
+          - generic [ref=f4e254]: Requerimientos
+          - generic [ref=f4e255]: "0"
+        - generic [ref=f4e257] [cursor=pointer]:
+          - generic [ref=f4e258]: Tareas
+          - generic [ref=f4e259]: "0"
+        - generic [ref=f4e261] [cursor=pointer]:
+          - generic [ref=f4e262]: Repositorios
+          - generic [ref=f4e263]: "1"
+        - generic [ref=f4e265] [cursor=pointer]:
+          - generic [ref=f4e266]: Pull Requests
+          - generic [ref=f4e267]: "0"
+        - generic [ref=f4e269] [cursor=pointer]:
+          - generic [ref=f4e270]: Usuarios
+          - generic [ref=f4e271]: "3"
+        - generic [ref=f4e273] [cursor=pointer]:
+          - generic [ref=f4e274]: Organizaciones
+          - generic [ref=f4e275]: "3"
+        - generic [ref=f4e277] [cursor=pointer]:
+          - generic [ref=f4e278]: Proyectos
+          - generic [ref=f4e279]: "4"
+        - generic [ref=f4e281] [cursor=pointer]:
+          - generic [ref=f4e282]: Repos (Admin)
+          - generic [ref=f4e283]: "3"
+        - generic [ref=f4e285] [cursor=pointer]:
+          - generic [ref=f4e286]: Proveedores
+          - generic [ref=f4e287]: "4"
+        - generic [ref=f4e289] [cursor=pointer]:
+          - generic [ref=f4e290]: Presupuestos
+          - generic [ref=f4e291]: "4"
+        - generic [ref=f4e293] [cursor=pointer]:
+          - generic [ref=f4e294]: Skills
+          - generic [ref=f4e295]: "7"
+        - generic [ref=f4e297] [cursor=pointer]:
+          - generic [ref=f4e298]: Roles y Permisos
+          - generic [ref=f4e299]: "4"
+        - generic [ref=f4e301] [cursor=pointer]:
+          - generic [ref=f4e302]: Auditoría
+          - generic [ref=f4e303]: "2"
+        - generic [ref=f4e305] [cursor=pointer]:
+          - generic [ref=f4e306]: Componentes
+          - generic [ref=f4e307]: "3"
+        - generic [ref=f4e309] [cursor=pointer]:
+          - generic [ref=f4e310]: Ajustes (API Keys, SMTP)
+          - generic [ref=f4e311]: "4"
+        - generic [ref=f4e313] [cursor=pointer]:
+          - generic [ref=f4e314]: Memoria
+          - generic [ref=f4e315]: "0"
+        - generic [ref=f4e317] [cursor=pointer]:
+          - generic [ref=f4e318]: RAG / Búsqueda
+          - generic [ref=f4e319]: "0"
+      - button "Guardar rol" [ref=f4e320] [cursor=pointer]
+    - button "Cerrar" [ref=f4e321] [cursor=pointer]

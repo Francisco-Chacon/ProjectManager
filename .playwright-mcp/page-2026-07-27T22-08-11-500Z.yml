@@ -1,0 +1,40 @@
+- generic [active] [ref=f18e1]:
+  - link "Saltar al contenido principal" [ref=f18e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f18e3]:
+    - complementary [ref=f18e4]:
+      - generic [ref=f18e5]:
+        - link "InverAI" [ref=f18e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f18e11] [cursor=pointer]
+      - navigation [ref=f18e12]:
+        - generic [ref=f18e13]:
+          - link "Dashboard" [ref=f18e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f18e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f18e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f18e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f18e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f18e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f18e48]:
+      - banner [ref=f18e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f18e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f18e51] [cursor=pointer]:
+          - generic [ref=f18e52]: "??"
+      - main [ref=f18e54]:
+        - generic [ref=f18e55]:
+          - generic [ref=f18e56]:
+            - generic [ref=f18e57]:
+              - heading "Componentes" [level=1] [ref=f18e58]
+              - paragraph [ref=f18e59]: Registro de componentes del sistema
+            - button "Nuevo componente" [ref=f18e60] [cursor=pointer]
+          - textbox "Buscar componentes..." [ref=f18e65]
+          - generic [ref=f18e66]: Todos los componentes
+  - region "Notifications (F8)":
+    - list

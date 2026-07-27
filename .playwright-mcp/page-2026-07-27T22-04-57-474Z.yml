@@ -1,0 +1,41 @@
+- generic [active] [ref=f7e1]:
+  - link "Saltar al contenido principal" [ref=f7e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f7e3]:
+    - complementary [ref=f7e4]:
+      - generic [ref=f7e5]:
+        - link "InverAI" [ref=f7e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f7e11] [cursor=pointer]
+      - navigation [ref=f7e12]:
+        - generic [ref=f7e13]:
+          - link "Dashboard" [ref=f7e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f7e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f7e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f7e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f7e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f7e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f7e48]:
+      - banner [ref=f7e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f7e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f7e51] [cursor=pointer]:
+          - generic [ref=f7e52]: "??"
+      - main [ref=f7e54]:
+        - generic [ref=f7e55]:
+          - generic [ref=f7e56]:
+            - heading "Pull Requests" [level=1] [ref=f7e57]
+            - paragraph [ref=f7e58]: PRs generados por los agentes de IA
+          - tablist [ref=f7e60]:
+            - tab "Todos" [selected] [ref=f7e61] [cursor=pointer]
+            - tab "Abiertos" [ref=f7e62] [cursor=pointer]
+            - tab "Mergeados" [ref=f7e63] [cursor=pointer]
+            - tab "Cerrados" [ref=f7e64] [cursor=pointer]
+  - region "Notifications (F8)":
+    - list

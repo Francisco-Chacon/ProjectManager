@@ -1,0 +1,40 @@
+- generic [active] [ref=f12e1]:
+  - link "Saltar al contenido principal" [ref=f12e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f12e3]:
+    - complementary [ref=f12e4]:
+      - generic [ref=f12e5]:
+        - link "InverAI" [ref=f12e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f12e11] [cursor=pointer]
+      - navigation [ref=f12e12]:
+        - generic [ref=f12e13]:
+          - link "Dashboard" [ref=f12e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f12e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f12e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f12e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f12e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f12e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f12e48]:
+      - banner [ref=f12e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f12e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f12e51] [cursor=pointer]:
+          - generic [ref=f12e52]: "??"
+      - main [ref=f12e54]:
+        - generic [ref=f12e55]:
+          - generic [ref=f12e56]:
+            - generic [ref=f12e57]:
+              - heading "Organizaciones" [level=1] [ref=f12e58]
+              - paragraph [ref=f12e59]: Gestión de organizaciones
+            - button "Nueva organización" [ref=f12e60] [cursor=pointer]
+          - textbox "Buscar organizaciones..." [ref=f12e65]
+          - generic [ref=f12e66]: Todas las organizaciones
+  - region "Notifications (F8)":
+    - list

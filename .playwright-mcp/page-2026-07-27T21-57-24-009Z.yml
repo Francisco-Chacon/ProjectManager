@@ -1,0 +1,37 @@
+- generic [active] [ref=f4e1]:
+  - link "Saltar al contenido principal" [ref=f4e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f4e3]:
+    - complementary [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - link "InverAI" [ref=f4e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f4e11] [cursor=pointer]
+      - navigation [ref=f4e12]:
+        - generic [ref=f4e13]:
+          - link "Dashboard" [ref=f4e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f4e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f4e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f4e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f4e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f4e42] [cursor=pointer]:
+            - /url: /pull-requests
+    - generic [ref=f4e48]:
+      - banner [ref=f4e49]:
+        - button "Cambiar tema" [disabled]
+        - button "Notificaciones" [ref=f4e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f4e51] [cursor=pointer]:
+          - generic [ref=f4e52]: "??"
+      - main [ref=f4e54]:
+        - generic [ref=f4e56]:
+          - generic [ref=f4e57]:
+            - heading "Roles y Permisos" [level=1] [ref=f4e58]
+            - paragraph [ref=f4e59]: Gestiona roles y asigna permisos por módulo
+          - button "Nuevo rol" [ref=f4e60] [cursor=pointer]
+  - region "Notifications (F8)":
+    - list

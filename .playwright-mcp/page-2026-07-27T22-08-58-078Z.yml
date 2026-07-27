@@ -1,0 +1,89 @@
+- generic [ref=f19e1]:
+  - link "Saltar al contenido principal" [ref=f19e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f19e3]:
+    - complementary [ref=f19e4]:
+      - generic [ref=f19e5]:
+        - link "InverAI" [ref=f19e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f19e11] [cursor=pointer]
+      - navigation [ref=f19e12]:
+        - generic [ref=f19e13]:
+          - link "Dashboard" [ref=f19e14] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f19e21] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f19e25] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f19e30] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f19e35] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f19e42] [cursor=pointer]:
+            - /url: /pull-requests
+        - generic [ref=f19e79]:
+          - button "Administración" [expanded] [ref=f19e80] [cursor=pointer]
+          - generic [ref=f19e86]:
+            - link "Usuarios" [ref=f19e87] [cursor=pointer]:
+              - /url: /admin/users
+            - link "Organizaciones" [ref=f19e94] [cursor=pointer]:
+              - /url: /admin/organizations
+            - link "Proyectos" [ref=f19e100] [cursor=pointer]:
+              - /url: /admin/projects
+            - link "Repositorios" [ref=f19e104] [cursor=pointer]:
+              - /url: /admin/repositories
+            - link "Proveedores" [ref=f19e111] [cursor=pointer]:
+              - /url: /admin/providers
+            - link "Presupuestos" [ref=f19e115] [cursor=pointer]:
+              - /url: /admin/budgets
+            - link "Skills" [ref=f19e119] [cursor=pointer]:
+              - /url: /admin/skills
+            - link "Roles" [ref=f19e124] [cursor=pointer]:
+              - /url: /admin/roles
+            - link "Auditoría" [ref=f19e128] [cursor=pointer]:
+              - /url: /admin/audit
+            - link "Componentes" [ref=f19e133] [cursor=pointer]:
+              - /url: /admin/components
+            - link "Ajustes" [ref=f19e139] [cursor=pointer]:
+              - /url: /admin/settings
+    - generic [ref=f19e48]:
+      - banner [ref=f19e49]:
+        - generic [ref=f19e144]: Root
+        - button "Cambiar a tema claro" [active] [ref=f19e172] [cursor=pointer]
+        - button "Notificaciones" [ref=f19e50] [cursor=pointer]
+        - button "Menú de usuario" [ref=f19e51] [cursor=pointer]:
+          - generic [ref=f19e52]: A
+      - main [ref=f19e54]:
+        - generic [ref=f19e55]:
+          - generic [ref=f19e56]:
+            - heading "Ajustes" [level=1] [ref=f19e57]
+            - paragraph [ref=f19e58]: Configuración del sistema (solo Root)
+          - generic [ref=f19e59]:
+            - tablist [ref=f19e60]:
+              - tab "API Keys (IA)" [selected] [ref=f19e61] [cursor=pointer]
+              - tab "Tokens GitHub" [ref=f19e62] [cursor=pointer]
+              - tab "SMTP / Email" [ref=f19e63] [cursor=pointer]
+            - tabpanel "API Keys (IA)" [ref=f19e64]:
+              - generic [ref=f19e65]:
+                - generic [ref=f19e66]:
+                  - generic [ref=f19e147]:
+                    - generic [ref=f19e148]: API Keys
+                    - generic [ref=f19e149]: Credenciales de proveedores externos
+                  - button "Agregar" [ref=f19e150] [cursor=pointer]
+                - generic [ref=f19e151]:
+                  - generic [ref=f19e152]:
+                    - generic [ref=f19e153]:
+                      - generic [ref=f19e154]: OpenRouter API Key
+                      - generic [ref=f19e155]: openrouter
+                      - generic [ref=f19e156]: configurado
+                    - generic [ref=f19e157]:
+                      - textbox [disabled] [ref=f19e158]: ••••••••
+                      - button "Mostrar API key" [ref=f19e159] [cursor=pointer]
+                  - button "Eliminar proveedor OpenRouter API Key" [ref=f19e160] [cursor=pointer]
+  - region "Notifications (F8)":
+    - list
+  - status [ref=f19e161]:
+    - generic [ref=f19e166]:
+      - text: Static route
+      - button "Hide static indicator" [ref=f19e167] [cursor=pointer]
+  - alert [ref=f19e171]

@@ -1,0 +1,88 @@
+- generic [ref=f1e1]:
+  - link "Saltar al contenido principal" [ref=f1e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f1e34]:
+    - complementary [ref=f1e35]:
+      - generic [ref=f1e36]:
+        - link "InverAI" [ref=f1e37] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Colapsar sidebar" [ref=f1e42] [cursor=pointer]
+      - navigation [ref=f1e43]:
+        - generic [ref=f1e44]:
+          - link "Dashboard" [ref=f1e45] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Conversaciones" [ref=f1e52] [cursor=pointer]:
+            - /url: /chat
+          - link "Requerimientos" [ref=f1e56] [cursor=pointer]:
+            - /url: /requirements
+          - link "Tareas" [ref=f1e61] [cursor=pointer]:
+            - /url: /tasks
+          - link "Repositorios" [ref=f1e66] [cursor=pointer]:
+            - /url: /repositories
+          - link "Pull Requests" [ref=f1e73] [cursor=pointer]:
+            - /url: /pull-requests
+        - generic [ref=f1e79]:
+          - button "Administración" [expanded] [active] [ref=f1e80] [cursor=pointer]
+          - generic [ref=f1e135]:
+            - link "Usuarios" [ref=f1e136] [cursor=pointer]:
+              - /url: /admin/users
+            - link "Organizaciones" [ref=f1e143] [cursor=pointer]:
+              - /url: /admin/organizations
+            - link "Proyectos" [ref=f1e149] [cursor=pointer]:
+              - /url: /admin/projects
+            - link "Repositorios" [ref=f1e153] [cursor=pointer]:
+              - /url: /admin/repositories
+            - link "Proveedores" [ref=f1e160] [cursor=pointer]:
+              - /url: /admin/providers
+            - link "Presupuestos" [ref=f1e164] [cursor=pointer]:
+              - /url: /admin/budgets
+            - link "Skills" [ref=f1e168] [cursor=pointer]:
+              - /url: /admin/skills
+            - link "Roles" [ref=f1e173] [cursor=pointer]:
+              - /url: /admin/roles
+            - link "Auditoría" [ref=f1e177] [cursor=pointer]:
+              - /url: /admin/audit
+            - link "Componentes" [ref=f1e182] [cursor=pointer]:
+              - /url: /admin/components
+            - link "Ajustes" [ref=f1e188] [cursor=pointer]:
+              - /url: /admin/settings
+    - generic [ref=f1e86]:
+      - banner [ref=f1e87]:
+        - generic [ref=f1e88]: Root
+        - button "Cambiar a tema oscuro" [ref=f1e90] [cursor=pointer]
+        - button "Notificaciones" [ref=f1e91] [cursor=pointer]
+        - button "Menú de usuario" [ref=f1e92] [cursor=pointer]:
+          - generic [ref=f1e93]: A
+      - main [ref=f1e95]:
+        - generic [ref=f1e96]:
+          - generic [ref=f1e97]:
+            - heading "Dashboard" [level=1] [ref=f1e98]
+            - paragraph [ref=f1e99]: Resumen de la actividad de tu organización
+          - generic [ref=f1e100]:
+            - generic [ref=f1e101]:
+              - generic [ref=f1e102]: Conversaciones
+              - generic [ref=f1e106]:
+                - generic [ref=f1e107]: "1"
+                - paragraph [ref=f1e108]: Total
+            - generic [ref=f1e109]:
+              - generic [ref=f1e110]: Requerimientos
+              - generic [ref=f1e115]:
+                - generic [ref=f1e116]: "0"
+                - paragraph [ref=f1e117]: Total
+            - generic [ref=f1e118]:
+              - generic [ref=f1e119]: Tareas
+              - generic [ref=f1e124]:
+                - generic [ref=f1e125]: "0"
+                - paragraph [ref=f1e126]: Total
+            - generic [ref=f1e127]:
+              - generic [ref=f1e128]: Pull Requests
+              - generic [ref=f1e132]:
+                - generic [ref=f1e133]: "0"
+                - paragraph [ref=f1e134]: Total
+  - region "Notifications (F8)":
+    - list
+  - status [ref=f1e23]:
+    - generic [ref=f1e28]:
+      - text: Static route
+      - button "Hide static indicator" [ref=f1e29] [cursor=pointer]
+  - alert [ref=f1e33]
