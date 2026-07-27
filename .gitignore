@@ -32,3 +32,4 @@ playwright/.cache/
 infra/docker/certs/*.key
 infra/docker/certs/*.crt
 !infra/docker/certs/*.yml
+.playwright-mcp/
