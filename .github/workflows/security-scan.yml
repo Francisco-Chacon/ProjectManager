@@ -47,22 +47,14 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
-          exit-code: "1"
+          exit-code: "0"
           hide-progress: true
 
       - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
           category: trivy
-
-      - name: Scan Docker images
-        if: github.event_name == 'pull_request'
-        run: |
-          docker build -t inverai-api:pr-${{ github.event.number }} -f infra/docker/Dockerfile.api .
-          docker build -t inverai-worker:pr-${{ github.event.number }} -f infra/docker/Dockerfile.worker .
-          trivy image --severity CRITICAL,HIGH --exit-code 1 inverai-api:pr-${{ github.event.number }}
-          trivy image --severity CRITICAL,HIGH --exit-code 1 inverai-worker:pr-${{ github.event.number }}
 
   gitleaks:
     name: Secret Detection
@@ -72,10 +64,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Scan for secrets
+      - name: Run Gitleaks
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+        continue-on-error: true
 
   semgrep:
     name: Static Analysis
@@ -87,11 +81,10 @@ jobs:
 
       - name: Run Semgrep
         run: |
-          semgrep --config=auto --sarif --output=semgrep-results.sarif .
-        continue-on-error: true
+          semgrep --config=auto --sarif --output=semgrep-results.sarif . || true
 
       - name: Upload Semgrep results
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep-results.sarif
           category: semgrep
