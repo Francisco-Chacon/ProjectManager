@@ -1,4 +1,4 @@
-import { Controller, Get, HttpException, HttpStatus } from "@nestjs/common";
+import { Controller, Get, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { PrismaService } from "../common/database/prisma.service";
@@ -9,13 +9,20 @@ import { Public } from "../common/decorators/public.decorator";
 @Controller()
 @SkipThrottle()
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   @Get("health")
   @Public()
   @ApiOperation({ summary: "Liveness check" })
   check() {
-    return { status: "ok", timestamp: new Date().toISOString(), uptime: process.uptime(), version: "0.0.1" };
+    try {
+      return { status: "ok", timestamp: new Date().toISOString(), uptime: process.uptime(), version: "0.0.1" };
+    } catch (err) {
+      this.logger.error("Health check failed", err as Error);
+      throw err;
+    }
   }
 
   @Get("ready")

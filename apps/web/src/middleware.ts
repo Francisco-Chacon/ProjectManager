@@ -46,7 +46,7 @@ export function middleware(request: NextRequest) {
 
   const token = request.cookies.get("inverai_token")?.value;
 
-  if (pathname.startsWith("/login") || pathname.startsWith("/auth/change-password")) {
+  if (pathname.startsWith("/login") || pathname.startsWith("/auth/change-password") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
     return NextResponse.next();
   }
 

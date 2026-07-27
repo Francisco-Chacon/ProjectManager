@@ -2,7 +2,6 @@
   "name": "@inverai/codebase-memory-mcp",
   "version": "0.0.1",
   "private": true,
-  "type": "module",
   "description": "Codebase memory MCP service for InverAI platform",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

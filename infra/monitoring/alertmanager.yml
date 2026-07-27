@@ -1,10 +1,5 @@
 global:
   resolve_timeout: 5m
-  slack_api_url: ""
-  pagerduty_url: ""
-  wechat_api_url: ""
-  opsgenie_api_url: ""
-  victorops_api_url: ""
 
 route:
   receiver: "default"

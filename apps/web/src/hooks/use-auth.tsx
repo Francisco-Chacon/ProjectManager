@@ -138,7 +138,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const can = useCallback(
     (permission: string): boolean => {
       if (!permissions || permissions.length === 0) return false;
-      return permissions.includes(permission);
+      if (permissions.includes("*:*") || permissions.includes(permission)) return true;
+
+      const [reqModule, reqAction] = permission.split(":");
+      return permissions.some((perm) => {
+        const [grantModule, grantAction] = perm.split(":");
+        if (!grantModule || !grantAction) return false;
+        if (grantModule === "*") return true;
+        if (grantModule === reqModule && grantAction === "*") return true;
+        return false;
+      });
     },
     [permissions],
   );

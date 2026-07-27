@@ -1,4 +1,6 @@
 import { Injectable, Inject, Optional, Logger } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
+import { Queue } from "bullmq";
 import { PrismaService } from "../../common/database/prisma.service";
 import { EventService } from "./event.service";
 import { RedisLockService } from "./redis-lock.service";
@@ -49,6 +51,7 @@ export class TaskOrchestratorService {
     @Optional() @Inject(GITHUB_PORT_TOKEN) injectedGitHub?: GitHubPort,
     @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
     @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
+    @Optional() @InjectQueue("graphify-analysis") private readonly graphifyQueue?: Queue,
   ) {
     if (injectedGitHub) {
       this.githubAdapter = injectedGitHub;
@@ -161,6 +164,8 @@ export class TaskOrchestratorService {
         );
       }
     }
+
+    let commitSha: string | undefined;
 
     try {
       const lockResult = await this.lockService.acquire(
@@ -355,6 +360,8 @@ export class TaskOrchestratorService {
         if (!commitResult.ok) {
           throw new Error(`Commit failed: ${commitResult.error.message}`);
         }
+
+        commitSha = commitResult.value.sha;
       }
 
       await this.transition(task.id, task.organizationId, "delivering");
@@ -451,6 +458,18 @@ export class TaskOrchestratorService {
       });
 
       await this.transition(task.id, task.organizationId, "success");
+
+      if (commitSha && this.graphifyQueue) {
+        this.graphifyQueue.add("graphify-analysis", {
+          organizationId: task.organizationId,
+          projectId: task.projectId,
+          repositoryId: task.repositoryId,
+          commitSha,
+          repoFullName: task.repository?.fullName ?? `${owner}/${repoName}`,
+        }).catch((err: unknown) => {
+          this.logger.warn(`No se pudo encolar graphify: ${err instanceof Error ? err.message : String(err)}`);
+        });
+      }
 
       if (task.createdBy) {
         await this.notificationService.notify({

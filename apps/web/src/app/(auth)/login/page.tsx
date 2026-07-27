@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import Link from "next/link";
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -93,10 +94,16 @@ export default function LoginPage() {
             )}
           </div>
         </CardContent>
-        <CardFooter>
+        <CardFooter className="flex flex-col gap-3">
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? "Ingresando..." : "Ingresar"}
           </Button>
+          <Link
+            href="/forgot-password"
+            className="text-sm text-muted-foreground hover:text-primary transition-colors"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
         </CardFooter>
       </form>
     </Card>

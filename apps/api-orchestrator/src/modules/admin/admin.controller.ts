@@ -1,6 +1,8 @@
-import { Controller, Get, Query, UseInterceptors } from "@nestjs/common";
+import { Controller, Get, Post, Query, UseInterceptors } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { CacheInterceptor, CacheTTL } from "@nestjs/cache-manager";
+import { InjectQueue } from "@nestjs/bullmq";
+import { Queue } from "bullmq";
 import { AdminService } from "./admin.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -11,7 +13,10 @@ import { Roles } from "../../common/decorators/roles.decorator";
 @CacheTTL(30)
 @Roles("Administrador", "Root")
 export class AdminController {
-  constructor(private readonly service: AdminService) {}
+  constructor(
+    private readonly service: AdminService,
+    @InjectQueue("skillopt-generation") private readonly skilloptQueue: Queue,
+  ) {}
 
   @Get("users")
   async listUsers(@CurrentUser("organizationId") orgId: string) {
@@ -52,5 +57,18 @@ export class AdminController {
   @Get("budgets")
   async listBudgets(@CurrentUser("organizationId") orgId: string) {
     return this.service.listBudgets(orgId);
+  }
+
+  @Post("skillopt/run")
+  async runSkillOpt(
+    @CurrentUser("organizationId") orgId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    const job = await this.skilloptQueue.add("skillopt-generation", {
+      organizationId: orgId,
+      triggeredBy: userId,
+    });
+
+    return { jobId: job.id, status: "queued" };
   }
 }

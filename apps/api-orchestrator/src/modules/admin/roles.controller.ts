@@ -113,14 +113,20 @@ export class RolesController {
       where: { roleId: id },
     });
 
-    // Build permission matrix per module
+    // Build permission matrix per module, expanding wildcards
     const matrix = MODULES.map((m) => ({
       module: m.module,
       label: m.label,
       group: m.group,
-      permissions: permissions
-        .filter((p) => p.module === m.module)
-        .map((p) => ({ permission: p.permission, granted: p.granted })),
+      permissions: (MODULE_PERMISSIONS[m.module] || ["ver"]).map((perm) => ({
+        permission: perm,
+        granted: permissions.some((p) => {
+          if (!p.granted) return false;
+          if (p.module === "*") return true;
+          if (p.permission === "*" && (p.module === m.module || m.module.startsWith(p.module + "_"))) return true;
+          return p.module === m.module && p.permission === perm;
+        }),
+      })),
     }));
 
     return { ...role, matrix };

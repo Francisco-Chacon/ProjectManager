@@ -1,0 +1,9 @@
+tls:
+  certificates:
+    - certFile: /certs/inverai.crt
+      keyFile: /certs/inverai.key
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/inverai.crt
+        keyFile: /certs/inverai.key

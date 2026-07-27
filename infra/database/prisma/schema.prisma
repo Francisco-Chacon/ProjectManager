@@ -33,6 +33,7 @@ model Organization {
   providers        Provider[]
   retrievalEvents  RetrievalEvent[]
   deletionProofs   DeletionProof[]
+  graphs           Graph[]
   userProviderKeys UserProviderKey[]
   providerBlocks   ProviderBlock[]
 
@@ -49,6 +50,8 @@ model User {
   mustChangePassword  Boolean   @default(true) @map("must_change_password")
   tokenVersion        Int       @default(0) @map("token_version")
   tempPasswordExpiresAt DateTime? @map("temp_password_expires_at")
+  resetToken            String?  @map("reset_token")
+  resetTokenExpiresAt   DateTime? @map("reset_token_expires_at")
   roles               Json      @default("[]")
   settings            Json      @default("{}")
   createdAt           DateTime  @default(now()) @map("created_at")
@@ -83,6 +86,7 @@ model Project {
   memories      Memory[]
   documents     Document[]
   conversations Conversation[]
+  graphs          Graph[]
 
   @@unique([organizationId, slug])
   @@map("projects")
@@ -106,9 +110,34 @@ model Repository {
   tasks           Task[]
   pullRequests    PullRequest[]
   userRepositories UserRepository[]
+  graphs          Graph[]
 
   @@unique([organizationId, fullName])
   @@map("repositories")
+}
+
+model Graph {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  projectId      String    @map("project_id")
+  repositoryId   String    @map("repository_id")
+  commitSha      String    @map("commit_sha")
+  nodeCount      Int       @default(0) @map("node_count")
+  edgeCount      Int       @default(0) @map("edge_count")
+  inferenceCount Int       @default(0) @map("inference_count")
+  storageKey     String    @map("storage_key")
+  visualization  String?   @db.Text
+  status         String    @default("completed")
+  generatedAt    DateTime  @default(now()) @map("generated_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  project      Project      @relation(fields: [projectId], references: [id])
+  repository   Repository   @relation(fields: [repositoryId], references: [id])
+
+  @@index([organizationId, projectId, repositoryId])
+  @@index([repositoryId, commitSha])
+  @@map("graphs")
 }
 
 model Conversation {

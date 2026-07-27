@@ -287,4 +287,85 @@ export class AuthService {
   private getDevSecret(): string {
     return "inverai-dev-secret-change-me";
   }
+
+  async forgotPassword(email: string): Promise<{ success: boolean }> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      this.logger.warn(`Password reset requested for unknown email: ${email}`);
+      return { success: true };
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetToken,
+        resetTokenExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      },
+    });
+
+    this.logger.log(`Reset token generated for user ${user.id}`);
+
+    return { success: true };
+  }
+
+  getResetToken(email: string): Promise<{ token: string } | null> {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: { resetToken: true, resetTokenExpiresAt: true },
+    }).then(user => {
+      if (!user?.resetToken || !user?.resetTokenExpiresAt) return null;
+      if (user.resetTokenExpiresAt < new Date()) return null;
+      return { token: user.resetToken };
+    });
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ success: boolean }> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        resetToken: token,
+        resetTokenExpiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException("Token inválido o expirado. Solicitá un nuevo enlace.");
+    }
+
+    const policy = await this.passwordValidator.getPolicy(user.organizationId);
+    const validationError = this.passwordValidator.validate(newPassword, policy);
+    if (validationError) {
+      throw new UnauthorizedException(validationError);
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = crypto.scryptSync(newPassword, salt, 64).toString("hex");
+    const passwordHash = `${salt}:${hash}`;
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        mustChangePassword: false,
+        tokenVersion: { increment: 1 },
+        resetToken: null,
+        resetTokenExpiresAt: null,
+        tempPasswordExpiresAt: null,
+      },
+    });
+
+    await this.audit.log({
+      orgId: user.organizationId,
+      action: "user.password_reset",
+      resourceType: "user",
+      resourceId: user.id,
+      userId: user.id,
+      metadata: { source: "forgot_password" },
+    });
+
+    this.logger.log(`Password reset completed for user ${user.id}`);
+    return { success: true };
+  }
 }

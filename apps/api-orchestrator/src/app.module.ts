@@ -35,6 +35,7 @@ import { UserRepositoriesModule } from "./modules/user-repositories/user-reposit
 import { UsersModule } from "./modules/users/users.module";
 import { WebhooksModule } from "./modules/webhooks/webhooks.module";
 import { CheckpointModule } from "./modules/checkpoint/checkpoint.module";
+import { GraphifyModule } from "./modules/graphify";
 import { SkillOptModule } from "./modules/skillopt/skillopt.module";
 import { WorkersModule } from "./modules/workers";
 import { RateLimitModule } from "./modules/rate-limit/rate-limit.module";
@@ -79,6 +80,7 @@ import { RequestLoggerMiddleware } from "./common/middleware/request-logger.midd
     SSEModule,
     WebhooksModule,
     CheckpointModule,
+    GraphifyModule,
     SkillOptModule,
     UsersModule,
     UserRepositoriesModule,

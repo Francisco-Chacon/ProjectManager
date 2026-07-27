@@ -1,0 +1,30 @@
+http:
+  routers:
+    web:
+      entryPoints:
+        - websecure
+      rule: "Host(`inverai.local`)"
+      service: web
+      tls: true
+    api:
+      entryPoints:
+        - websecure
+      rule: "Host(`api.inverai.local`)"
+      service: api-orchestrator
+      tls: true
+
+  services:
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://inverai-web:3000"
+    api-orchestrator:
+      loadBalancer:
+        servers:
+          - url: "http://inverai-api-orchestrator:4000"
+
+  middlewares:
+    api-prefix:
+      replacePathRegex:
+        regex: "^/api/v1(.*)"
+        replacement: "/api/v1$1"

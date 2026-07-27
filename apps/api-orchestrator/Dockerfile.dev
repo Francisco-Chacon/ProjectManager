@@ -4,7 +4,27 @@ RUN corepack enable && corepack prepare pnpm@9 --activate
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY package.json tsconfig.base.json ./
 COPY apps/api-orchestrator/package.json apps/api-orchestrator/tsconfig.json apps/api-orchestrator/tsconfig.build.json apps/api-orchestrator/nest-cli.json apps/api-orchestrator/.swcrc ./apps/api-orchestrator/
+COPY apps/web/package.json ./apps/web/
+COPY services/codebase-memory-mcp/package.json ./services/codebase-memory-mcp/
+COPY services/hermes-agent/package.json ./services/hermes-agent/
+COPY services/opencode-runtime/package.json ./services/opencode-runtime/
+COPY services/pi-worker/package.json ./services/pi-worker/
+COPY services/sandbox-manager/package.json ./services/sandbox-manager/
+COPY jobs/graphify-job/package.json ./jobs/graphify-job/
+COPY jobs/skillopt-job/package.json ./jobs/skillopt-job/
+COPY packages/agent-runtime-adapters/package.json ./packages/agent-runtime-adapters/
+COPY packages/authorization/package.json ./packages/authorization/
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/domain/package.json ./packages/domain/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/github-adapter/package.json ./packages/github-adapter/
+COPY packages/observability/package.json ./packages/observability/
+COPY packages/provider-adapters/package.json ./packages/provider-adapters/
+COPY packages/secret-manager-adapters/package.json ./packages/secret-manager-adapters/
+COPY packages/storage-adapters/package.json ./packages/storage-adapters/
+COPY packages/testing/package.json ./packages/testing/
+COPY infra/database/package.json ./infra/database/
 RUN pnpm install --frozen-lockfile
 COPY . .
 EXPOSE 4000
-CMD ["sh", "-c", "cd apps/api-orchestrator && npx prisma generate --schema=../../infra/database/prisma/schema.prisma && pnpm start:dev"]
+CMD ["sh", "-c", "cd apps/api-orchestrator && npx prisma generate --schema=../../infra/database/prisma/schema.prisma && pnpm dev"]

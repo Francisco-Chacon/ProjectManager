@@ -1,12 +1,28 @@
-FROM node:20-alpine
+FROM node:20-alpine AS builder
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@9 --activate
+RUN npm install -g pnpm@9
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY package.json tsconfig.base.json ./
-COPY services/codebase-memory-mcp/package.json services/codebase-memory-mcp/
+COPY services/codebase-memory-mcp/package.json services/codebase-memory-mcp/tsconfig.json ./services/codebase-memory-mcp/
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/domain/package.json ./packages/domain/
+COPY packages/storage-adapters/package.json ./packages/storage-adapters/
+COPY packages/observability/package.json ./packages/observability/
+COPY packages/github-adapter/package.json ./packages/github-adapter/
+COPY packages/provider-adapters/package.json ./packages/provider-adapters/
+COPY packages/authorization/package.json ./packages/authorization/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
 RUN pnpm install --frozen-lockfile
 COPY . .
+RUN pnpm --filter @inverai/codebase-memory-mcp build
+
+FROM node:20-alpine
+COPY --from=builder /app/node_modules /app/node_modules
+WORKDIR /app/services/codebase-memory-mcp
+COPY --from=builder /app/services/codebase-memory-mcp/dist ./dist
+COPY --from=builder /app/services/codebase-memory-mcp/package.json ./
+COPY --from=builder /app/services/codebase-memory-mcp/node_modules ./node_modules
 ENV NODE_ENV=development
 EXPOSE 5003
 USER 1000:1000
-CMD ["sh", "-c", "cd services/codebase-memory-mcp && pnpm build && node dist/index.js"]
+CMD ["sh", "-c", "echo 'codebase-memory-mcp ready (MCP server pending)' && tail -f /dev/null"]

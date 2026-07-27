@@ -6,6 +6,8 @@ import { AuthService } from "./auth.service";
 import { PrismaService } from "../../common/database/prisma.service";
 import { MailService } from "../users/mail.service";
 import { LoginDto } from "./dto/login.dto";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { Public } from "../../common/decorators/public.decorator";
 
 @ApiTags("Auth")
@@ -26,6 +28,58 @@ export class AuthController {
   @ApiOperation({ summary: "Login with email and password" })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto.email, dto.password);
+  }
+
+  @Post("forgot-password")
+  @Public()
+  @HttpCode(200)
+  @Throttle({ short: { limit: 3, ttl: 60000 }, medium: { limit: 10, ttl: 300000 } })
+  @ApiOperation({ summary: "Request password reset email" })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    const result = await this.authService.forgotPassword(dto.email);
+    if (!result.success) return { message: "Si el correo existe, recibirás un enlace." };
+
+    const tokenData = await this.authService.getResetToken(dto.email);
+    if (!tokenData) return { message: "Si el correo existe, recibirás un enlace." };
+
+    const frontendUrl = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
+    const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(tokenData.token)}`;
+    const safeEmail = escapeHtml(dto.email);
+
+    const html = `
+      <div style="font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto;">
+        <div style="background: linear-gradient(135deg, #2563eb, #7c3aed); padding: 32px; text-align: center; border-radius: 12px 12px 0 0;">
+          <h1 style="color: #fff; margin: 0; font-size: 24px;">InverAI</h1>
+        </div>
+        <div style="background: #fff; padding: 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px;">
+          <h2 style="color: #111; margin: 0 0 16px;">Restablecer contraseña</h2>
+          <p style="color: #374151; line-height: 1.6;">Recibimos una solicitud para restablecer la contraseña de tu cuenta <strong>${safeEmail}</strong>.</p>
+          <p style="color: #374151; line-height: 1.6;">Hacé clic en el botón de abajo para crear una nueva contraseña. Este enlace expira en <strong>30 minutos</strong>.</p>
+          <div style="text-align: center; margin: 24px 0;">
+            <a href="${resetUrl}" style="display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 32px; border-radius: 8px; font-weight: 600;">Restablecer contraseña</a>
+          </div>
+          <p style="color: #6b7280; font-size: 13px;">Si no solicitaste este cambio, ignorá este mensaje. Tu contraseña actual seguirá funcionando.</p>
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 16px 0;" />
+          <p style="color: #9ca3af; font-size: 12px;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br/><a href="${resetUrl}" style="color: #2563eb; word-break: break-all;">${resetUrl}</a></p>
+        </div>
+      </div>
+    `;
+
+    await this.mailService.sendHtml("", dto.email, "InverAI — Restablecer contraseña", html).catch((err) => {
+      this.logger.error("Failed to send reset email", err instanceof Error ? err.message : String(err));
+    });
+
+    return { message: "Si el correo existe, recibirás un enlace para restablecer tu contraseña." };
+  }
+
+  @Post("reset-password")
+  @Public()
+  @HttpCode(200)
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: "Reset password with token from email" })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto.token, dto.newPassword);
+    return { message: "Contraseña actualizada correctamente. Ya podés iniciar sesión." };
   }
 
   @Post("change-password")
