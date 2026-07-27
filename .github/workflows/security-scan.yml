@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, master, staging]
   push:
-    branches: [main, master]
+    branches: [main, master, demo]
   schedule:
     - cron: "0 6 * * 1"
 
