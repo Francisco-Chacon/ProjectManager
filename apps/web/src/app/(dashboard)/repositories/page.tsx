@@ -122,8 +122,8 @@ function RepositoryCard({ repo }: { repo: Repository }) {
   const [expanded, setExpanded] = useState(false);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
-    queryKey: ["github", "branches", repo.fullPath],
-    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent(repo.fullPath)}`),
+    queryKey: ["github", "branches", (repo as any).fullName],
+    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent((repo as any).fullName)}`),
     enabled: expanded,
   });
 

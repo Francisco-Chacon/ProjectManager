@@ -71,9 +71,9 @@ export function CreateTaskDialog({
   const selectedRepo = repositories?.find((r) => r.id === selectedRepoId);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
-    queryKey: ["github", "branches", selectedRepo?.fullPath],
-    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`),
-    enabled: !!selectedRepo?.fullPath,
+    queryKey: ["github", "branches", (selectedRepo as any)?.fullName],
+    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent((selectedRepo as any)?.fullName || "")}`),
+    enabled: !!(selectedRepo as any)?.fullName,
   });
 
   const { data: models } = useQuery({
