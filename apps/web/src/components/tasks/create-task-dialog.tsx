@@ -55,12 +55,6 @@ export function CreateTaskDialog({
   const [sourceBranch, setSourceBranch] = useState("");
   const [targetBranch, setTargetBranch] = useState("");
 
-  const { data: branches, isLoading: branchesLoading } = useQuery({
-    queryKey: ["github", "branches", selectedRepo?.fullPath],
-    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`).then(r => r.json()),
-    enabled: !!selectedRepo?.fullPath,
-  });
-
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
 
@@ -73,6 +67,12 @@ export function CreateTaskDialog({
 
   const selectedReq = requirements?.find((r) => r.id === selectedReqId);
   const selectedRepo = repositories?.find((r) => r.id === selectedRepoId);
+
+  const { data: branches, isLoading: branchesLoading } = useQuery({
+    queryKey: ["github", "branches", selectedRepo?.fullPath],
+    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`).then(r => r.json()),
+    enabled: !!selectedRepo?.fullPath,
+  });
 
   const reset = () => {
     setStep(0);
