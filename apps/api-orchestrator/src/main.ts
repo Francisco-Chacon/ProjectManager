@@ -45,6 +45,26 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
+  const httpAdapter = app.getHttpAdapter();
+
+  httpAdapter.use("/api/v1/docs", (req: any, res: any, next: any) => {
+    const auth = req.headers["authorization"] as string | undefined;
+    if (!auth?.startsWith("Bearer ")) {
+      res.setHeader("WWW-Authenticate", "Bearer");
+      return res.status(401).json({ error: true, message: "Token requerido para acceder a la documentación" });
+    }
+    next();
+  });
+
+  httpAdapter.use("/api/v1/docs-json", (req: any, res: any, next: any) => {
+    const auth = req.headers["authorization"] as string | undefined;
+    if (!auth?.startsWith("Bearer ")) {
+      res.setHeader("WWW-Authenticate", "Bearer");
+      return res.status(401).json({ error: true, message: "Token requerido para acceder a la documentación" });
+    }
+    next();
+  });
+
   const config = new DocumentBuilder()
     .setTitle("InverAI API")
     .setVersion("0.0.1")
