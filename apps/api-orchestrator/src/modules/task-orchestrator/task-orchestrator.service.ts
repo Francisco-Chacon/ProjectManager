@@ -415,7 +415,7 @@ export class TaskOrchestratorService {
           title: `[InverAI] ${result.summary.slice(0, 72)}`,
           body: prBody,
           sourceBranch: branch,
-          targetBranch: task.targetBranch ?? defaultBranch,
+          targetBranch: task.sourceBranch ?? defaultBranch,
           draft: true,
         },
         correlationId as any,
