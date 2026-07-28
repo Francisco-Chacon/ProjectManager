@@ -1,5 +1,6 @@
-import { Controller, Post, Param, Body, ForbiddenException } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { Controller, Post, Param, Body, ForbiddenException, UploadedFile, UseInterceptors, BadRequestException } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { ChatMessage, ChatRole, CorrelationId } from "@inverai/contracts";
 import { PrismaService } from "../../common/database/prisma.service";
@@ -31,6 +32,50 @@ export class ChatAIController {
     private readonly settingsService: SettingsService,
     private readonly budgetService: BudgetService,
   ) {}
+
+  @Post(":id/upload")
+  @UseInterceptors(FileInterceptor("file"))
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: { file: { type: "string", format: "binary" } },
+    },
+  })
+  async uploadFile(
+    @Param("id") id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser("id") userId: string,
+  ) {
+    if (!file) throw new BadRequestException("Archivo requerido");
+
+    const allowedMimes = ["image/", "audio/", "application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument"];
+    if (!allowedMimes.some((m) => file.mimetype.startsWith(m))) {
+      throw new BadRequestException("Formato no permitido");
+    }
+    if (file.size > 20 * 1024 * 1024) throw new BadRequestException("Archivo muy grande (máx 20MB)");
+
+    const ext = file.originalname.split(".").pop() || "bin";
+    const filename = `chat-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+    const msg = await this.prisma.message.create({
+      data: {
+        conversationId: id,
+        role: "user",
+        content: `[Archivo: ${file.originalname}]`,
+        metadata: {
+          filename,
+          originalName: file.originalname,
+          mimeType: file.mimetype,
+          size: file.size,
+          uploadedAt: new Date().toISOString(),
+          uploadedBy: userId,
+        },
+      },
+    });
+
+    return { id: msg.id, filename: file.originalname, size: file.size };
+  }
 
   @Post(":id/chat")
   async chatWithAI(

@@ -167,8 +167,7 @@ export default function ChatPage() {
     }
   };
 
-  const handleSend = async (content: string, _files: File[]) => {
-    void _files;
+  const handleSend = async (content: string, files: File[]) => {
     let conversationId = selectedId;
 
     if (!conversationId) {
@@ -186,23 +185,37 @@ export default function ChatPage() {
 
     if (!conversationId) return;
 
-    try {
-      // Call AI chat endpoint with selected model
-      const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: selectedModel || "openai/gpt-4o", message: content }),
-      });
-      const result = await response.json();
-      
-      if (result.error && !result.userMessage) {
-        console.error("AI Error:", result.error);
+    if (files.length > 0) {
+      for (const file of files) {
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+          await fetch(`/api/v1/conversations/${conversationId}/upload`, {
+            method: "POST",
+            body: formData,
+          });
+        } catch (err) {
+          console.error("Upload error:", err);
+        }
       }
-    } catch (err) {
-      console.error("Chat error:", err);
     }
 
-    // Refresh messages and conversations
+    if (content.trim()) {
+      try {
+        const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: selectedModel || "openai/gpt-4o", message: content }),
+        });
+        const result = await response.json();
+        if (result.error && !result.userMessage) {
+          console.error("AI Error:", result.error);
+        }
+      } catch (err) {
+        console.error("Chat error:", err);
+      }
+    }
+
     refetchMsgs();
     queryClient.invalidateQueries({ queryKey: ["conversations"] });
   };
