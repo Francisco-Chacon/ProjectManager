@@ -56,7 +56,15 @@ export class ChatAIController {
     }).then(r => r.map(x => x.id));
 
     const hasAI = roleIds.length > 0 ? await this.prisma.rolePermission.count({
-      where: { roleId: { in: roleIds }, module: "chat", permission: "usar_ia", granted: true },
+      where: {
+        roleId: { in: roleIds },
+        granted: true,
+        OR: [
+          { module: "*" },
+          { module: "chat", permission: "*" },
+          { module: "chat", permission: "usar_ia" },
+        ],
+      },
     }) > 0 : false;
 
     if (!hasAI) {

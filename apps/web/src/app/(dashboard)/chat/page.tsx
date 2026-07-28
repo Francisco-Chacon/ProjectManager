@@ -16,6 +16,7 @@ import {
   PanelLeft,
   AlertTriangle,
   Trash2,
+  FileText,
 } from "lucide-react";
 import {
   Select,
@@ -35,8 +36,12 @@ import {
 } from "@/hooks/use-conversations";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { apiClient, api } from "@/lib/api-client";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
 function ConversationListSkeleton() {
   return (
     <div className="space-y-2 p-2">
@@ -236,6 +241,59 @@ export default function ChatPage() {
     });
   };
 
+  const router = useRouter();
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqTitle, setReqTitle] = useState("");
+  const [reqDesc, setReqDesc] = useState("");
+  const [reqPriority, setReqPriority] = useState("medium");
+  const [reqCriteria, setReqCriteria] = useState("");
+
+  const createReq = useMutation({
+    mutationFn: (data: { conversationId: string; title: string; description: string; priority: string; acceptanceCriteria: string[] }) =>
+      api.post("/requirements", data),
+    onSuccess: (data: any) => {
+      toast({ title: "Requerimiento creado", description: `ID: ${data.id.slice(0, 8)}...` });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setReqOpen(false);
+      router.push(`/requirements/${data.id}`);
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err?.message || "No se pudo crear el requerimiento", variant: "destructive" });
+    },
+  });
+
+  const handleOpenReqDialog = () => {
+    const lastAssistant = messages?.filter((m) => m.role === "assistant").pop();
+    if (lastAssistant) {
+      const content = lastAssistant.content;
+      const titleMatch = content.match(/(?:FASE|Título|titulo)[:\s]+(.+)/i);
+      setReqTitle(titleMatch?.[1]?.trim() || selectedConversation?.title || "");
+      setReqDesc(content.slice(0, 1000));
+    } else {
+      setReqTitle(selectedConversation?.title || "");
+      setReqDesc("");
+    }
+    setReqPriority("medium");
+    setReqCriteria("");
+    setReqOpen(true);
+  };
+
+  const handleCreateReq = () => {
+    if (!selectedId || !reqTitle) return;
+    const criteria = reqCriteria
+      .split("\n")
+      .map((c) => c.replace(/^[\s\-*•\d.]+/, "").trim())
+      .filter(Boolean);
+
+    createReq.mutate({
+      conversationId: selectedId,
+      title: reqTitle,
+      description: reqDesc,
+      priority: reqPriority,
+      acceptanceCriteria: criteria.length > 0 ? criteria : [],
+    });
+  };
+
   return (
     <div className="flex h-full -m-6">
       {/* Sidebar */}
@@ -346,6 +404,15 @@ export default function ChatPage() {
 
           {selectedId && (
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleOpenReqDialog}
+                title="Convertir a requerimiento formal"
+              >
+                <FileText className="mr-1 h-4 w-4" />
+                Requerimiento
+              </Button>
               {configuredProviders.length > 1 && (
                 <div className="w-36">
                   <Select value={selectedProvider} onValueChange={setSelectedProvider}>
@@ -425,6 +492,71 @@ export default function ChatPage() {
           />
         )}
       </div>
+
+      <Dialog open={reqOpen} onOpenChange={setReqOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Convertir a requerimiento formal</DialogTitle>
+            <DialogDescription>
+              La conversación se vinculará a este requerimiento.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="req-title">Título</Label>
+              <Input
+                id="req-title"
+                value={reqTitle}
+                onChange={(e) => setReqTitle(e.target.value)}
+                placeholder="Título del requerimiento"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="req-desc">Descripción</Label>
+              <Textarea
+                id="req-desc"
+                value={reqDesc}
+                onChange={(e) => setReqDesc(e.target.value)}
+                placeholder="Descripción detallada"
+                rows={6}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="req-priority">Prioridad</Label>
+              <Select value={reqPriority} onValueChange={setReqPriority}>
+                <SelectTrigger id="req-priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Baja</SelectItem>
+                  <SelectItem value="medium">Media</SelectItem>
+                  <SelectItem value="high">Alta</SelectItem>
+                  <SelectItem value="critical">Crítica</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="req-criteria">Criterios de aceptación (uno por línea)</Label>
+              <Textarea
+                id="req-criteria"
+                value={reqCriteria}
+                onChange={(e) => setReqCriteria(e.target.value)}
+                placeholder="- El usuario puede...&#10;- El sistema debe..."
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setReqOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleCreateReq} disabled={!reqTitle || createReq.isPending}>
+              <FileText className="mr-2 h-4 w-4" />
+              {createReq.isPending ? "Creando..." : "Crear requerimiento"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <DialogContent className="sm:max-w-md">
