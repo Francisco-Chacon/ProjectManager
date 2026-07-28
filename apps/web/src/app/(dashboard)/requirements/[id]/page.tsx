@@ -30,6 +30,7 @@ import {
   MessageSquare,
   AlertTriangle,
   RotateCw,
+  Play,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import ReactMarkdown from "react-markdown";
@@ -171,6 +172,15 @@ export default function RequirementDetailPage() {
                 </>
               )}
             </Button>
+          )}
+
+          {requirement.status === "approved" && (
+            <Link href={`/tasks?create=true&requirementId=${requirement.id}`}>
+              <Button variant="default" size="sm">
+                <Play className="mr-2 h-4 w-4" />
+                Crear tarea
+              </Button>
+            </Link>
           )}
 
           {canApprove && !isEditing && requirement.status !== "approved" && (
