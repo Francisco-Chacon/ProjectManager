@@ -154,7 +154,7 @@ export class ChatAIController {
     const history = await this.prisma.message.findMany({
       where: { conversationId: id },
       orderBy: { createdAt: "asc" },
-      take: 5,
+      take: 20,
     });
 
     const activeModel = dto.model || "openai/gpt-4o";
@@ -174,7 +174,7 @@ export class ChatAIController {
       const adapter = new OpenRouterAdapter({ apiKey });
       const result = await adapter.chat(
         chatMessages,
-        { model: activeModel, maxTokens: 1024, temperature: 0.7 },
+        { model: activeModel, maxTokens: 4096, temperature: 0.7 },
         id as CorrelationId,
       );
       if (!result.ok) return { error: `OpenRouter: ${result.error.message}`, userMessage: userMsg };
