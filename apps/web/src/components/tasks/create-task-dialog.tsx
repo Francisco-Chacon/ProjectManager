@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +23,8 @@ import { useRepositories } from "@/hooks/use-repositories";
 const STEPS = [
   { key: "requirement", label: "Requerimiento" },
   { key: "repository", label: "Repositorio" },
-  { key: "type", label: "Tipo de tarea" },
+  { key: "branches", label: "Ramas" },
+  { key: "type", label: "Tipo" },
   { key: "review", label: "Revisar" },
   { key: "confirm", label: "Confirmar" },
 ];
@@ -49,6 +52,14 @@ export function CreateTaskDialog({
   const [selectedRepoId, setSelectedRepoId] = useState<string>("");
   const [taskType, setTaskType] = useState<"maintenance" | "scaffolding">("maintenance");
   const [plan, setPlan] = useState("");
+  const [sourceBranch, setSourceBranch] = useState("");
+  const [targetBranch, setTargetBranch] = useState("");
+
+  const { data: branches, isLoading: branchesLoading } = useQuery({
+    queryKey: ["github", "branches", selectedRepo?.fullPath],
+    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`).then(r => r.json()),
+    enabled: !!selectedRepo?.fullPath,
+  });
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -69,6 +80,8 @@ export function CreateTaskDialog({
     setSelectedRepoId("");
     setTaskType("maintenance");
     setPlan("");
+    setSourceBranch("");
+    setTargetBranch("");
   };
 
   const handleClose = (open: boolean) => {
@@ -78,16 +91,12 @@ export function CreateTaskDialog({
 
   const canProceed = () => {
     switch (step) {
-      case 0:
-        return !!selectedReqId;
-      case 1:
-        return !!selectedRepoId;
-      case 2:
-        return true;
-      case 3:
-        return true;
-      default:
-        return true;
+      case 0: return !!selectedReqId;
+      case 1: return !!selectedRepoId;
+      case 2: return !!sourceBranch && !!targetBranch;
+      case 3: return true;
+      case 4: return true;
+      default: return true;
     }
   };
 
@@ -224,6 +233,59 @@ export function CreateTaskDialog({
 
           {step === 2 && (
             <div className="space-y-4">
+              <Label>Configurar ramas</Label>
+              {branchesLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Rama base (source)</Label>
+                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                      {(branches || []).map((b: any) => (
+                        <button
+                          key={b.name}
+                          className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${
+                            sourceBranch === b.name
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "hover:bg-accent"
+                          }`}
+                          onClick={() => { setSourceBranch(b.name); if (!targetBranch) setTargetBranch(`feat/${selectedReq?.title?.slice(0, 30).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'task'}`); }}
+                        >
+                          {b.name}
+                        </button>
+                      ))}
+                      {(!branches || branches.length === 0) && (
+                        <p className="text-xs text-muted-foreground">
+                          {selectedRepo ? "No se pudieron cargar las ramas. Ingresá manualmente." : "Seleccioná un repositorio primero."}
+                        </p>
+                      )}
+                    </div>
+                    <Input
+                      placeholder="O escribí el nombre de la rama base (ej: main)"
+                      value={sourceBranch}
+                      onChange={(e) => setSourceBranch(e.target.value)}
+                      className="text-xs h-8"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Nueva rama de trabajo (target)</Label>
+                    <Input
+                      placeholder="feat/nombre-de-la-tarea"
+                      value={targetBranch}
+                      onChange={(e) => setTargetBranch(e.target.value)}
+                      className="text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      El agente creará esta rama y hará el PR contra {sourceBranch || "la rama base"}.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
               <Label>Tipo de tarea</Label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
@@ -257,7 +319,7 @@ export function CreateTaskDialog({
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div className="space-y-4">
               <Label>Revisión del plan</Label>
 
@@ -315,7 +377,9 @@ export function CreateTaskDialog({
                 <p className="text-sm">
                   Se creará una tarea para{" "}
                   <strong>{selectedReq?.title}</strong> en{" "}
-                  <span className="font-mono">{selectedRepo?.fullPath}</span>.
+                  <span className="font-mono">{selectedRepo?.fullPath}</span> desde{" "}
+                  <strong>{sourceBranch}</strong> →{" "}
+                  <strong>{targetBranch}</strong>.
                 </p>
                 <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                   <li>· El agente creará una rama de trabajo</li>
@@ -351,7 +415,7 @@ export function CreateTaskDialog({
               <Button variant="outline" onClick={() => handleClose(false)}>
                 Cancelar
               </Button>
-              {step < 4 ? (
+              {step < 5 ? (
                 <Button onClick={() => setStep(step + 1)} disabled={!canProceed()}>
                   Siguiente
                   <ChevronRight className="ml-1 h-4 w-4" />
