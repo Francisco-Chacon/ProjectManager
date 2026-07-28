@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import { ModelSelector } from "@/components/shared/model-selector";
 import {
   Dialog,
   DialogContent,
@@ -75,13 +76,6 @@ export function CreateTaskDialog({
     queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent((selectedRepo as any)?.fullName || "")}`),
     enabled: !!(selectedRepo as any)?.fullName,
   });
-
-  const { data: models } = useQuery({
-    queryKey: ["models"],
-    queryFn: () => api.get("/models"),
-  });
-
-  const availableModels = models || [];
 
   const reset = () => {
     setStep(0);
@@ -296,42 +290,31 @@ export function CreateTaskDialog({
           {step === 3 && (
             <div className="space-y-4">
               <Label>Modelo de IA</Label>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {(availableModels.length > 0 ? availableModels : [{ id: "openai/gpt-4o", name: "GPT-4o", provider: "openai" }]).map((m: any) => (
-                  <button
-                    key={m.id}
-                    className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
-                      selectedModel === m.id ? "border-primary bg-primary/5" : ""
-                    }`}
-                    onClick={() => setSelectedModel(m.id)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">{m.name || m.id}</span>
-                      <Badge variant="outline" className="text-xs">{m.provider || "openai"}</Badge>
-                    </div>
-                    {m.description && <p className="text-xs text-muted-foreground mt-1">{m.description}</p>}
-                  </button>
-                ))}
-                <div className="flex gap-3 pt-2">
-                  <button
-                    className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
-                      taskType === "maintenance" ? "border-primary bg-primary/5" : ""
-                    }`}
-                    onClick={() => setTaskType("maintenance")}
-                  >
-                    <p className="font-medium text-sm">Modificación</p>
-                    <p className="text-xs text-muted-foreground mt-1">Modifica un proyecto existente</p>
-                  </button>
-                  <button
-                    className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
-                      taskType === "scaffolding" ? "border-primary bg-primary/5" : ""
-                    }`}
-                    onClick={() => setTaskType("scaffolding")}
-                  >
-                    <p className="font-medium text-sm">Proyecto nuevo</p>
-                    <p className="text-xs text-muted-foreground mt-1">Genera desde cero</p>
-                  </button>
-                </div>
+              <div className="w-full">
+                <ModelSelector
+                  value={selectedModel}
+                  onChange={setSelectedModel}
+                />
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                    taskType === "maintenance" ? "border-primary bg-primary/5" : ""
+                  }`}
+                  onClick={() => setTaskType("maintenance")}
+                >
+                  <p className="font-medium text-sm">Modificación</p>
+                  <p className="text-xs text-muted-foreground mt-1">Modifica un proyecto existente</p>
+                </button>
+                <button
+                  className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                    taskType === "scaffolding" ? "border-primary bg-primary/5" : ""
+                  }`}
+                  onClick={() => setTaskType("scaffolding")}
+                >
+                  <p className="font-medium text-sm">Proyecto nuevo</p>
+                  <p className="text-xs text-muted-foreground mt-1">Genera desde cero</p>
+                </button>
               </div>
             </div>
           )}
