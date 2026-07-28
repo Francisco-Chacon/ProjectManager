@@ -82,6 +82,18 @@ export class GitHubDiscoverController {
         return { ok: false, message: "El repositorio ya existe en la plataforma" };
       }
 
+      let projectId = body.projectId;
+      if (!projectId) {
+        const defaultProject = await this.prisma.project.findFirst({
+          where: { organizationId: orgId },
+          orderBy: { createdAt: "asc" },
+        });
+        if (!defaultProject) {
+          return { ok: false, message: "No hay proyectos en la organización. Creá uno primero." };
+        }
+        projectId = defaultProject.id;
+      }
+
       // Intentar obtener detalles via API, fallback a datos mínimos si 403
       let repo: any = null;
       try {
@@ -101,7 +113,7 @@ export class GitHubDiscoverController {
       const created = await this.prisma.repository.create({
         data: {
           organizationId: orgId,
-          projectId: body.projectId || "proj-default",
+          projectId: projectId,
           fullName: repo.full_name,
           url: repo.html_url,
           platform: "github",
