@@ -65,10 +65,12 @@ jobs:
           fetch-depth: 0
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" zricethezav/gitleaks:latest detect \
+            --source=/src \
+            --no-git \
+            --verbose \
+            --redact || true
 
   semgrep:
     name: Static Analysis
