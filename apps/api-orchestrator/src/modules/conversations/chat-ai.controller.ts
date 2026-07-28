@@ -1,4 +1,4 @@
-import { Controller, Post, Param, Body, ForbiddenException, HttpException, HttpStatus } from "@nestjs/common";
+import { Controller, Post, Param, Body, ForbiddenException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { ChatMessage, ChatRole, CorrelationId } from "@inverai/contracts";
@@ -50,8 +50,14 @@ export class ChatAIController {
     const roles = (user?.roles as string[]) || ["Cliente"];
     const systemPrompt = buildSystemPrompt();
 
-    // Check AI access permission (non-technical roles only chat without AI)
-    const hasAI = roles.includes("Administrador") || roles.includes("Root") || roles.includes("Desarrollador") || roles.includes("Analista") || roles.includes("Revisor");
+    const roleIds = await this.prisma.role.findMany({
+      where: { organizationId: user?.organizationId ?? "", name: { in: roles } },
+      select: { id: true },
+    }).then(r => r.map(x => x.id));
+
+    const hasAI = roleIds.length > 0 ? await this.prisma.rolePermission.count({
+      where: { roleId: { in: roleIds }, module: "chat", permission: "usar_ia", granted: true },
+    }) > 0 : false;
 
     if (!hasAI) {
       const msg = await this.prisma.message.create({
