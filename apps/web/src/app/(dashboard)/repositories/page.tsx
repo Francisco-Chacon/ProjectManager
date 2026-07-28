@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -122,7 +123,7 @@ function RepositoryCard({ repo }: { repo: Repository }) {
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
     queryKey: ["github", "branches", repo.fullPath],
-    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(repo.fullPath)}`).then(r => r.json()),
+    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent(repo.fullPath)}`),
     enabled: expanded,
   });
 

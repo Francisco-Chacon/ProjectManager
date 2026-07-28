@@ -143,7 +143,8 @@ export class GitHubDiscoverController {
       const [owner, repo] = fullName.split("/");
       const branches: Array<{ name: string }> = await this.githubApi(token, `/repos/${owner}/${repo}/branches?per_page=100`);
       return branches.map((b: any) => ({ name: b.name }));
-    } catch {
+    } catch (err: any) {
+      console.error("GitHub branches error:", err.message || err);
       return [];
     }
   }

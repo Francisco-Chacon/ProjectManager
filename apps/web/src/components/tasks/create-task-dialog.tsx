@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api-client";
 import {
   Dialog,
   DialogContent,
@@ -71,13 +72,13 @@ export function CreateTaskDialog({
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
     queryKey: ["github", "branches", selectedRepo?.fullPath],
-    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`).then(r => r.json()),
+    queryFn: () => api.get(`/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`),
     enabled: !!selectedRepo?.fullPath,
   });
 
   const { data: models } = useQuery({
     queryKey: ["models"],
-    queryFn: () => fetch("/api/v1/models").then(r => r.json()),
+    queryFn: () => api.get("/models"),
   });
 
   const availableModels = models || [];
