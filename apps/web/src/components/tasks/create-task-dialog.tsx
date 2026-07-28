@@ -36,9 +36,12 @@ interface CreateTaskDialogProps {
   onOpenChange: (open: boolean) => void;
   onSubmit: (data: {
     requirementId: string;
+    projectId: string;
     repositoryId: string;
     type: "maintenance" | "scaffolding";
-    plan?: string;
+    sourceBranch: string;
+    targetBranch: string;
+    config?: { description?: string; model?: string };
   }) => void;
   isSubmitting: boolean;
 }
@@ -106,9 +109,12 @@ export function CreateTaskDialog({
   const handleSubmit = () => {
     onSubmit({
       requirementId: selectedReqId,
+      projectId: selectedRepo?.projectId || "",
       repositoryId: selectedRepoId,
       type: taskType,
-      plan: plan || undefined,
+      sourceBranch,
+      targetBranch,
+      config: { description: plan || selectedReq?.title, model: selectedModel },
     });
   };
 

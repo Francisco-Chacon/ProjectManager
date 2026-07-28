@@ -247,8 +247,15 @@ export default function TasksPage() {
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
         onSubmit={async (data) => {
-          await createTask.mutateAsync(data);
-          setShowCreateDialog(false);
+          await createTask.mutateAsync({
+            projectId: data.projectId,
+            repositoryId: data.repositoryId,
+            type: data.type,
+            requirementId: data.requirementId,
+            sourceBranch: data.sourceBranch,
+            targetBranch: data.targetBranch,
+            config: data.config,
+          } as any);
         }}
         isSubmitting={createTask.isPending}
       />
