@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body } from "@nestjs/common";
+import { Controller, Get, Post, Body, Query } from "@nestjs/common";
 import { ApiOperation } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
@@ -126,6 +126,25 @@ export class GitHubDiscoverController {
       return { ok: true, repository: created };
     } catch (err: any) {
       return { ok: false, message: err.message ?? "Error al importar" };
+    }
+  }
+
+  @Get("branches")
+  @ApiOperation({ summary: "List branches of a GitHub repo" })
+  async listBranches(
+    @CurrentUser("id") userId: string,
+    @Query("repo") fullName: string,
+  ) {
+    if (!fullName) return [];
+    const token = await this.getToken(userId);
+    if (!token) return [];
+
+    try {
+      const [owner, repo] = fullName.split("/");
+      const branches: Array<{ name: string }> = await this.githubApi(token, `/repos/${owner}/${repo}/branches?per_page=100`);
+      return branches.map((b: any) => ({ name: b.name }));
+    } catch {
+      return [];
     }
   }
 }
