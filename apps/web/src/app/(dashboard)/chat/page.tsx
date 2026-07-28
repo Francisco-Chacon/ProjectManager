@@ -266,9 +266,9 @@ export default function ChatPage() {
     const lastAssistant = messages?.filter((m) => m.role === "assistant").pop();
     if (lastAssistant) {
       const content = lastAssistant.content;
-      const titleMatch = content.match(/(?:FASE|Título|titulo)[:\s]+(.+)/i);
-      setReqTitle(titleMatch?.[1]?.trim() || selectedConversation?.title || "");
-      setReqDesc(content.slice(0, 1000));
+      const titleMatch = content.match(/(?:FASE|Título|titulo)[:*\s]+(.+?)(?:\*\*|\n|$)/i);
+      setReqTitle(titleMatch?.[1]?.trim()?.replace(/\*+$/, "") || selectedConversation?.title || "");
+      setReqDesc(content);
     } else {
       setReqTitle(selectedConversation?.title || "");
       setReqDesc("");

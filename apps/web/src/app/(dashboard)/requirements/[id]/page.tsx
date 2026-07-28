@@ -32,6 +32,8 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   useRequirement,
   useUpdateRequirement,
@@ -250,10 +252,10 @@ export default function RequirementDetailPage() {
                   <CardHeader>
                     <CardTitle>Descripción</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-sm whitespace-pre-wrap">
+                  <CardContent className="prose prose-sm max-w-none text-sm">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {requirement.description || "Sin descripción"}
-                    </p>
+                    </ReactMarkdown>
                   </CardContent>
                 </Card>
 
@@ -262,9 +264,11 @@ export default function RequirementDetailPage() {
                     <CardHeader>
                       <CardTitle>Alcance</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                      <p className="text-sm whitespace-pre-wrap">{requirement.scope}</p>
-                    </CardContent>
+                  <CardContent className="prose prose-sm max-w-none text-sm">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {requirement.scope}
+                    </ReactMarkdown>
+                  </CardContent>
                   </Card>
                 )}
 
