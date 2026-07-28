@@ -52,6 +52,8 @@ volumes:
     name: inverai_workspace_temp
   grafana_data:
     name: inverai_grafana_data
+  upload_data:
+    name: inverai_upload_data
 
 # ─── SERVICIOS ────────────────────────────────────────────────────────────────
 services:
@@ -168,8 +170,11 @@ services:
       - OPENCODE_EXEC_URL=http://opencode-runtime:7070
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
       - LOG_LEVEL=${LOG_LEVEL:-info}
+      - UPLOAD_DIR=/uploads
     env_file:
       - ../../.env
+    volumes:
+      - upload_data:/uploads
     depends_on:
       postgres:
         condition: service_healthy

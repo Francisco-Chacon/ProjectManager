@@ -1,12 +1,14 @@
-import { Controller, Post, Param, Body, ForbiddenException, UploadedFile, UseInterceptors, BadRequestException } from "@nestjs/common";
+import { Controller, Post, Get, Param, Body, ForbiddenException, UploadedFile, UseInterceptors, BadRequestException, Res } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
+import type { Response } from "express";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { ChatMessage, ChatRole, CorrelationId } from "@inverai/contracts";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
 import { BudgetService } from "../budgets/budget.service";
+import { FileUploadService } from "./file-upload.service";
 
 import { buildSystemPrompt } from "../ai/prompt-templates";
 
@@ -31,6 +33,7 @@ export class ChatAIController {
     private readonly prisma: PrismaService,
     private readonly settingsService: SettingsService,
     private readonly budgetService: BudgetService,
+    private readonly fileUploadService: FileUploadService,
   ) {}
 
   @Post(":id/upload")
@@ -55,8 +58,7 @@ export class ChatAIController {
     }
     if (file.size > 20 * 1024 * 1024) throw new BadRequestException("Archivo muy grande (máx 20MB)");
 
-    const ext = file.originalname.split(".").pop() || "bin";
-    const filename = `chat-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { filename, size } = this.fileUploadService.save(file.buffer, file.originalname);
 
     const msg = await this.prisma.message.create({
       data: {
@@ -67,14 +69,27 @@ export class ChatAIController {
           filename,
           originalName: file.originalname,
           mimeType: file.mimetype,
-          size: file.size,
+          size,
           uploadedAt: new Date().toISOString(),
           uploadedBy: userId,
         },
       },
     });
 
-    return { id: msg.id, filename: file.originalname, size: file.size };
+    return { id: msg.id, filename: file.originalname, size };
+  }
+
+  @Get(":id/files/:filename")
+  async getFile(
+    @Param("id") id: string,
+    @Param("filename") filename: string,
+    @Res() res: Response,
+  ) {
+    const filepath = this.fileUploadService.getPath(filename);
+    if (!this.fileUploadService.exists(filename)) {
+      return res.status(404).json({ error: "Archivo no encontrado" });
+    }
+    return res.sendFile(filepath);
   }
 
   @Post(":id/chat")
