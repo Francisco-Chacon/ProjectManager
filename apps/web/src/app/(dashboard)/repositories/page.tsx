@@ -117,8 +117,8 @@ export default function RepositoriesPage() {
 }
 
 function RepositoryCard({ repo }: { repo: Repository }) {
-  const StatusIcon = statusConfig[repo.status]?.icon ?? CheckCircle2;
-  const statusColor = statusConfig[repo.status]?.color ?? "text-muted-foreground";
+  const StatusIcon = statusConfig[repo.status || "active"]?.icon ?? CheckCircle2;
+  const statusColor = statusConfig[repo.status || "active"]?.color ?? "text-muted-foreground";
   const [expanded, setExpanded] = useState(false);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
@@ -136,10 +136,10 @@ function RepositoryCard({ repo }: { repo: Repository }) {
             <CardTitle className="text-base font-mono">{repo.name}</CardTitle>
           </div>
           <Badge
-            variant={repo.status === "active" ? "default" : repo.status === "error" ? "destructive" : "outline"}
+            variant={(!repo.status || repo.status === "active") ? "default" : repo.status === "error" ? "destructive" : "outline"}
             className="text-xs"
           >
-            {repo.status === "active" ? "Activo" : repo.status === "syncing" ? "Sincronizando" : "Error"}
+            {repo.status === "active" || !repo.status ? "Activo" : repo.status === "syncing" ? "Sincronizando" : "Error"}
           </Badge>
         </div>
       </CardHeader>
