@@ -108,6 +108,26 @@ export class UsersController {
     };
   }
 
+  @Patch("me")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Update current user profile" })
+  async updateMe(
+    @CurrentUser("id") userId: string,
+    @CurrentUser("organizationId") orgId: string,
+    @Body() body: { name?: string; settings?: Record<string, unknown> },
+  ) {
+    const data: Record<string, unknown> = { updatedAt: new Date() };
+    if (body.name !== undefined) data["name"] = body.name;
+    if (body.settings !== undefined) data["settings"] = body.settings;
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+    });
+
+    return { id: user.id, name: user.name, email: user.email, settings: user.settings };
+  }
+
   @Patch(":id")
   @Roles("Administrador", "Root")
   @ApiOperation({ summary: "Update user name and roles" })

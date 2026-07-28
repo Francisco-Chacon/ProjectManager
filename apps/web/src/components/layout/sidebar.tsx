@@ -27,6 +27,7 @@ import {
   Code2,
   ChevronDown,
   Settings,
+  User2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -45,6 +46,7 @@ const mainNavItems: NavItem[] = [
   { title: "Tareas", href: "/tasks", icon: CheckSquare },
   { title: "Repositorios", href: "/repositories", icon: FolderGit2 },
   { title: "Pull Requests", href: "/pull-requests", icon: GitBranch },
+  { title: "Mi Perfil", href: "/profile", icon: User2 },
 ];
 
 const adminNavItems: NavItem[] = [
