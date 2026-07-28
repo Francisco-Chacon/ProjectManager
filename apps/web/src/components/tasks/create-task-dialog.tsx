@@ -24,7 +24,7 @@ const STEPS = [
   { key: "requirement", label: "Requerimiento" },
   { key: "repository", label: "Repositorio" },
   { key: "branches", label: "Ramas" },
-  { key: "type", label: "Tipo" },
+  { key: "model", label: "Modelo IA" },
   { key: "review", label: "Revisar" },
   { key: "confirm", label: "Confirmar" },
 ];
@@ -54,6 +54,7 @@ export function CreateTaskDialog({
   const [plan, setPlan] = useState("");
   const [sourceBranch, setSourceBranch] = useState("");
   const [targetBranch, setTargetBranch] = useState("");
+  const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -73,6 +74,13 @@ export function CreateTaskDialog({
     queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(selectedRepo?.fullPath || "")}`).then(r => r.json()),
     enabled: !!selectedRepo?.fullPath,
   });
+
+  const { data: models } = useQuery({
+    queryKey: ["models"],
+    queryFn: () => fetch("/api/v1/models").then(r => r.json()),
+  });
+
+  const availableModels = models || [];
 
   const reset = () => {
     setStep(0);
@@ -94,7 +102,7 @@ export function CreateTaskDialog({
       case 0: return !!selectedReqId;
       case 1: return !!selectedRepoId;
       case 2: return !!sourceBranch && !!targetBranch;
-      case 3: return true;
+      case 3: return !!selectedModel;
       case 4: return true;
       default: return true;
     }
@@ -286,35 +294,43 @@ export function CreateTaskDialog({
 
           {step === 3 && (
             <div className="space-y-4">
-              <Label>Tipo de tarea</Label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  className={`rounded-lg border p-4 text-left transition-colors hover:bg-accent ${
-                    taskType === "maintenance"
-                      ? "border-primary bg-primary/5"
-                      : ""
-                  }`}
-                  onClick={() => setTaskType("maintenance")}
-                >
-                  <p className="font-medium text-sm">Modificación</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Modifica un proyecto existente. El agente creará una rama con
-                    los cambios.
-                  </p>
-                </button>
-                <button
-                  className={`rounded-lg border p-4 text-left transition-colors hover:bg-accent ${
-                    taskType === "scaffolding"
-                      ? "border-primary bg-primary/5"
-                      : ""
-                  }`}
-                  onClick={() => setTaskType("scaffolding")}
-                >
-                  <p className="font-medium text-sm">Proyecto nuevo</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Genera un proyecto nuevo desde cero en un repositorio vacío.
-                  </p>
-                </button>
+              <Label>Modelo de IA</Label>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {(availableModels.length > 0 ? availableModels : [{ id: "openai/gpt-4o", name: "GPT-4o", provider: "openai" }]).map((m: any) => (
+                  <button
+                    key={m.id}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                      selectedModel === m.id ? "border-primary bg-primary/5" : ""
+                    }`}
+                    onClick={() => setSelectedModel(m.id)}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">{m.name || m.id}</span>
+                      <Badge variant="outline" className="text-xs">{m.provider || "openai"}</Badge>
+                    </div>
+                    {m.description && <p className="text-xs text-muted-foreground mt-1">{m.description}</p>}
+                  </button>
+                ))}
+                <div className="flex gap-3 pt-2">
+                  <button
+                    className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                      taskType === "maintenance" ? "border-primary bg-primary/5" : ""
+                    }`}
+                    onClick={() => setTaskType("maintenance")}
+                  >
+                    <p className="font-medium text-sm">Modificación</p>
+                    <p className="text-xs text-muted-foreground mt-1">Modifica un proyecto existente</p>
+                  </button>
+                  <button
+                    className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                      taskType === "scaffolding" ? "border-primary bg-primary/5" : ""
+                    }`}
+                    onClick={() => setTaskType("scaffolding")}
+                  >
+                    <p className="font-medium text-sm">Proyecto nuevo</p>
+                    <p className="text-xs text-muted-foreground mt-1">Genera desde cero</p>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -346,6 +362,12 @@ export function CreateTaskDialog({
                         {taskType === "maintenance" ? "Modificación" : "Proyecto nuevo"}
                       </Badge>
                     </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Modelo</span>
+                      <Badge variant="outline" className="ml-1">
+                        {selectedModel}
+                      </Badge>
+                    </div>
                   </div>
 
                   <div>
@@ -366,7 +388,7 @@ export function CreateTaskDialog({
             </div>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-yellow-500" />
