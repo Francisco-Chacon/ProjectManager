@@ -189,8 +189,8 @@ export class ChatAIController {
       });
 
       return { userMessage: userMsg, assistantMessage: aiMsg, model: activeModel, usage };
-    } catch (err: any) {
-      return { error: `Error: ${err.message}`, userMessage: userMsg };
+    } catch (err: unknown) {
+      return { error: `Error: ${err instanceof Error ? err.message : String(err)}`, userMessage: userMsg };
     }
   }
 }
