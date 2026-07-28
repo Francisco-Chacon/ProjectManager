@@ -258,12 +258,15 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
-      CONTAINERS: 1  # allow container list/inspect/create/start/stop
-      NETWORKS: 1   # allow network inspect
-      IMAGES: 1     # allow image list/pull
-      INFO: 1       # allow /info
-      POST: 1       # allow POST (create containers, etc.)
-      HEALTH: 1     # allow health checks
+      CONTAINERS: 1
+      NETWORKS: 1
+      IMAGES: 1
+      INFO: 1
+      POST: 1
+      HEALTH: 1
+      EXEC: 1
+      BUILD: 1
+      VOLUMES: 1
     restart: unless-stopped
     logging:
       driver: "json-file"
