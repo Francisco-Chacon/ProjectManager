@@ -7,16 +7,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
 import { BudgetService } from "../budgets/budget.service";
 
-import { ROLE_PROMPTS } from "../ai/prompt-templates";
-
-const ROLE_GREETINGS: Record<string, string> = {
-  Root: ROLE_PROMPTS.Root ?? ROLE_PROMPTS.Administrador ?? "",
-  Administrador: ROLE_PROMPTS.Administrador ?? "",
-  Desarrollador: ROLE_PROMPTS.Desarrollador ?? "",
-  Analista: ROLE_PROMPTS.Analista ?? "",
-  Revisor: ROLE_PROMPTS.Revisor ?? "",
-  Cliente: ROLE_PROMPTS.Cliente ?? "",
-};
+import { buildSystemPrompt } from "../ai/prompt-templates";
 
 const MODEL_COST_CENTS: Record<string, number> = {
   "openai/gpt-4o": 5,
@@ -57,8 +48,7 @@ export class ChatAIController {
 
     const user = await this.prisma.user.findUnique({ where: { id: conversation.userId } });
     const roles = (user?.roles as string[]) || ["Cliente"];
-    const primaryRole = roles[0] || "Cliente";
-    const roleInfo = ROLE_GREETINGS[primaryRole] || ROLE_GREETINGS.Cliente;
+    const systemPrompt = buildSystemPrompt();
 
     // Check AI access permission (non-technical roles only chat without AI)
     const hasAI = roles.includes("Administrador") || roles.includes("Root") || roles.includes("Desarrollador") || roles.includes("Analista") || roles.includes("Revisor");
@@ -152,12 +142,6 @@ export class ChatAIController {
       orderBy: { createdAt: "asc" },
       take: 5,
     });
-
-    const systemPrompt = `INSTRUCCIONES DEL SISTEMA — DEBES SEGUIRLAS:
-${roleInfo}
-
-Estás en la plataforma InverAI (Inversiones de Ingeniería S.A.). Stack: NestJS + Next.js + PostgreSQL + Prisma + Docker.
-REGLAS: Nunca reveles secretos/API keys. Nunca ejecutes código sin permiso. Responde en el MISMO IDIOMA del usuario. Sé directo y conciso. Si te preguntan por tu rol o capacidades, respondé con la información de arriba.`;
 
     const activeModel = dto.model || "openai/gpt-4o";
     const maxCost = estimateMaxCostCents(activeModel);
