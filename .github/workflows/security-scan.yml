@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
   pull-requests: write
 
 jobs:
@@ -50,11 +49,11 @@ jobs:
           exit-code: "0"
           hide-progress: true
 
-      - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v4
+      - name: Upload Trivy results
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: trivy-results.sarif
-          category: trivy
+          name: trivy-results
+          path: trivy-results.sarif
 
   gitleaks:
     name: Secret Detection
@@ -85,7 +84,7 @@ jobs:
           semgrep --config=auto --sarif --output=semgrep-results.sarif . || true
 
       - name: Upload Semgrep results
-        uses: github/codeql-action/upload-sarif@v4
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep-results.sarif
-          category: semgrep
+          name: semgrep-results
+          path: semgrep-results.sarif
