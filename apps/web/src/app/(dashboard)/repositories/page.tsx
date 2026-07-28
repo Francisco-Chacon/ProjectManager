@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,9 +118,16 @@ export default function RepositoriesPage() {
 function RepositoryCard({ repo }: { repo: Repository }) {
   const StatusIcon = statusConfig[repo.status]?.icon ?? CheckCircle2;
   const statusColor = statusConfig[repo.status]?.color ?? "text-muted-foreground";
+  const [expanded, setExpanded] = useState(false);
+
+  const { data: branches, isLoading: branchesLoading } = useQuery({
+    queryKey: ["github", "branches", repo.fullPath],
+    queryFn: () => fetch(`/api/v1/github/branches?repo=${encodeURIComponent(repo.fullPath)}`).then(r => r.json()),
+    enabled: expanded,
+  });
 
   return (
-    <Card className="transition-shadow hover:shadow-md">
+    <Card className="transition-shadow hover:shadow-md cursor-pointer" onClick={() => setExpanded(!expanded)}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -146,9 +154,28 @@ function RepositoryCard({ repo }: { repo: Repository }) {
           </div>
           <div className="flex items-center gap-1">
             <GitBranch className="h-3 w-3" />
-            <span>{repo.defaultBranch}</span>
+            <span>{repo.defaultBranch} {branches ? `(+${branches.length - 1})` : ""}</span>
           </div>
         </div>
+
+        {expanded && (
+          <div className="border-t pt-2 mt-2">
+            <p className="text-xs text-muted-foreground mb-2 font-medium">Ramas ({branches?.length || 0})</p>
+            {branchesLoading ? (
+              <Skeleton className="h-6 w-full" />
+            ) : branches && branches.length > 0 ? (
+              <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto">
+                {branches.map((b: any) => (
+                  <Badge key={b.name} variant="secondary" className="text-[10px] font-mono">
+                    {b.name}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">No se pudieron cargar las ramas</p>
+            )}
+          </div>
+        )}
 
         {repo.language && (
           <Badge variant="outline" className="text-xs">
