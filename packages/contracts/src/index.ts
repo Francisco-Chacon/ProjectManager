@@ -78,7 +78,7 @@ export type {
 
 export type { ObjectStoragePort } from "./object-storage.port";
 
-// ---- GitHub ----
+// ---- Git Hosting ----
 export type {
   BranchInfo,
   CommitAuthor,
@@ -95,9 +95,10 @@ export type {
   ChecksStatus,
   CloneCredentials,
   CloneOptions,
+  GitHostingPort,
+  GitHubPort,
+  GitHostingProvider,
 } from "./github.port";
-
-export type { GitHubPort } from "./github.port";
 
 // ---- Secret Manager ----
 export type {

@@ -2,6 +2,7 @@ import type {
   ModelProviderPort,
   AgentRuntimePort,
   ObjectStoragePort,
+  GitHostingPort,
   GitHubPort,
   MemoryPort,
   RAGPort,
@@ -44,7 +45,7 @@ export function createMockObjectStoragePort(): ObjectStoragePort {
   };
 }
 
-export function createMockGitHubPort(): GitHubPort {
+export function createMockGitHostingPort(): GitHostingPort {
   return {
     createBranch: async () => { throw new Error("Mock not implemented"); },
     createCommit: async () => { throw new Error("Mock not implemented"); },
@@ -58,6 +59,9 @@ export function createMockGitHubPort(): GitHubPort {
     getBranchSha: async () => { throw new Error("Mock not implemented"); },
   };
 }
+
+/** @deprecated Use createMockGitHostingPort */
+export const createMockGitHubPort = createMockGitHostingPort;
 
 export function createMockMemoryPort(): MemoryPort {
   return {

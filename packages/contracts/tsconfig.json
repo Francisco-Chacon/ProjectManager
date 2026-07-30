@@ -6,7 +6,8 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "verbatimModuleSyntax": false,
-    "emitDeclaration": false
+    "declaration": true,
+    "declarationMap": true
   },
   "include": [
     "src/**/*.ts"

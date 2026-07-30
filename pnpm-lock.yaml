@@ -47,6 +47,9 @@ importers:
       '@inverai/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@inverai/forgejo-adapter':
+        specifier: workspace:*
+        version: link:../../packages/forgejo-adapter
       '@inverai/github-adapter':
         specifier: workspace:*
         version: link:../../packages/github-adapter
@@ -472,6 +475,19 @@ importers:
       typescript-eslint:
         specifier: 8.18.2
         version: 8.18.2(eslint@9.17.0(jiti@1.21.7))(typescript@5.7.3)
+
+  packages/forgejo-adapter:
+    dependencies:
+      '@inverai/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@inverai/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      typescript:
+        specifier: 5.7.3
+        version: 5.7.3
 
   packages/github-adapter:
     dependencies:

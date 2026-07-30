@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// InverAI — OctokitAdapter
-// Real GitHub App integration implementing GitHubPort.
+// InverAI — GitHubAdapter
+// GitHub integration via Octokit (GitHub App) implementing GitHostingPort.
 // Uses @octokit/auth-app for JWT-based App authentication.
 // Installation tokens are short-lived and scoped per repository.
 // ---------------------------------------------------------------------------
@@ -19,7 +19,7 @@ import type {
   CorrelationId,
   CreateIssueOptions,
   CreatePullRequestOptions,
-  GitHubPort,
+  GitHostingPort,
   ISODateTime,
   IssueInfo,
   PullRequestInfo,
@@ -40,28 +40,28 @@ function asIso(s: string): ISODateTime {
   return s as ISODateTime;
 }
 
-export interface OctokitAdapterConfig {
+export interface GitHubAdapterConfig {
   readonly appId: string;
   readonly privateKey: string;
   readonly clientId?: string;
   readonly clientSecret?: string;
 }
 
-export class OctokitAdapter implements GitHubPort {
+export class GitHubAdapter implements GitHostingPort {
   private readonly octokit: Octokit;
   private readonly tokenService: GitHubAppService;
   private tokenResolver: GitHubTokenResolver | null = null;
   private currentUserId: string | undefined;
 
-  constructor(config: OctokitAdapterConfig) {
+  constructor(config: GitHubAdapterConfig) {
     if (!config.appId || config.appId.length === 0) {
       throw new Error(
-        "[OctokitAdapter] GITHUB_APP_ID is required. Provide it via config or the GITHUB_APP_ID env variable.",
+        "[GitHubAdapter] GITHUB_APP_ID is required. Provide it via config or the GITHUB_APP_ID env variable.",
       );
     }
     if (!config.privateKey || config.privateKey.length === 0) {
       throw new Error(
-        "[OctokitAdapter] GITHUB_APP_PRIVATE_KEY is required. Provide it via config or the GITHUB_APP_PRIVATE_KEY env variable.",
+        "[GitHubAdapter] GITHUB_APP_PRIVATE_KEY is required. Provide it via config or the GITHUB_APP_PRIVATE_KEY env variable.",
       );
     }
 
@@ -168,7 +168,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — createBranch
+  // GitHostingPort — createBranch
   // -----------------------------------------------------------------------
 
   async createBranch(
@@ -208,7 +208,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — createCommit
+  // GitHostingPort — createCommit
   // -----------------------------------------------------------------------
 
   async createCommit(
@@ -333,7 +333,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — createPullRequest
+  // GitHostingPort — createPullRequest
   // -----------------------------------------------------------------------
 
   async createPullRequest(
@@ -389,7 +389,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — getPullRequest
+  // GitHostingPort — getPullRequest
   // -----------------------------------------------------------------------
 
   async getPullRequest(
@@ -414,7 +414,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — createIssue
+  // GitHostingPort — createIssue
   // -----------------------------------------------------------------------
 
   async createIssue(
@@ -459,7 +459,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — getIssue
+  // GitHostingPort — getIssue
   // -----------------------------------------------------------------------
 
   async getIssue(
@@ -507,7 +507,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — createComment
+  // GitHostingPort — createComment
   // -----------------------------------------------------------------------
 
   async createComment(
@@ -543,7 +543,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — getChecksStatus
+  // GitHostingPort — getChecksStatus
   // -----------------------------------------------------------------------
 
   async getChecksStatus(
@@ -612,7 +612,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — cloneRepository
+  // GitHostingPort — cloneRepository
   // -----------------------------------------------------------------------
 
   async cloneRepository(
@@ -716,7 +716,7 @@ export class OctokitAdapter implements GitHubPort {
   }
 
   // -----------------------------------------------------------------------
-  // GitHubPort — getBranchSha
+  // GitHostingPort — getBranchSha
   // -----------------------------------------------------------------------
 
   async getBranchSha(
@@ -738,3 +738,12 @@ export class OctokitAdapter implements GitHubPort {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Backward-compatible aliases (deprecated — prefer GitHubAdapter)
+// ---------------------------------------------------------------------------
+
+/** @deprecated Use GitHubAdapter instead. Renamed for GitHostingPort multi-provider support. */
+export const OctokitAdapter = GitHubAdapter;
+/** @deprecated Use GitHubAdapterConfig instead. */
+export type OctokitAdapterConfig = GitHubAdapterConfig;

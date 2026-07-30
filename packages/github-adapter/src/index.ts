@@ -2,8 +2,8 @@
 // InverAI — GitHub Adapter: Public API
 // ---------------------------------------------------------------------------
 
-export { OctokitAdapter } from "./octokit.adapter";
-export type { OctokitAdapterConfig } from "./octokit.adapter";
+export { GitHubAdapter, OctokitAdapter } from "./octokit.adapter";
+export type { GitHubAdapterConfig, OctokitAdapterConfig } from "./octokit.adapter";
 
 export { GitHubAppService } from "./github-app.service";
 

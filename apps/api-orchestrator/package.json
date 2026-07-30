@@ -23,6 +23,7 @@
     "@inverai/graphify-job": "workspace:*",
     "@inverai/skillopt-job": "workspace:*",
     "@inverai/github-adapter": "workspace:*",
+    "@inverai/forgejo-adapter": "workspace:*",
     "@inverai/observability": "workspace:*",
     "@inverai/provider-adapters": "workspace:*",
     "@inverai/storage-adapters": "workspace:*",

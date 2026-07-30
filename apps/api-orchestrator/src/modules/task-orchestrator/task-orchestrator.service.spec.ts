@@ -1,17 +1,20 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import {
   TaskOrchestratorService,
-  GITHUB_PORT_TOKEN,
+  GIT_HOSTING_PORT_TOKEN,
   RUNTIME_PORT_TOKEN,
 } from "./task-orchestrator.service";
 import { EventService } from "./event.service";
 import { RedisLockService } from "./redis-lock.service";
 import { CheckpointService } from "../checkpoint/checkpoint.service";
 import { BudgetService } from "../budgets/budget.service";
+import { NotificationService } from "../notifications/notification.service";
+import { SettingsService } from "../settings/settings.service";
+import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
 import { PrismaService } from "../../common/database/prisma.service";
 import type {
   AgentRuntimePort,
-  GitHubPort,
+  GitHostingPort,
   Result,
   TaskResult,
 } from "@inverai/contracts";
@@ -50,11 +53,14 @@ function mockPrisma(): MockPrisma {
   } as any;
 }
 
-type MockGitHubPort = {
-  [K in keyof GitHubPort]: jest.Mock;
+type MockGitHostingPort = {
+  [K in keyof GitHostingPort]: jest.Mock;
 };
 
-function mockGitHub(): MockGitHubPort {
+/** @deprecated Use MockGitHostingPort */
+type MockGitHubPort = MockGitHostingPort;
+
+function mockGitHosting(): MockGitHostingPort {
   return {
     getBranchSha: jest.fn(),
     createBranch: jest.fn(),
@@ -223,7 +229,7 @@ describe("TaskOrchestratorService", () => {
   beforeEach(async () => {
     prisma = mockPrisma();
     lock = mockLockService();
-    github = mockGitHub();
+    github = mockGitHosting();
     runtime = mockRuntime();
     budget = mockBudgetService();
     budget.checkBudget.mockResolvedValue({ amount: 10000, remaining: 9500, fits: true, budgets: [] });
@@ -236,9 +242,21 @@ describe("TaskOrchestratorService", () => {
         { provide: PrismaService, useValue: prisma },
         { provide: RedisLockService, useValue: lock },
         { provide: CheckpointService, useValue: mockCheckpoint() },
-        { provide: GITHUB_PORT_TOKEN, useValue: github },
+        { provide: GIT_HOSTING_PORT_TOKEN, useValue: github },
         { provide: RUNTIME_PORT_TOKEN, useValue: runtime },
         { provide: BudgetService, useValue: budget },
+        {
+          provide: NotificationService,
+          useValue: { notify: jest.fn().mockResolvedValue(undefined) },
+        },
+        {
+          provide: SettingsService,
+          useValue: { getRawValue: jest.fn().mockResolvedValue(null) },
+        },
+        {
+          provide: GitHubUserTokenSource,
+          useValue: { resolve: jest.fn().mockResolvedValue(null), store: jest.fn(), revoke: jest.fn() },
+        },
       ],
     }).compile();
 

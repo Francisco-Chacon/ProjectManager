@@ -13,6 +13,7 @@ export {
   createMockModelProviderPort,
   createMockAgentRuntimePort,
   createMockObjectStoragePort,
+  createMockGitHostingPort,
   createMockGitHubPort,
   createMockMemoryPort,
   createMockRAGPort,

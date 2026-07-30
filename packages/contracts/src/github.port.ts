@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
-// InverAI — GitHubPort
-// Abstraction for GitHub integration via Octokit (GitHub App).
+// InverAI — GitHostingPort
+// Provider-agnostic abstraction for Git hosting platforms.
+// Supported: GitHub (Octokit/GitHub App), Forgejo (REST API/PAT).
 // ---------------------------------------------------------------------------
 
 import type {
@@ -189,9 +190,13 @@ export interface CloneOptions {
 // ---- Port ----
 
 /**
- * Puerto de abstracción para integración con GitHub.
+ * Puerto de abstracción para plataformas de hosting Git.
  *
- * Utiliza una GitHub App con permisos mínimos:
+ * Implementaciones disponibles:
+ * - **GitHubAdapter** — GitHub via Octokit (GitHub App o PAT).
+ * - **ForgejoAdapter** — Forgejo via REST API (PAT o token de aplicación).
+ *
+ * Capacidades:
  * - Leer repositorios autorizados
  * - Leer contenido y metadatos
  * - Crear ramas de trabajo
@@ -201,7 +206,7 @@ export interface CloneOptions {
  * - Crear comentarios
  * - Consultar checks
  *
- * Permisos PROHIBIDOS:
+ * Permisos PROHIBIDOS en cualquier plataforma:
  * - Administrar repositorios
  * - Administrar miembros
  * - Administrar secretos
@@ -210,8 +215,11 @@ export interface CloneOptions {
  * - Hacer push directo a ramas protegidas
  *
  * Los tokens deben ser temporales y emitidos solo con tarea autorizada.
+ *
+ * El adaptador concreto se selecciona según el campo `platform` del repositorio
+ * ("github" → GitHubAdapter, "forgejo" → ForgejoAdapter).
  */
-export interface GitHubPort {
+export interface GitHostingPort {
   /**
    * Crea una rama de trabajo a partir de una rama base.
    *
@@ -384,3 +392,13 @@ export interface GitHubPort {
     correlationId: CorrelationId,
   ): Promise<Result<string>>;
 }
+
+// ---------------------------------------------------------------------------
+// Backward-compatible aliases (deprecated — prefer GitHostingPort)
+// ---------------------------------------------------------------------------
+
+/** @deprecated Use GitHostingPort instead. GitHostingPort is provider-agnostic. */
+export type GitHubPort = GitHostingPort;
+
+/** Supported Git hosting providers */
+export type GitHostingProvider = "github" | "forgejo";

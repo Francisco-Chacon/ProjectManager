@@ -1,8 +1,9 @@
-import type { OrgId, ProjectId, RepoId } from "@inverai/contracts";
+import type { GitHostingProvider, OrgId, ProjectId, RepoId } from "@inverai/contracts";
 
 /**
  * Entidad: Repositorio.
- * Representa un repositorio GitHub autorizado para ser modificado por la plataforma.
+ * Representa un repositorio Git autorizado para ser modificado por la plataforma.
+ * Soporta GitHub y Forgejo como plataformas de hosting.
  */
 export interface Repository {
   readonly id: RepoId;
@@ -13,17 +14,20 @@ export interface Repository {
   /** Organización propietaria (denormalizada para RLS) */
   readonly orgId: OrgId;
 
-  /** ID del repositorio en GitHub (node_id o databaseId) */
+  /** ID del repositorio en la plataforma remota */
   readonly githubId: number;
 
   /** Nombre completo owner/repo (ej: "inverai/platform") */
   readonly fullName: string;
 
-  /** URL completa del repositorio en GitHub */
+  /** URL completa del repositorio */
   readonly url: string;
 
   /** Si la plataforma está autorizada a modificar este repositorio */
   readonly isAuthorized: boolean;
+
+  /** Plataforma de hosting: "github" | "forgejo" */
+  readonly platform: GitHostingProvider;
 
   /** Branch por defecto (main, master, etc.) */
   readonly defaultBranch: string;

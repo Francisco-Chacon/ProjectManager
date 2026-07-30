@@ -9,27 +9,32 @@ import { CheckpointService } from "../checkpoint/checkpoint.service";
 import { NotificationService } from "../notifications/notification.service";
 import { createRuntimeAdapter, getRuntimeEntry } from "./runtime-factory";
 import {
-  OctokitAdapter,
-  OctokitAdapterConfig,
+  GitHubAdapter,
+  GitHubAdapterConfig,
   GitHubTokenResolver,
   buildPRBody,
 } from "@inverai/github-adapter";
+import { ForgejoAdapter, ForgejoAdapterConfig } from "@inverai/forgejo-adapter";
 import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
+import { SettingsService } from "../settings/settings.service";
 import type {
   AgentRuntimePort,
-  GitHubPort,
+  GitHostingPort,
   SandboxPort,
   TaskContext,
   AgentRuntimeConfig,
   AgentPermissions,
   FileOperation,
+  GitHostingProvider,
 } from "@inverai/contracts";
 import { DataClassification } from "@inverai/contracts";
 import type { Prisma } from "@prisma/client";
 import type { FileChange, TestResult } from "@inverai/github-adapter";
 import { checkBudget } from "./stop-conditions";
 
-export const GITHUB_PORT_TOKEN = "GitHubPort";
+export const GIT_HOSTING_PORT_TOKEN = "GitHostingPort";
+/** @deprecated Use GIT_HOSTING_PORT_TOKEN */
+export const GITHUB_PORT_TOKEN = GIT_HOSTING_PORT_TOKEN;
 export const RUNTIME_PORT_TOKEN = "RuntimePort";
 export const SANDBOX_PORT_TOKEN = "SandboxPort";
 
@@ -38,7 +43,8 @@ const DEFAULT_ESTIMATED_COST_CENTS = 500;
 @Injectable()
 export class TaskOrchestratorService {
   private readonly logger = new Logger(TaskOrchestratorService.name);
-  private githubAdapter: GitHubPort | null = null;
+  private gitHostingAdapter: GitHostingPort | null = null;
+  private forgejoAdapter: ForgejoAdapter | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -48,33 +54,116 @@ export class TaskOrchestratorService {
     private readonly checkpointService: CheckpointService,
     private readonly notificationService: NotificationService,
     private readonly githubUserTokenSource: GitHubUserTokenSource,
-    @Optional() @Inject(GITHUB_PORT_TOKEN) injectedGitHub?: GitHubPort,
+    private readonly settingsService: SettingsService,
+    @Optional() @Inject(GIT_HOSTING_PORT_TOKEN) injectedGitHosting?: GitHostingPort,
     @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
     @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
     @Optional() @InjectQueue("graphify-analysis") private readonly graphifyQueue?: Queue,
   ) {
-    if (injectedGitHub) {
-      this.githubAdapter = injectedGitHub;
+    if (injectedGitHosting) {
+      this.gitHostingAdapter = injectedGitHosting;
     }
   }
 
-  private getGitHub(userId?: string): GitHubPort {
-    if (!this.githubAdapter) {
-      const config: OctokitAdapterConfig = {
-        appId: process.env["GITHUB_APP_ID"] ?? "",
-        privateKey: (
-          process.env["GITHUB_APP_PRIVATE_KEY"] ?? ""
-        ).replace(/\\n/g, "\n"),
-        clientId: process.env["GITHUB_APP_CLIENT_ID"] ?? undefined,
-        clientSecret: process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined,
+  private async getGitHosting(
+    repository?: { platform?: string; fullName?: string; organizationId?: string },
+    userId?: string,
+  ): Promise<GitHostingPort> {
+    const platform: GitHostingProvider = (repository?.platform || "github") as GitHostingProvider;
+
+    if (platform === "forgejo") {
+      if (!this.forgejoAdapter) {
+        const orgId = repository?.organizationId;
+        let forgejoUrl = process.env["FORGEJO_URL"] ?? "";
+        let forgejoToken = process.env["FORGEJO_TOKEN"] ?? "";
+
+        if (orgId) {
+          const dbUrl = await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_url");
+          const dbToken = await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_token");
+          if (dbUrl) forgejoUrl = dbUrl;
+          if (dbToken) forgejoToken = dbToken;
+        }
+
+        if (!forgejoUrl || !forgejoToken) {
+          throw new Error(
+            "Repository configured with platform=forgejo but Forgejo URL and token are not set. " +
+            "Configure them in Admin > Settings > Forgejo or via FORGEJO_URL/FORGEJO_TOKEN env vars.",
+          );
+        }
+        this.forgejoAdapter = new ForgejoAdapter({
+          baseUrl: forgejoUrl,
+          token: forgejoToken,
+        });
+      }
+      return this.forgejoAdapter;
+    }
+
+    // GitHub (default)
+    if (!this.gitHostingAdapter) {
+      const orgId = repository?.organizationId;
+
+      let appId = process.env["GITHUB_APP_ID"] ?? "";
+      let privateKey = (process.env["GITHUB_APP_PRIVATE_KEY"] ?? "").replace(/\\n/g, "\n");
+      let clientId = process.env["GITHUB_APP_CLIENT_ID"] ?? undefined;
+      let clientSecret = process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined;
+
+      if (orgId) {
+        const dbAppId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_id");
+        const dbPrivateKey = await this.settingsService.getRawValue(orgId, "api_keys", "github_private_key");
+        const dbClientId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_id");
+        const dbClientSecret = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_secret");
+        if (dbAppId) appId = dbAppId;
+        if (dbPrivateKey) privateKey = dbPrivateKey.replace(/\\n/g, "\n");
+        if (dbClientId) clientId = dbClientId;
+        if (dbClientSecret) clientSecret = dbClientSecret;
+      }
+
+      const config: GitHubAdapterConfig = {
+        appId,
+        privateKey,
+        clientId,
+        clientSecret,
       };
-      const adapter = new OctokitAdapter(config);
+      const adapter = new GitHubAdapter(config);
       const resolver = new GitHubTokenResolver(null, this.githubUserTokenSource);
       adapter.setTokenResolver(resolver);
-      this.githubAdapter = adapter;
+      this.gitHostingAdapter = adapter;
     }
-    (this.githubAdapter as OctokitAdapter).setCurrentUser(userId);
-    return this.githubAdapter;
+
+    const adapter = this.gitHostingAdapter!;
+    if (typeof (adapter as any).setCurrentUser === "function") {
+      (adapter as GitHubAdapter).setCurrentUser(userId);
+    }
+    return adapter;
+  }
+
+  /** @deprecated Use getGitHosting() */
+  private async getGitHub(userId?: string): Promise<GitHostingPort> {
+    return this.getGitHosting(undefined, userId);
+  }
+
+  private async loadSandboxLimits(orgId: string) {
+    const raw = {
+      cpu: await this.settingsService.getRawValue(orgId, "sandbox", "cpu_limit"),
+      memory: await this.settingsService.getRawValue(orgId, "sandbox", "memory_limit_mb"),
+      disk: await this.settingsService.getRawValue(orgId, "sandbox", "disk_limit_mb"),
+      processes: await this.settingsService.getRawValue(orgId, "sandbox", "process_limit"),
+      timeout: await this.settingsService.getRawValue(orgId, "sandbox", "timeout_seconds"),
+      allowlist: await this.settingsService.getRawValue(orgId, "sandbox", "network_allowlist"),
+    };
+
+    const networkAllowlist = raw.allowlist
+      ? raw.allowlist.split(",").map((d) => d.trim()).filter(Boolean)
+      : ["github.com", "api.github.com"];
+
+    return {
+      maxCpuCores: Number(raw.cpu ?? "2"),
+      maxMemoryMb: Number(raw.memory ?? "2048"),
+      maxDiskMb: Number(raw.disk ?? "4096"),
+      maxProcesses: Number(raw.processes ?? "50"),
+      maxTimeoutSeconds: Number(raw.timeout ?? "600"),
+      networkAllowlist,
+    };
   }
 
   async executeTask(taskId: string, runId: string): Promise<void> {
@@ -191,7 +280,10 @@ export class TaskOrchestratorService {
         );
       }
 
-      const gh = this.getGitHub(createdBy);
+      const gh = await this.getGitHosting(
+        { ...task.repository, organizationId: task.organizationId },
+        createdBy,
+      );
 
       const defaultBranch = task.repository?.defaultBranch ?? "main";
       const baseBranch = task.sourceBranch ?? defaultBranch;
@@ -269,6 +361,8 @@ export class TaskOrchestratorService {
         maxBudgetInCents: maxBudgetInCents as any,
       };
 
+      const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
+
       const permissions: AgentPermissions = {
         allowedPaths: ["/workspace"],
         allowedCommands: [
@@ -283,7 +377,7 @@ export class TaskOrchestratorService {
           "rm",
           "echo",
         ],
-        allowedNetworkDestinations: ["github.com", "api.github.com"],
+        allowedNetworkDestinations: sandboxLimits.networkAllowlist,
         canModifyFiles: true,
         canExecuteCommands: true,
         canAccessNetwork: true,
@@ -297,11 +391,11 @@ export class TaskOrchestratorService {
         tools: [],
         permissions,
         limits: {
-          maxCpuCores: 2,
-          maxMemoryMb: 2048,
-          maxDiskMb: 4096,
-          maxProcesses: 50,
-          maxTimeoutSeconds: 600,
+          maxCpuCores: sandboxLimits.maxCpuCores,
+          maxMemoryMb: sandboxLimits.maxMemoryMb,
+          maxDiskMb: sandboxLimits.maxDiskMb,
+          maxProcesses: sandboxLimits.maxProcesses,
+          maxTimeoutSeconds: sandboxLimits.maxTimeoutSeconds,
         },
       };
 

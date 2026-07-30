@@ -44,7 +44,7 @@ const MODULE_PERMISSIONS: Record<string, string[]> = {
   admin_roles: ["ver", "crear", "editar", "eliminar"],
   admin_audit: ["ver", "exportar"],
   admin_components: ["ver", "registrar", "aprobar"],
-  admin_settings: ["ver", "editar_api_keys", "editar_smtp", "probar_email"],
+  admin_settings: ["ver", "editar_api_keys", "editar_github_app", "editar_smtp", "editar_forgejo", "editar_sandbox", "probar_email"],
   memory: ["ver", "crear", "editar", "archivar", "eliminar", "exportar"],
   rag: ["ver", "ingestar", "consultar", "invalidar"],
 };
