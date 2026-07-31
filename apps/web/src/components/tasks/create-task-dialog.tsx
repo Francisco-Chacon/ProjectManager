@@ -308,13 +308,12 @@ export function CreateTaskDialog({
 
           {step === 3 && (
             <div className="space-y-4">
-              <Label>Modelo de IA</Label>
-              <div className="w-full">
-                <ModelSelector
-                  value={selectedModel}
-                  onChange={setSelectedModel}
-                />
-              </div>
+              <ModelSelector
+                value={selectedModel}
+                onChange={setSelectedModel}
+                label="Modelo de IA"
+                className="w-full"
+              />
               <div className="flex gap-3 pt-4">
                 <button
                   className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
