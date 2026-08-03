@@ -1,5 +1,9 @@
 # Supabase Auth Setup
 
+> **Nota**: Esta guía es para staging/producción con Supabase administrado.
+> En desarrollo local se usa PostgreSQL directo vía Docker Compose (`docker compose up -d`).
+> Ver [QUICKSTART.md](../QUICKSTART.md) para desarrollo local.
+
 ## 1. Crear proyecto en Supabase
 
 Ve a [https://supabase.com](https://supabase.com) → **New Project** → elegir región cercana → crear.
