@@ -16,6 +16,7 @@ rule_files:
 scrape_configs:
   - job_name: "inverai-api"
     metrics_path: "/metrics"
+    bearer_token: "${PROMETHEUS_SCRAPE_SECRET:-inverai_metrics_dev}"
     static_configs:
       - targets: ["api-orchestrator:4000"]
         labels:

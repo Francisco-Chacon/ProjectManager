@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
-// InverAI — ForgejoAdapter
+// InverAI — ForgejoAdapter (POST-MVP — no requerido por spec para el piloto)
 // Forgejo integration via REST API implementing GitHostingPort.
 // Uses HTTP fetch with PAT or application token authentication.
 // Tokens should be temporary, scoped, and only issued for authorized tasks.
+// Se requiere ADR de justificación de negocio antes de habilitar en staging.
 // ---------------------------------------------------------------------------
 
 import type {

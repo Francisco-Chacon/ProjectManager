@@ -54,6 +54,8 @@ volumes:
     name: inverai_grafana_data
   upload_data:
     name: inverai_upload_data
+  jaeger_data:
+    name: inverai_jaeger_data
 
 # ─── SERVICIOS ────────────────────────────────────────────────────────────────
 services:
@@ -168,7 +170,8 @@ services:
       - GITHUB_APP_ID=${GITHUB_APP_ID}
       - GITHUB_APP_PRIVATE_KEY=${GITHUB_APP_PRIVATE_KEY}
       - OPENCODE_EXEC_URL=http://opencode-runtime:7070
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+      - PROMETHEUS_SCRAPE_SECRET=${PROMETHEUS_SCRAPE_SECRET:-inverai_metrics_dev}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - UPLOAD_DIR=/uploads
     env_file:
@@ -662,6 +665,35 @@ services:
         max-file: "3"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9100/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── JAEGER (OTLP tracing backend) ────────────────────────────────────────────
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: inverai-jaeger
+    networks:
+      - datos
+    expose:
+      - "4317"   # OTLP gRPC
+      - "4318"   # OTLP HTTP
+      - "16686"  # UI
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - SPAN_STORAGE_TYPE=badger
+      - BADGER_EPHEMERAL=true
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:16686"]
       interval: 15s
       timeout: 5s
       retries: 3
