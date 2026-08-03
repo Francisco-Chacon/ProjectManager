@@ -1,6 +1,6 @@
 # ADR-0017: Proveedores de IA autorizados para el MVP
 
-**Estado:** Propuesto (pendiente aprobación dirección + arquitecto)
+**Estado:** Aceptado (MVP) — Revisar al agregar nuevos proveedores
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección (aprueba)
 **Referencia:** D06 en `docs/decisions/pending-decisions.md`

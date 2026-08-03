@@ -1,6 +1,14 @@
 # Changelog
 
-## [0.5.0] — 2026-07-23 — Production Readiness
+## [0.5.0] — 2026-07-23 — MVP Development Complete (pre-governance)
+
+### Governance
+- 6 ADRs de gobierno aprobados para MVP: ADR-0016 (datos externos), ADR-0017 (proveedores), ADR-0018 (costos), ADR-0019 (retención), ADR-0021 (SkillOpt), ADR-0022 (modelo local)
+- ADR-0025: formalización del rol Root con controles (MFA, sesión 15 min, auditoría)
+- Agente IA documentado en matriz de permisos
+- Schema: modelos Membership (N:M User-Organization) y Environment agregados
+- Migración 018: memberships, environments, environment_id en tasks y agent_runs
+- Runbook-11 reescrito con tablas reales del schema + sección GDPR
 
 ### Added
 - Global exception filter (`AllExceptionsFilter`) — stack trace oculto en producción, respuestas consistentes en errores

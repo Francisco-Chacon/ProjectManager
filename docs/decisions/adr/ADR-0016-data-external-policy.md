@@ -1,6 +1,6 @@
 # ADR-0016: Política de datos enviados a proveedores externos
 
-**Estado:** Propuesto (pendiente aprobación dirección + seguridad)
+**Estado:** Aceptado (MVP) — Revisar antes de staging con datos sensibles
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección + Seguridad (aprueban)
 **Referencia:** D05 en `docs/decisions/pending-decisions.md`

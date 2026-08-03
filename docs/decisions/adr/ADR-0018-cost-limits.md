@@ -1,6 +1,6 @@
 # ADR-0018: Límites de costos y volumen de tareas para el MVP
 
-**Estado:** Propuesto (pendiente aprobación dirección)
+**Estado:** Aceptado (MVP) — Ajustar límites antes de staging
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección (aprueba)
 **Referencia:** D07 en `docs/decisions/pending-decisions.md`

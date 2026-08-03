@@ -1,6 +1,6 @@
 # ADR-0021: Alcance de datos para SkillOpt
 
-**Estado:** Propuesto (pendiente aprobación dirección + seguridad)
+**Estado:** Aceptado (MVP) — SkillOpt solo offline, sin datos productivos
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección + Seguridad (aprueban)
 **Referencia:** D11 en `docs/decisions/pending-decisions.md`

@@ -1,6 +1,6 @@
 # ADR-0019: Política de retención y eliminación de datos
 
-**Estado:** Propuesto (pendiente aprobación dirección + compliance)
+**Estado:** Aceptado (MVP) — Validar con compliance antes de staging
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección + Compliance (aprueban)
 **Referencia:** D09 en `docs/decisions/pending-decisions.md`

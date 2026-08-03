@@ -1,6 +1,6 @@
 # ADR-0022: Modelo local para el MVP
 
-**Estado:** Propuesto (pendiente aprobación dirección + seguridad)
+**Estado:** Aceptado (MVP) — Modelo local opcional, no requerido para piloto
 **Fecha:** 2026-07-23
 **Decisores:** Arquitecto Técnico (propone), Dirección + Seguridad (aprueban)
 **Referencia:** D14 en `docs/decisions/pending-decisions.md`
