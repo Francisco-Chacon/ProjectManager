@@ -1,11 +1,11 @@
 # Clasificación de Datos — InverAI
 
-| Nivel | Definición | Ejemplos |
+| Nivel | Definición | GDPR Category | Ejemplos |
 |-------|-----------|----------|
-| **Público** | Información sin riesgo de exposición | Organization name, project name, user name |
-| **Interno** | Información operativa no sensible | Conversation titles, task descriptions, skill names |
-| **Confidencial** | Información sensible de clientes | Messages, requirements, memories, documents, audit events, budget amounts |
-| **Restringido** | Información crítica o sujeta a regulación | Password hashes, API keys, provider credentials, encrypted settings, encryption keys |
+| **Público** | Información sin riesgo de exposición | Non-personal | Organization name, project name, user name |
+| **Interno** | Información operativa no sensible | Non-personal | Conversation titles, task descriptions, skill names |
+| **Confidencial** | Información sensible de clientes | Personal Data (Art. 4) | Messages, requirements, memories, documents, audit events, budget amounts |
+| **Restringido** | Información crítica o sujeta a regulación | Special Categories (Art. 9) | Password hashes, API keys, provider credentials, encrypted settings, encryption keys |
 
 ## Controles por Nivel
 

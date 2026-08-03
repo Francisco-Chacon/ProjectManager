@@ -1,29 +1,71 @@
-# ADR-0013: Prometheus Metrics Design
+# ADR-0013: Diseño de métricas Prometheus
 
-## Context
+**Estado:** Aceptado
+**Fecha:** 2026-07-21
+**Decisores:** Arquitecto Principal, Tech Lead
 
-The platform must expose operational metrics for monitoring. Specification requires 19 metric categories covering providers, RAG, costs, security, sandbox, and HTTP performance.
+## Contexto
 
-## Decision
+La plataforma debe exponer métricas operativas para monitoreo. La especificación requiere 19 categorías de métricas cubriendo proveedores, RAG, costos, seguridad, sandbox y rendimiento HTTP.
 
-1. 22 Prometheus metrics defined in `packages/observability/src/metrics.ts` using `prom-client`
-2. `MetricsController` exposes `GET /metrics` endpoint with Prometheus content-type (public, no auth)
-3. Metrics include: provider latency/errors, RAG precision/recall, token usage, costs, security incidents, permission violations, sandbox consumption, HTTP request duration
-4. Helper functions: `recordProviderCall()`, `recordTaskOutcome()`, `recordSecurityIncident()`, `recordPermissionIncident()`, `recordFallback()`, `recordRagQuality()`, `recordSandboxConsumption()`
+## Problema
 
-**Key design choices:**
-- Global registry (`metricsRegistry`) for all metrics
-- Default app label: `inverai-platform`
-- Organization label on all metrics for multi-tenant filtering
-- HTTP duration histogram includes method, route, status_code for granular analysis
+¿Cómo diseñar la capa de métricas para que cubra todas las categorías requeridas, sea auto-poblada (no dependa de que el desarrollador llame helpers manualmente), y exponga un endpoint seguro para Prometheus?
 
-## Consequences
+## Alternativas consideradas
 
-**Positive:**
-- Prometheus can scrape `/metrics` (previously missing)
-- 22 metrics cover all required categories
-- Helper functions encapsulate labeling and observation logic
+| Alternativa | Ventajas | Desventajas | Decisión |
+|------------|----------|-------------|----------|
+| prom-client con helpers manuales | Control total, sin overhead de auto-instrumentación | Riesgo de métricas en cero si el dev olvida llamar al helper | Seleccionada (MVP) |
+| Auto-instrumentación vía interceptors/guards | Cero dependencia del desarrollador, consistencia garantizada | Mayor complejidad inicial, posible overhead en hot path | Pendiente (post-MVP) |
+| OpenTelemetry Metrics SDK | Unificado con tracing, estándar abierto | SDK en desarrollo (no estable para métricas en Node.js) | Rechazada |
 
-**Risks:**
-- Metrics module imported but metrics are only populated when helper functions are called — no auto-population
-- No alerting on metric cardinality (route label can explode if paths have dynamic segments)
+## Decisión
+
+1. 22 métricas Prometheus definidas en `packages/observability/src/metrics.ts` usando `prom-client`
+2. `MetricsController` expone `GET /metrics` con content-type Prometheus
+3. Métricas incluyen: latencia/errores de proveedor, precisión/cobertura RAG, uso de tokens, costos, incidentes de seguridad, violaciones de permisos, consumo de sandbox, duración de requests HTTP
+4. Helpers: `recordProviderCall()`, `recordTaskOutcome()`, `recordSecurityIncident()`, `recordPermissionIncident()`, `recordFallback()`, `recordRagQuality()`, `recordSandboxConsumption()`
+
+**Pendiente post-MVP:**
+- Auto-population vía NestJS interceptors para eliminar dependencia de llamadas manuales
+- Métrica `sandbox_provisioning_duration_seconds` (histograma)
+- Protección del endpoint `/metrics` con autenticación (AuthGuard) o IP allowlist
+
+## Consecuencias
+
+**Positivas:**
+- Prometheus puede scrapear `/metrics` correctamente
+- 22 métricas cubren todas las categorías requeridas
+- Helpers encapsulan lógica de etiquetado y observación
+
+**Negativas:**
+- Sin auto-population: si un dev olvida llamar `recordTaskOutcome()`, la métrica reporta 0
+- `/metrics` es público sin auth en MVP (riesgo de exposición de métricas operativas)
+- Sin protección contra cardinalidad explosiva (route label con segmentos dinámicos)
+
+## Riesgos
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| Métricas en cero por falta de llamadas a helpers | Alta | Medio | Post-MVP: migrar a auto-population vía interceptors |
+| Exposición de métricas a atacantes | Media | Bajo | Post-MVP: proteger /metrics con auth o IP allowlist |
+| Cardinalidad explosiva en label `route` | Baja | Alto | Normalizar rutas con parámetros (`/tasks/:id` → `/tasks/:id`) |
+
+## Seguridad
+
+- `/metrics` endpoint actualmente público — agregar `@UseGuards(AuthGuard)` o middleware de IP allowlist en staging
+- Métricas no exponen datos de usuario (solo agregados con labels de organización)
+- Sin PII en nombres de métricas o labels
+
+## Costo
+
+Sin costo adicional. prom-client es open source (Apache 2.0). Prometheus está en docker-compose.
+
+## Migración
+
+Si se migra a OpenTelemetry Metrics: implementar adaptador que traduzca los helpers actuales a OTel instruments. Las métricas de negocio permanecen igual; cambia el backend de recolección.
+
+## Rollback
+
+Revertir a no exponer `/metrics`. Las métricas se pierden pero la plataforma sigue funcionando.

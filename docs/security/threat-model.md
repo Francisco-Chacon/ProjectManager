@@ -36,6 +36,35 @@
 | Exposición en logs | Pino con serializadores que redactan campos sensibles |
 | Exposición en emails | HTML sanitizado con `escape-html`, sin embed de contraseñas en texto plano |
 | Exposición en prompts | Contenido de repositorios tratado como no confiable contra prompt injection |
+| Exposición vía RAG/MCP contaminado | Contenido de Graphify, codebase-memory-mcp y RAG marcado como no confiable; source attribution y confidence scoring |
+
+## Sandbox Escape
+
+| Amenaza | Mitigación |
+|---------|-----------|
+| Escape de contenedor Docker (runc/containerd CVE) | Hardening: no-root, drop ALL capabilities, seccomp profile (~300 syscalls bloqueadas), AppArmor, filesystem readonly, sin socket Docker montado |
+| Bypass de cgroups v2 | cgroups v2 es enforcement a nivel kernel; sandbox-manager monitorea uso real vs configurado |
+| Acceso a red `datos` desde sandbox | Sandbox en red `ejecucion` aislada; sin acceso a PostgreSQL/Redis; allowlist de destinos |
+| Ejecución de comandos prohibidos | Allowlist explícita en sandbox-manager; comandos como `sudo`, `mount`, `iptables` bloqueados |
+| Modificación de CI workflows (.github/workflows) | GitHub App sin permiso `actions: write`; el agente no puede modificar workflows |
+
+## Knowledge Poisoning
+
+| Amenaza | Mitigación |
+|---------|-----------|
+| Inyección de instrucciones maliciosas en documentos indexados | Contenido marcado como no confiable; SafetyService con regex pre-procesamiento |
+| Memoria/RAG envenenada con decisiones falsas | Toda memoria conserva fuente, versión, autor y nivel de confianza; las decisiones requieren aprobación |
+| Graphify genera relaciones falsas a partir de código malicioso | Inferencias marcadas explícitamente; nunca tratadas como hechos confirmados |
+| SkillOpt optimiza skills con datos envenenados | SkillOpt solo offline, sin credenciales productivas; skills candidatas requieren PR + revisión humana |
+
+## Supply Chain
+
+| Amenaza | Mitigación |
+|---------|-----------|
+| Dependencia npm maliciosa instalada en sandbox | Trivy scan de dependencias en sandbox; SBOM generado por build; npm audit pre-install |
+| Imagen Docker base con vulnerabilidades | Imágenes fijadas por digest; Trivy scan en CI; reconstrucción semanal |
+| GitHub App clave privada comprometida | Vault/gestor de secretos; rotación cada 90 días; monitoreo de uso anómalo |
+| Modelo de IA comprometido en proveedor externo | ModelProviderPort permite cambiar de proveedor; fallback configurable |
 
 ## Denial of Service (Denegación de Servicio)
 

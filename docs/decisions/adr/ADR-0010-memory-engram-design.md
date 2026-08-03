@@ -1,31 +1,71 @@
-# ADR-0010: Memory / Engram Service Design
+# ADR-0010: Diseño del servicio de memoria (Engram)
 
-## Context
+**Estado:** Aceptado
+**Fecha:** 2026-07-21
+**Decisores:** Arquitecto Principal, Tech Lead
 
-The platform needs persistent memory across sessions (Engram-like). The specification requires 5 memory types (working, episodic, semantic, procedural, organizational), isolation by org/project/repo, and a full lifecycle (capture → classify → normalize → consolidate → approve → expire).
+## Contexto
 
-## Decision
+La plataforma requiere memoria persistente entre sesiones (tipo Engram) con 6 tipos de memoria (trabajo, episódica, semántica, procedimental, organizacional, decisiones), aislamiento por org/proyecto/repo, y un ciclo de vida completo (capturar → clasificar → normalizar → consolidar → aprobar → expirar).
 
-Implement MemoryService as a NestJS injectable with 14 methods, a status state machine, and search via `searchText` (FTS) + pgvector (semantic).
+## Problema
 
-**Key design choices:**
-- Single `memories` table with `type` discriminator for all 5 memory types
-- Status state machine with explicit transition map (8 states, 17 allowed transitions)
-- `searchText` computed column for keyword FTS (always available)
-- pgvector `embedding` column for semantic search via raw SQL (requires migration)
-- Isolation: all queries filter by `organizationId` + `projectId`
-- No `tags`, `taskId`, or `sessionId` columns (not in Prisma schema)
-- Conflict detection scans type+title pairs for duplicates and source+version for staleness
-- Consolidation merges conflicting memories content with `---` separator
+¿Cómo diseñar el servicio de memoria para que ofrezca búsqueda eficiente (textual + vectorial), ciclo de vida completo con state machine, y aislamiento estricto por organización/proyecto, sin dependencias externas obligatorias?
 
-## Consequences
+## Alternativas consideradas
 
-**Positive:**
-- Full lifecycle management without external dependencies
-- State machine prevents invalid transitions
-- Dual search (FTS + vector) provides graceful degradation
+| Alternativa | Ventajas | Desventajas | Decisión |
+|------------|----------|-------------|----------|
+| Tabla única con discriminador `type` | Simple, una sola fuente de verdad, queries unificadas | pgvector requiere migración aparte | Seleccionada |
+| Tablas separadas por tipo de memoria | Schemas especializados, validación por tipo | 6× complejidad de queries, duplicación de lógica | Rechazada |
+| Servicio externo de memoria | Escala independiente, especializado | Dependencia externa, latencia de red, vendor lock-in | Rechazada |
 
-**Risks:**
-- pgvector column is commented out in Prisma schema — migration must run separately
-- No explicit memory_link for cross-references beyond AgentRun association
-- `MemoryLink` table exists but is underutilized
+## Decisión
+
+Implementar MemoryService como inyectable NestJS con 14 métodos, state machine de 8 estados (17 transiciones permitidas), y búsqueda dual: `searchText` (FTS) + pgvector (semántico).
+
+**Diseño clave:**
+- Tabla única `memories` con discriminador `type` para los 6 tipos
+- State machine con mapa de transiciones explícito
+- `searchText` como columna computada para FTS (siempre disponible)
+- `embedding` pgvector para búsqueda semántica (requiere migración SQL)
+- Aislamiento: todas las queries filtran por `organizationId` + `projectId`
+- Detección de conflictos: escanea pares type+title para duplicados y source+version para obsolescencia
+- Consolidación: mergea contenido de memorias en conflicto con separador `---`
+
+## Consecuencias
+
+**Positivas:**
+- Ciclo de vida completo sin dependencias externas
+- State machine previene transiciones inválidas
+- Búsqueda dual (FTS + vector) permite degradación elegante
+
+**Negativas:**
+- pgvector requiere migración SQL separada de Prisma
+- Sin tags, taskId o sessionId explícitos en el schema
+- `MemoryLink` existe pero está subutilizado
+
+## Riesgos
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| pgvector no sincronizado con migraciones Prisma | Media | Alto | CI valida que la migración SQL existe y es consistente |
+| Colisión de tipos de memoria (6 tipos vs implementación) | Baja | Bajo | Documentado; el discriminador `type` es un string flexible |
+
+## Seguridad
+
+- RLS aplicado vía `organization_id` en todas las consultas
+- Contenido de memoria tratado como no confiable frente a prompt injection
+- Las memorias nunca amplían permisos ni revelan secretos
+
+## Costo
+
+Sin costo adicional. PostgreSQL + pgvector ya están en la infraestructura base.
+
+## Migración
+
+Si se migra de pgvector a otro motor de embeddings (Weaviate, Pinecone): cambiar el adaptador de búsqueda vectorial sin modificar MemoryService. La lógica de negocio depende del puerto, no de pgvector.
+
+## Rollback
+
+Eliminar la columna `embedding` y deshabilitar búsqueda vectorial. La búsqueda textual (FTS) sigue funcionando como fallback.

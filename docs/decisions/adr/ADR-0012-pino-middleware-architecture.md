@@ -1,30 +1,66 @@
-# ADR-0012: Pino Logger & Middleware Architecture
+# ADR-0012: Arquitectura de logging con Pino
 
-## Context
+**Estado:** Aceptado
+**Fecha:** 2026-07-21
+**Decisores:** Arquitecto Principal, Tech Lead
 
-The platform needs structured JSON logging with secret redaction, correlation ID propagation, and per-request logging. NestJS uses a default `console.log` LoggerService.
+## Contexto
 
-## Decision
+La plataforma necesita logging JSON estructurado con redacción de secretos, propagación de correlation ID, y logging por request. NestJS usa por defecto `console.log` como LoggerService.
 
-1. **Logger**: Create `PinoLoggerService` implementing NestJS `LoggerService` — wraps `@inverai/observability` Pino instance with auto-redaction
-2. **Middleware stack** (applied globally in AppModule):
-   - `CorrelationIdMiddleware` (first) — generates or inherits `x-correlation-id` header
-   - `RequestLoggerMiddleware` (second) — logs method, url, status, duration, correlationId on response finish
+## Problema
 
-**Key design choices:**
-- Pino replaces NestJS default logger via `app.useLogger()` (no `pino-http` dependency)
-- Correlation ID flows into logs via Pino's `req` serializer
-- Request logger categorizes by status: 500+ = warn, 400+ = warn, else info
-- `initTracer()` called before `NestFactory.create()` to capture NestJS boot traces
+¿Cómo implementar logging estructurado en NestJS que cumpla con: JSON estructurado (compatible con OpenTelemetry), redacción automática de secretos, propagación de correlation_id entre servicios, y mínimo overhead?
 
-## Consequences
+## Alternativas consideradas
 
-**Positive:**
-- Complete secret redaction (13 regex patterns, 26 sensitive keys)
-- Structured JSON output in production, pretty-print in dev
-- Correlation ID across all requests and logs
-- No additional npm dependency (uses existing Pino from `@inverai/observability`)
+| Alternativa | Ventajas | Desventajas | Decisión |
+|------------|----------|-------------|----------|
+| Pino con adaptador NestJS LoggerService | Alto rendimiento, JSON nativo, ecosistema maduro, redacción vía serializers | Requiere wrapper para NestJS | Seleccionada |
+| Winston | Popular en ecosistema Node.js, muchos transports | Menor rendimiento que Pino, más verboso | Rechazada |
+| Solo console.log + JSON.stringify | Sin dependencias | Sin redacción, sin niveles, sin structured logging real | Rechazada |
 
-**Risks:**
-- Pino type strictness required `as string` casts in LoggerService adapter
-- Middleware uses module-level Pino instance (singleton)
+## Decisión
+
+1. **Logger**: `PinoLoggerService` implementando NestJS `LoggerService`, envolviendo instancia Pino de `@inverai/observability` con redacción automática
+2. **Middleware stack** (aplicado globalmente en AppModule):
+   - `CorrelationIdMiddleware`: genera/extrae `x-correlation-id` y lo inyecta en AsyncLocalStorage
+   - `RequestLoggerMiddleware`: registra método, URL, status code, duración por request
+   - Redacción de headers sensibles: Authorization, Cookie, x-api-key
+
+## Consecuencias
+
+**Positivas:**
+- JSON estructurado compatible con ELK, Grafana Loki, OpenTelemetry
+- Redacción automática (no depende de que el dev recuerde no loguear secretos)
+- correlation_id propagado automáticamente entre requests
+- Alto rendimiento (Pino es el logger más rápido del ecosistema Node.js)
+
+**Negativas:**
+- Configuración de serializers requiere mantenimiento cuando se agregan nuevos campos sensibles
+- AsyncLocalStorage tiene overhead mínimo pero no nulo
+
+## Riesgos
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| Nuevo campo sensible no redactado | Media | Alto | Revisión de serializers en PR review; test que verifica redacción de patrones conocidos |
+| AsyncLocalStorage no funciona en workers | Baja | Medio | Workers heredan correlation_id del job data, no de ALS |
+
+## Seguridad
+
+- Redacción de: passwords, tokens, api keys, secrets, authorization headers
+- Nunca loguear bodies completos (solo metadata: tamaño, tipo)
+- Logs en producción sin stack traces (excepto en errores 5xx)
+
+## Costo
+
+Sin costo adicional. Pino es open source (MIT).
+
+## Migración
+
+Si se cambia de Pino a otro logger: implementar nuevo adaptador de NestJS LoggerService. La aplicación depende de la interfaz, no de Pino directamente.
+
+## Rollback
+
+Revertir a `ConsoleLogger` de NestJS. Se pierde structured logging y redacción automática.
