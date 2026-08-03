@@ -1,10 +1,19 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException, Inject, Optional, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/database/prisma.service";
+import type { GitHostingPort, CorrelationId } from "@inverai/contracts";
+import { GIT_HOSTING_PORT_TOKEN } from "../task-orchestrator/task-orchestrator.service";
 
 @Injectable()
 export class RequirementService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(RequirementService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(GIT_HOSTING_PORT_TOKEN)
+    private readonly gitHosting?: GitHostingPort,
+  ) {}
 
   async create(
     orgId: string,
@@ -103,7 +112,17 @@ export class RequirementService {
     return this.findOne(id, orgId);
   }
 
-  async approve(id: string, orgId: string, approverId: string) {
+  async approve(
+    id: string,
+    orgId: string,
+    approverId: string,
+    repositoryFullName?: string,
+  ) {
+    const requirement = await this.findOne(id, orgId);
+    if (requirement.status === "approved") {
+      return requirement;
+    }
+
     const result = await this.prisma.requirement.updateMany({
       where: { id, organizationId: orgId },
       data: {
@@ -113,7 +132,14 @@ export class RequirementService {
       },
     });
     if (result.count === 0) throw new NotFoundException("Requirement not found");
-    return this.findOne(id, orgId);
+
+    const updated = await this.findOne(id, orgId);
+
+    if (repositoryFullName && this.gitHosting) {
+      await this.linkToGitHubIssue(updated, repositoryFullName, orgId);
+    }
+
+    return updated;
   }
 
   async reject(id: string, orgId: string, rejecterId: string, reason?: string) {
@@ -127,5 +153,83 @@ export class RequirementService {
     });
     if (result.count === 0) throw new NotFoundException("Requirement not found");
     return this.findOne(id, orgId);
+  }
+
+  private async linkToGitHubIssue(
+    requirement: Awaited<ReturnType<RequirementService["findOne"]>>,
+    repositoryFullName: string,
+    orgId: string,
+  ) {
+    if (!this.gitHosting) return;
+
+    const [owner, repo] = repositoryFullName.split("/");
+    if (!owner || !repo) {
+      this.logger.warn(`Invalid repository name: ${repositoryFullName}`);
+      return;
+    }
+
+    const acceptanceCriteria = (
+      Array.isArray(requirement.acceptanceCriteria)
+        ? (requirement.acceptanceCriteria as unknown[])
+        : []
+    )
+      .map((ac, i: number) => {
+        if (typeof ac === "string") return `${i + 1}. ${ac}`;
+        if (ac && typeof ac === "object") {
+          const obj = ac as Record<string, unknown>;
+          return `${i + 1}. ${String(obj.criterion ?? obj.description ?? obj)}`;
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+
+    const body = [
+      "## Descripción",
+      requirement.description,
+      "",
+      "## Criterios de aceptación",
+      acceptanceCriteria || "_No definidos_",
+      "",
+      "## Metadata",
+      `- **Prioridad**: ${requirement.priority}`,
+      `- **Impacto**: ${requirement.impact ?? "No especificado"}`,
+      `- **Requerimiento ID**: ${requirement.id}`,
+    ].join("\n");
+
+    try {
+      const result = await this.gitHosting.createIssue(
+        owner,
+        repo,
+        {
+          title: `[Req] ${requirement.title}`,
+          body,
+          labels: ["requirement", requirement.priority],
+        },
+        `req-${requirement.id}` as unknown as CorrelationId,
+      );
+
+      if (result.ok) {
+        await this.prisma.requirement.update({
+          where: { id: requirement.id, organizationId: orgId },
+          data: {
+            linkedIssue: result.value.number,
+            linkedIssueUrl: result.value.htmlUrl,
+          },
+        });
+        this.logger.log(
+          `Requirement ${requirement.id} linked to issue #${result.value.number} in ${repositoryFullName}`,
+        );
+      } else {
+        this.logger.error(
+          `Failed to create issue for requirement ${requirement.id}: ${result.error}`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Error linking requirement ${requirement.id} to GitHub issue`,
+        error,
+      );
+    }
   }
 }
