@@ -54,11 +54,11 @@ curl http://localhost:4000/api/v1/health
 
 | Rol | Email | Password |
 |-----|-------|----------|
-| Admin / Root | admin@inverai.local | cualquier password |
-| Desarrollador | dev@inverai.local | cualquier password |
-| Revisor | revisor@inverai.local | cualquier password |
-| Analista | analista@inverai.local | cualquier password |
-| Cliente | cliente@inverai.local | cualquier password |
+| Admin / Root | admin@inverai.local | inverai-dev |
+| Desarrollador | dev@inverai.local | inverai-dev |
+| Revisor | revisor@inverai.local | inverai-dev |
+| Analista | analista@inverai.local | inverai-dev |
+| Cliente | cliente@inverai.local | inverai-dev |
 
 ## Configurar IA
 

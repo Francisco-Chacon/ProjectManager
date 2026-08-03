@@ -1,6 +1,6 @@
 import type { ObjectStoragePort } from "@inverai/contracts";
-import { GraphifyService } from "./graphify.service";
-import type { GraphifyDatabase } from "./graphify.service";
+import { GraphifyService } from "./graphify.service.js";
+import type { GraphifyDatabase } from "./graphify.service.js";
 
 export interface GraphifyModuleConfig {
   objectStorage: ObjectStoragePort;

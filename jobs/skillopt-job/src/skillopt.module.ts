@@ -1,4 +1,4 @@
-import { SkillOptService } from "./skillopt.service";
+import { SkillOptService } from "./skillopt.service.js";
 
 export class SkillOptModule {
   private static instance: SkillOptService | null = null;

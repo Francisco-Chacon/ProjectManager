@@ -1,8 +1,8 @@
-export { GraphifyService } from "./graphify.service";
+export { GraphifyService } from "./graphify.service.js";
 export type {
   GraphifyDependencies,
   GraphifyDatabase,
-} from "./graphify.service";
+} from "./graphify.service.js";
 export type {
   ProjectGraph,
   GraphNode,
@@ -14,7 +14,7 @@ export type {
   GraphEdgeType,
   ConfidenceLevel,
   FileAnalysis,
-} from "./graphify.types";
+} from "./graphify.types.js";
 
-export { GraphifyModule } from "./graphify.module";
-export type { GraphifyModuleConfig } from "./graphify.module";
+export { GraphifyModule } from "./graphify.module.js";
+export type { GraphifyModuleConfig } from "./graphify.module.js";

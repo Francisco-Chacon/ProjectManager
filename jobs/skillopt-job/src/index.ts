@@ -1,4 +1,4 @@
-export { SkillOptService } from "./skillopt.service";
+export { SkillOptService } from "./skillopt.service.js";
 export type {
   TrainingData,
   ValidationResult,
@@ -8,6 +8,6 @@ export type {
   SkillCandidate,
   DataSplit,
   TrainingStats,
-} from "./skillopt.types";
+} from "./skillopt.types.js";
 
-export { SkillOptModule } from "./skillopt.module";
+export { SkillOptModule } from "./skillopt.module.js";
