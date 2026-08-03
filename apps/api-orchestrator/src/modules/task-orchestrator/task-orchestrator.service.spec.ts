@@ -123,6 +123,7 @@ function makeTask(overrides?: Record<string, unknown>) {
     plan: null,
     config: {},
     limits: {},
+    environmentId: null,
     correlationId: "corr-1",
     createdBy: "user-1",
     error: null,

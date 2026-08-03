@@ -36,6 +36,8 @@ model Organization {
   graphs           Graph[]
   userProviderKeys UserProviderKey[]
   providerBlocks   ProviderBlock[]
+  memberships      Membership[]
+  environments     Environment[]
 
   @@map("organizations")
 }
@@ -58,6 +60,7 @@ model User {
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
   organization    Organization       @relation(fields: [organizationId], references: [id])
+  memberships     Membership[]
   conversations   Conversation[]
   requirements   Requirement[]
   userRepositories UserRepository[]
@@ -87,6 +90,7 @@ model Project {
   documents     Document[]
   conversations Conversation[]
   graphs          Graph[]
+  environments   Environment[]
 
   @@unique([organizationId, slug])
   @@map("projects")
@@ -216,8 +220,8 @@ model Requirement {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  organization   Organization  @relation(fields: [organizationId], references: [id])
-  project        Project?      @relation(fields: [projectId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  project      Project?     @relation(fields: [projectId], references: [id])
   conversation   Conversation  @relation(fields: [conversationId], references: [id])
   createdByUser  User          @relation(fields: [createdBy], references: [id])
   tasks          Task[]
@@ -232,6 +236,7 @@ model Task {
   organizationId String    @map("organization_id")
   projectId      String    @map("project_id")
   repositoryId   String    @map("repository_id")
+  environmentId  String?   @map("environment_id")
   requirementId  String?   @map("requirement_id")
   type           String    @default("modification")
   status         String    @default("queued")
@@ -247,10 +252,11 @@ model Task {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  project      Project      @relation(fields: [projectId], references: [id])
-  repository   Repository   @relation(fields: [repositoryId], references: [id])
-  requirement  Requirement? @relation(fields: [requirementId], references: [id])
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  project      Project       @relation(fields: [projectId], references: [id])
+  repository   Repository    @relation(fields: [repositoryId], references: [id])
+  environment  Environment?  @relation(fields: [environmentId], references: [id])
+  requirement  Requirement?  @relation(fields: [requirementId], references: [id])
   agentRuns    AgentRun[]
   pullRequests PullRequest[]
 
@@ -262,6 +268,7 @@ model AgentRun {
   id               String    @id @default(uuid())
   taskId           String    @map("task_id")
   runId            String    @map("run_id")
+  environmentId    String?   @map("environment_id")
   agentType        String    @map("agent_type")
   model            String
   skills           Json      @default("[]")
@@ -278,6 +285,7 @@ model AgentRun {
   error            String?   @db.Text
 
   task        Task         @relation(fields: [taskId], references: [id])
+  environment Environment? @relation(fields: [environmentId], references: [id])
   toolCalls   ToolCall[]
   memoryLinks MemoryLink[]
 
@@ -635,6 +643,43 @@ model UserRepository {
 
 // ── Multi-org membership ───────────────────────────────────────
 
+model Membership {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  organizationId String   @map("organization_id")
+  roles          Json     @default("[]")
+  isPrimary      Boolean  @default(false) @map("is_primary")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+// ── Environment ─────────────────────────────────────────────────
+
+model Environment {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  projectId      String?  @map("project_id")
+  name           String
+  config         Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  project      Project?     @relation(fields: [projectId], references: [id])
+  tasks        Task[]
+  agentRuns    AgentRun[]
+
+  @@unique([organizationId, projectId, name])
+  @@map("environments")
+}
 
 model SystemSetting {
   id             String   @id @default(uuid())
