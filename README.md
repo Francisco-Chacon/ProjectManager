@@ -34,6 +34,9 @@ echo "invering" | sudo -S docker run -d --name inverai-minio --network host \
   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
   minio/minio:RELEASE.2024-12-18T13-15-44Z server /data --console-address ":9001"
 
+# Habilitar extensión pgvector (requerido antes del db push)
+docker exec inverai-postgres psql -U inverai -d inverai -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
 # Sincronizar base de datos
 cd infra/database && DATABASE_URL="postgresql://inverai:inverai_dev@localhost:5432/inverai" npx prisma db push
 
