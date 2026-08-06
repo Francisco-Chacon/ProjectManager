@@ -57,14 +57,14 @@ cd ../../apps/web && pnpm dev
 **Opción B — Docker Compose (levanta todo junto):**
 
 ```bash
-# Desde infra/docker/ — NO funciona desde la raíz
-cd infra/docker && docker compose up -d
+# Desde la raíz del proyecto
+docker compose -f infra/docker/docker-compose.yml up -d
 
 # Habilitar extensión pgvector
 docker exec inverai-postgres psql -U inverai -d inverai -c "CREATE EXTENSION IF NOT EXISTS vector;"
 
 # Sincronizar base de datos
-cd ../../infra/database && DATABASE_URL="postgresql://inverai:inverai_dev@localhost:5432/inverai" npx prisma db push
+cd infra/database && DATABASE_URL="postgresql://inverai:inverai_dev@localhost:5432/inverai" npx prisma db push
 ```
 
 Abrir: **http://localhost:3000**  
