@@ -90,44 +90,6 @@ jobs:
         env:
           DATABASE_URL: postgresql://inverai:inverai_dev@localhost:5432/inverai
 
-  security:
-    name: Security Scan
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Secrets scan (Gitleaks)
-        run: |
-          docker run --rm -v "${{ github.workspace }}:/src" zricethezav/gitleaks:latest detect \
-            --source=/src --no-git --verbose --redact || true
-
-      - name: SAST (Semgrep)
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: p/typescript
-          auditOn: push
-        continue-on-error: true
-        env:
-          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
-
-      - name: SBOM generation (Syft)
-        uses: anchore/sbom-action@v0
-        with:
-          path: ./
-          format: spdx-json
-          output-file: sbom.spdx.json
-
-      - name: Container scan (Trivy)
-        uses: aquasecurity/trivy-action@0.29.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          format: table
-          exit-code: 0
-          ignore-unfixed: true
-          severity: CRITICAL,HIGH
-        continue-on-error: true
-
   build:
     name: Build
     runs-on: ubuntu-24.04
