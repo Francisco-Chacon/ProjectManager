@@ -716,6 +716,37 @@ export class GitHubAdapter implements GitHostingPort {
   }
 
   // -----------------------------------------------------------------------
+  // GitHostingPort — listBranches
+  // -----------------------------------------------------------------------
+
+  async listBranches(
+    owner: string,
+    repo: string,
+    _correlationId: CorrelationId,
+  ): Promise<Result<BranchInfo[]>> {
+    try {
+      const octo = await this.getInstallationOctokit(owner, repo);
+
+      const [{ data: branches }, { data: repoData }] = await Promise.all([
+        octo.rest.repos.listBranches({ owner, repo, per_page: 100 }),
+        octo.rest.repos.get({ owner, repo }),
+      ]);
+
+      const result: BranchInfo[] = branches.map((b) => ({
+        name: b.name,
+        sha: b.commit.sha,
+        baseRef: repoData.default_branch,
+        isDefault: b.name === repoData.default_branch,
+        isProtected: b.protected,
+      }));
+
+      return this.success(result);
+    } catch (error) {
+      return this.failure(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // GitHostingPort — getBranchSha
   // -----------------------------------------------------------------------
 

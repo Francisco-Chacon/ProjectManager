@@ -11,6 +11,7 @@ export interface Repository {
   projectName: string;
   defaultBranch: string;
   status: "active" | "syncing" | "error";
+  platform?: string;
   description?: string;
   language?: string;
   updatedAt: string;
@@ -33,6 +34,7 @@ export function useRepositories(projectId?: string) {
         projectName: r.projectName || "Piloto",
         defaultBranch: r.defaultBranch || "main",
         status: r.status || "active",
+        platform: r.platform,
         description: r.description,
         language: r.language,
         updatedAt: r.updatedAt,
