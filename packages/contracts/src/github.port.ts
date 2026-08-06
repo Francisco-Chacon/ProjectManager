@@ -377,6 +377,20 @@ export interface GitHostingPort {
   ): Promise<Result<CloneCredentials>>;
 
   /**
+   * Lista las ramas de un repositorio.
+   *
+   * @param owner - Dueño del repositorio.
+   * @param repo - Nombre del repositorio.
+   * @param correlationId - ID de correlación.
+   * @returns Lista de ramas con nombre, SHA, estado de protección.
+   */
+  listBranches(
+    owner: string,
+    repo: string,
+    correlationId: CorrelationId,
+  ): Promise<Result<BranchInfo[]>>;
+
+  /**
    * Obtiene el SHA del commit más reciente de una rama.
    *
    * @param owner - Dueño del repositorio.

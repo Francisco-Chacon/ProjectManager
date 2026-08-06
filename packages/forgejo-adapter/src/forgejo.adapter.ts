@@ -235,6 +235,37 @@ export class ForgejoAdapter implements GitHostingPort {
   }
 
   // -----------------------------------------------------------------------
+  // GitHostingPort — listBranches
+  // -----------------------------------------------------------------------
+
+  async listBranches(
+    owner: string,
+    repo: string,
+    _correlationId: CorrelationId,
+  ): Promise<Result<BranchInfo[]>> {
+    try {
+      const [rawBranches, repoData] = await Promise.all([
+        this.get<Array<{ name: string; commit: { id: string } }>>(
+          `/repos/${owner}/${repo}/branches`,
+        ),
+        this.get<ForgejoRepository>(`/repos/${owner}/${repo}`),
+      ]);
+
+      const result: BranchInfo[] = rawBranches.map((b) => ({
+        name: b.name,
+        sha: b.commit.id,
+        baseRef: repoData.default_branch,
+        isDefault: b.name === repoData.default_branch,
+        isProtected: false,
+      }));
+
+      return this.success(result);
+    } catch (error) {
+      return this.failure(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // GitHostingPort — getBranchSha
   // -----------------------------------------------------------------------
 

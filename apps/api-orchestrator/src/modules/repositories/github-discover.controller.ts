@@ -1,8 +1,11 @@
 import { Controller, Get, Post, Body, Query } from "@nestjs/common";
 import { ApiOperation } from "@nestjs/swagger";
+import { Octokit } from "octokit";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CryptoService } from "../../common/crypto.service";
+import { ForgejoAdapter } from "@inverai/forgejo-adapter";
+import type { CorrelationId } from "@inverai/contracts";
 
 interface GitHubRepo {
   id: number;
@@ -25,6 +28,14 @@ export class GitHubDiscoverController {
   private async getToken(userId: string): Promise<string | null> {
     const key = await this.prisma.userProviderKey.findFirst({
       where: { userId, provider: "github" },
+    });
+    if (!key?.apiKeyEncrypted) return null;
+    return this.crypto.decrypt(key.apiKeyEncrypted);
+  }
+
+  private async getForgejoToken(userId: string): Promise<string | null> {
+    const key = await this.prisma.userProviderKey.findFirst({
+      where: { userId, provider: "forgejo" },
     });
     if (!key?.apiKeyEncrypted) return null;
     return this.crypto.decrypt(key.apiKeyEncrypted);
@@ -130,21 +141,87 @@ export class GitHubDiscoverController {
   }
 
   @Get("branches")
-  @ApiOperation({ summary: "List branches of a GitHub repo" })
+  @ApiOperation({ summary: "List branches of a repo (GitHub or Forgejo)" })
   async listBranches(
     @CurrentUser("id") userId: string,
     @Query("repo") fullName: string,
+    @Query("platform") platform?: string,
   ) {
     if (!fullName) return [];
+    const [owner, repo] = fullName.split("/");
+    if (!owner || !repo) return [];
+
+    // Determinar plataforma: parámetro explícito > BD > default "github"
+    let resolvedPlatform = platform ?? "github";
+    try {
+      const storedRepo = await this.prisma.repository.findFirst({
+        where: { fullName },
+        select: { platform: true },
+      });
+      if (storedRepo?.platform) {
+        resolvedPlatform = storedRepo.platform;
+      }
+    } catch {
+      // Si la consulta falla, usar el default
+    }
+
+    if (resolvedPlatform === "forgejo") {
+      return this.listBranchesForgejo(owner, repo);
+    }
+
+    return this.listBranchesGitHub(userId, owner, repo);
+  }
+
+  private async listBranchesGitHub(
+    userId: string,
+    owner: string,
+    repo: string,
+  ): Promise<Array<{ name: string }>> {
     const token = await this.getToken(userId);
     if (!token) return [];
 
     try {
-      const [owner, repo] = fullName.split("/");
-      const branches: Array<{ name: string }> = await this.githubApi(token, `/repos/${owner}/${repo}/branches?per_page=100`);
-      return branches.map((b: any) => ({ name: b.name }));
+      const octokit = new Octokit({ auth: token });
+      const { data: branches } = await octokit.rest.repos.listBranches({
+        owner,
+        repo,
+        per_page: 100,
+      });
+      return branches.map((b) => ({ name: b.name }));
     } catch (err: any) {
       console.error("GitHub branches error:", err.message || err);
+      return [];
+    }
+  }
+
+  private async listBranchesForgejo(
+    owner: string,
+    repo: string,
+  ): Promise<Array<{ name: string }>> {
+    const forgejoUrl = process.env["FORGEJO_URL"];
+    const forgejoToken = process.env["FORGEJO_TOKEN"];
+    if (!forgejoUrl || !forgejoToken) {
+      console.error("Forgejo branches error: FORGEJO_URL or FORGEJO_TOKEN not set");
+      return [];
+    }
+
+    try {
+      const adapter = new ForgejoAdapter({
+        baseUrl: forgejoUrl,
+        token: forgejoToken,
+      });
+      const result = await adapter.listBranches(
+        owner,
+        repo,
+        "discover-branches" as CorrelationId,
+      );
+      if (!result.ok) {
+        console.error("Forgejo branches error:", result.error?.message);
+        return [];
+      }
+      return result.value.map((b) => ({ name: b.name }));
+    } catch (err: any) {
+      console.error("Forgejo branches error:", err.message || err);
       return [];
     }
   }
