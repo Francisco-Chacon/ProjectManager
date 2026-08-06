@@ -24,7 +24,11 @@ Plataforma interna de desarrollo asistido por inteligencia artificial para Inver
 ```bash
 # Instalar dependencias
 pnpm install
+```
 
+**Opción A — Servicios individuales (`docker run`):**
+
+```bash
 # Arrancar servicios (PostgreSQL, Redis, MinIO)
 echo "invering" | sudo -S docker run -d --name inverai-postgres --network host \
   -e POSTGRES_USER=inverai -e POSTGRES_PASSWORD=inverai_dev -e POSTGRES_DB=inverai \
@@ -48,6 +52,19 @@ DATABASE_URL="postgresql://inverai:inverai_dev@localhost:5432/inverai" node dist
 
 # Arrancar Frontend (otra terminal)
 cd ../../apps/web && pnpm dev
+```
+
+**Opción B — Docker Compose (levanta todo junto):**
+
+```bash
+# Desde infra/docker/ — NO funciona desde la raíz
+cd infra/docker && docker compose up -d
+
+# Habilitar extensión pgvector
+docker exec inverai-postgres psql -U inverai -d inverai -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+# Sincronizar base de datos
+cd ../../infra/database && DATABASE_URL="postgresql://inverai:inverai_dev@localhost:5432/inverai" npx prisma db push
 ```
 
 Abrir: **http://localhost:3000**  
