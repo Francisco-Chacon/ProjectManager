@@ -17,7 +17,9 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const userRoles: string[] = request.user?.roles || [];
 
-    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+    const hasRole = requiredRoles.some((role) =>
+      userRoles.some((uRole) => uRole.toLowerCase().includes(role.toLowerCase())),
+    );
     if (!hasRole) {
       throw new ForbiddenException(
         `Requiere uno de estos roles: ${requiredRoles.join(", ")}`,
