@@ -227,4 +227,68 @@ export class GitHubDiscoverController {
       return [];
     }
   }
+
+  @Get("forgejo/repos")
+  @ApiOperation({ summary: "List repos de Forgejo" })
+  async listForgejoRepos() {
+    const forgejoUrl = process.env["FORGEJO_URL"];
+    const forgejoToken = process.env["FORGEJO_TOKEN"];
+    if (!forgejoUrl || !forgejoToken) return [];
+
+    try {
+      const adapter = new ForgejoAdapter({ baseUrl: forgejoUrl, token: forgejoToken });
+      const res = await fetch(`${forgejoUrl}/api/v1/user/repos`, {
+        headers: { Authorization: `token ${forgejoToken}`, Accept: "application/json" },
+      });
+      if (!res.ok) return [];
+      const repos = (await res.json()) as any[];
+      return repos.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        full_name: r.full_name,
+        private: r.private,
+        html_url: r.html_url,
+        default_branch: r.default_branch,
+        description: r.description || null,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  @Post("forgejo/import-repo")
+  @ApiOperation({ summary: "Importar un repo de Forgejo a la plataforma" })
+  async importForgejoRepo(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() body: { fullName: string; projectId?: string; htmlUrl?: string; defaultBranch?: string },
+  ) {
+    const existing = await this.prisma.repository.findFirst({
+      where: { organizationId: orgId, fullName: body.fullName },
+    });
+    if (existing) return { ok: false, message: "El repositorio ya existe en la plataforma" };
+
+    let projectId = body.projectId;
+    if (!projectId) {
+      const defaultProject = await this.prisma.project.findFirst({
+        where: { organizationId: orgId },
+        orderBy: { createdAt: "asc" },
+      });
+      if (!defaultProject) return { ok: false, message: "No hay proyectos. Creá uno primero." };
+      projectId = defaultProject.id;
+    }
+
+    const created = await this.prisma.repository.create({
+      data: {
+        organizationId: orgId,
+        projectId,
+        fullName: body.fullName,
+        url: body.htmlUrl || "",
+        platform: "forgejo",
+        isAuthorized: true,
+        defaultBranch: body.defaultBranch || "main",
+        githubId: 0,
+      },
+    });
+    return { ok: true, repository: created };
+  }
 }

@@ -25,11 +25,11 @@ export class UsersController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Invite a new user by email" })
   async invite(
-    @Body() body: { email: string; name?: string; role: string },
+    @Body() body: { email: string; name?: string; role: string; organizationId?: string },
     @CurrentUser() currentUser: Record<string, unknown>,
     @Headers("x-forwarded-for") forwardedFor?: string,
   ) {
-    const orgId = currentUser["organizationId"] as string;
+    const orgId = (body.organizationId as string) || (currentUser["organizationId"] as string);
     const invitedById = currentUser["sub"] as string;
 
     const existing = await this.prisma.user.findUnique({ where: { email: body.email } });
