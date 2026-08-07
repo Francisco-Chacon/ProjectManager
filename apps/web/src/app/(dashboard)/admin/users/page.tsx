@@ -171,7 +171,7 @@ export default function UsersPage() {
           <h1 className="text-2xl font-bold tracking-tight">Usuarios</h1>
           <p className="text-sm text-muted-foreground">Gestión de usuarios de la plataforma</p>
         </div>
-        <RoleGuard permission="users:manage">
+        <RoleGuard permission="admin_users:invitar">
           <Button onClick={() => setShowInvite(true)}>
             <UserPlus className="mr-2 h-4 w-4" />
             Invitar usuario
