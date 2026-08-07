@@ -11,19 +11,10 @@ import { BudgetService } from "../budgets/budget.service";
 import { FileUploadService } from "./file-upload.service";
 
 import { buildSystemPrompt } from "../ai/prompt-templates";
-
-const MODEL_COST_CENTS: Record<string, number> = {
-  "openai/gpt-4o": 5,
-  "openai/gpt-4o-mini": 1,
-  "openai/gpt-4o-2024-08-06": 5,
-  "anthropic/claude-3.5-sonnet": 5,
-  "anthropic/claude-3-haiku": 1,
-  "google/gemini-pro-1.5": 1,
-  "google/gemini-flash-1.5": 0.5,
-};
+import { AI_DEFAULTS, getModelCostCents } from "../../common/ai-config";
 
 function estimateMaxCostCents(model: string): number {
-  return MODEL_COST_CENTS[model] ?? 2;
+  return getModelCostCents(model);
 }
 
 @ApiTags("Chat")
@@ -159,7 +150,7 @@ export class ChatAIController {
                 { role: "system", content: `Eres un analista de requerimientos. Convierte solicitudes informales en requerimientos formales. Responde SOLO con JSON válido:\n{\n  "title": "título corto",\n  "description": "descripción detallada",\n  "scope": "alcance incluido y excluido",\n  "acceptanceCriteria": ["criterio 1", "criterio 2"],\n  "priority": "low|medium|high|critical",\n  "pendingQuestions": ["pregunta si falta info"],\n  "confidence": "high|medium|low"\n}` },
                 { role: "user", content: `Genera un requerimiento formal basado en estas solicitudes del cliente:\n\n${combinedContent}` },
               ],
-              { model: "openai/gpt-4o", maxTokens: 1024, temperature: 0.3 },
+              { model: AI_DEFAULTS.requirementGeneration.model, maxTokens: AI_DEFAULTS.requirementGeneration.maxTokens, temperature: AI_DEFAULTS.requirementGeneration.temperature },
               id as CorrelationId,
             );
             if (!result.ok) throw new Error(result.error.message);
@@ -217,7 +208,7 @@ export class ChatAIController {
       take: 20,
     });
 
-    const activeModel = dto.model || "openai/gpt-4o";
+    const activeModel = dto.model || AI_DEFAULTS.chat;
     const maxCost = estimateMaxCostCents(activeModel);
 
     const budgetCheck = await this.budgetService.checkBudget(orgId, maxCost);

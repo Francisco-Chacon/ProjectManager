@@ -3,6 +3,7 @@ import { Job } from "bullmq";
 import { Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
+import { AI_DEFAULTS } from "../../common/ai-config";
 import type { CorrelationId } from "@inverai/contracts";
 
 interface IngestionJobData {
@@ -65,7 +66,7 @@ export class IngestionWorker extends WorkerHost {
       try {
         const result = await this.embeddingAdapter.generateEmbedding(
           batch,
-          { model: "openai/text-embedding-3-small" },
+          { model: AI_DEFAULTS.embedding },
           this.correlationId(),
         );
         if (!result.ok) {

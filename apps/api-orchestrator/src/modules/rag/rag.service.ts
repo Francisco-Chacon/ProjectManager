@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
+import { AI_DEFAULTS } from "../../common/ai-config";
 import type {
   RAGPort,
   RAGQuery,
@@ -107,7 +108,7 @@ export class RAGService implements RAGPort {
         const cid = `rag-embed-${Date.now()}-${Math.random().toString(36).slice(2, 9)}` as unknown as CorrelationId;
         const result = await this.embeddingAdapter.generateEmbedding(
           batch,
-          { model: "openai/text-embedding-3-small" },
+          { model: AI_DEFAULTS.embedding },
           cid,
         );
         if (!result.ok) {
