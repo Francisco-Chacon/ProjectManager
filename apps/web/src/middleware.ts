@@ -20,17 +20,6 @@ function parseToken(token: string): JwtPayload | null {
   }
 }
 
-function isAdmin(payload: JwtPayload): boolean {
-  if (!payload) return false;
-  const roles = (payload.roles ?? []).map((r) => r.toLowerCase());
-  return (
-    roles.includes("administrador") ||
-    roles.includes("root") ||
-    roles.includes("revisor") ||
-    payload.role === "admin"
-  );
-}
-
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -57,7 +46,7 @@ export function middleware(request: NextRequest) {
 
   if (pathname.startsWith("/admin")) {
     const payload = parseToken(token);
-    if (!payload || !isAdmin(payload)) {
+    if (!payload) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
   }
