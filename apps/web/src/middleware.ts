@@ -22,13 +22,12 @@ function parseToken(token: string): JwtPayload | null {
 
 function isAdmin(payload: JwtPayload): boolean {
   if (!payload) return false;
-  const roles = payload.roles ?? [];
-  const role = payload.role;
+  const roles = (payload.roles ?? []).map((r) => r.toLowerCase());
   return (
-    roles.includes("Administrador") ||
-    roles.includes("Revisor") ||
-    role === "admin" ||
-    role === "Administrador"
+    roles.includes("administrador") ||
+    roles.includes("root") ||
+    roles.includes("revisor") ||
+    payload.role === "admin"
   );
 }
 
