@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
+import { Injectable, UnauthorizedException, ForbiddenException, BadRequestException, Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { PasswordValidator } from "./password-validator.service";
@@ -151,7 +151,7 @@ export class AuthService {
     const policy = await this.passwordValidator.getPolicy(user.organizationId);
     const validationError = this.passwordValidator.validate(newPassword, policy);
     if (validationError) {
-      throw new UnauthorizedException(validationError);
+      throw new BadRequestException(validationError);
     }
 
     const salt = crypto.randomBytes(16).toString("hex");
@@ -270,6 +270,9 @@ export class AuthService {
   }
 
   private async resolvePermissions(orgId: string, roleNames: string[]): Promise<string[]> {
+    // Root tiene todos los permisos
+    if (roleNames.includes("Root")) return ["*:*"];
+
     const roles = await this.prisma.role.findMany({
       where: { organizationId: orgId, name: { in: roleNames } },
     });
@@ -337,7 +340,7 @@ export class AuthService {
     const policy = await this.passwordValidator.getPolicy(user.organizationId);
     const validationError = this.passwordValidator.validate(newPassword, policy);
     if (validationError) {
-      throw new UnauthorizedException(validationError);
+      throw new BadRequestException(validationError);
     }
 
     const salt = crypto.randomBytes(16).toString("hex");

@@ -4,5 +4,6 @@
     "module": "commonjs",
     "moduleResolution": "node",
     "target": "es2022"
-  }
+  },
+  "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/*.test.ts"]
 }

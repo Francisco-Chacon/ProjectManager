@@ -17,6 +17,7 @@ COPY packages/authorization/package.json ./packages/authorization/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/domain/package.json ./packages/domain/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/forgejo-adapter/package.json ./packages/forgejo-adapter/
 COPY packages/github-adapter/package.json ./packages/github-adapter/
 COPY packages/observability/package.json ./packages/observability/
 COPY packages/provider-adapters/package.json ./packages/provider-adapters/
@@ -27,4 +28,4 @@ COPY infra/database/package.json ./infra/database/
 RUN pnpm install --frozen-lockfile
 COPY . .
 EXPOSE 4000
-CMD ["sh", "-c", "cd apps/api-orchestrator && npx prisma generate --schema=../../infra/database/prisma/schema.prisma && pnpm dev"]
+CMD ["sh", "-c", "pnpm --filter @inverai/contracts build && pnpm --filter @inverai/agent-runtime-adapters build && pnpm --filter @inverai/github-adapter build && pnpm --filter @inverai/forgejo-adapter build && pnpm --filter @inverai/provider-adapters build && pnpm --filter @inverai/observability build && pnpm --filter @inverai/graphify-job build && pnpm --filter @inverai/skillopt-job build && pnpm --filter @inverai/database db:generate && cd apps/api-orchestrator && pnpm dev"]

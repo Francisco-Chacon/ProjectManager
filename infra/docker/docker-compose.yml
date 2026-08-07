@@ -755,3 +755,21 @@ services:
       options:
         max-size: "5m"
         max-file: "1"
+
+  # ── API-MIGRATE (one-shot Prisma migration) ──────────────────────────────────
+  api-migrate:
+    image: inverai/api-orchestrator:dev
+    container_name: inverai-api-migrate
+    networks:
+      - datos
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    env_file:
+      - ../../.env.demo-local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "pnpm --filter @inverai/database db:push"]
+    restart: "no"
+    profiles:
+      - migrate
