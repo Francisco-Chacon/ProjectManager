@@ -1,4 +1,4 @@
-import { Controller, Get, Delete, Param, Query } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Param, Query, Body } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permissions } from "../../common/decorators/permissions.decorator";
@@ -18,6 +18,36 @@ export class ProxyController {
   async organizations(@CurrentUser("organizationId") orgId: string, @Query("page") page?: string) {
     const data = await this.prisma.organization.findMany({ where: { id: orgId } });
     return paginate(data, page);
+  }
+
+  @Post("organizations")
+  async createOrganization(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() body: { name: string; slug?: string; plan?: string; ownerEmail?: string },
+  ) {
+    const slug = body.slug || body.name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const existing = await this.prisma.organization.findUnique({ where: { slug } });
+    if (existing) return { ok: false, message: "Ya existe una organización con ese slug" };
+
+    const org = await this.prisma.organization.create({
+      data: { name: body.name, slug, plan: body.plan || "free", settings: {} },
+    });
+    return { ok: true, organization: org };
+  }
+
+  @Patch("organizations/:id")
+  async updateOrganization(
+    @Param("id") id: string,
+    @Body() body: { name?: string; slug?: string; plan?: string },
+  ) {
+    await this.prisma.organization.update({ where: { id }, data: body });
+    return { ok: true };
+  }
+
+  @Delete("organizations/:id")
+  async deleteOrganization(@Param("id") id: string) {
+    await this.prisma.organization.delete({ where: { id } }).catch(() => null);
+    return { ok: true };
   }
 
   @Get("projects")
