@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,8 +35,8 @@ export default function ChangePasswordPage() {
     setLoading(true);
     try {
       await api.post("/auth/change-password", { currentPassword, newPassword });
-      alert("Contraseña actualizada correctamente");
-      router.push("/dashboard");
+      logout();
+      router.push("/login");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error al cambiar la contraseña");
     } finally {

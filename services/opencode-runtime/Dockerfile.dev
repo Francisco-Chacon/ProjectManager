@@ -16,6 +16,7 @@ COPY packages/secret-manager-adapters/package.json ./packages/secret-manager-ada
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 RUN pnpm install --frozen-lockfile
 COPY . .
+RUN pnpm --filter @inverai/contracts build
 RUN pnpm --filter @inverai/opencode-runtime build
 
 FROM node:20-alpine
