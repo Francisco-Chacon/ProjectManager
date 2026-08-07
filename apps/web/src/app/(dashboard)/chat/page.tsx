@@ -16,6 +16,7 @@ import {
   PanelLeft,
   AlertTriangle,
   Trash2,
+  Pencil,
   FileText,
 } from "lucide-react";
 import {
@@ -403,12 +404,14 @@ export default function ChatPage() {
           </Button>
 
           {selectedConversation ? (
-            <div className="flex-1">
-              <h2 className="text-sm font-semibold">{selectedConversation.title}</h2>
-              <p className="text-xs text-muted-foreground">
-                {selectedConversation.status === "archived" ? "Archivada" : "Activa"}
-              </p>
-            </div>
+            <ConversationTitle
+              convId={selectedConversation.id}
+              title={selectedConversation.title}
+              onUpdate={() => {
+                refetchConvs();
+                queryClient.invalidateQueries({ queryKey: ["conversations", selectedId] });
+              }}
+            />
           ) : (
             <div className="flex-1">
               <h2 className="text-sm font-semibold text-muted-foreground">
@@ -597,6 +600,50 @@ export default function ChatPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function ConversationTitle({
+  convId,
+  title,
+  onUpdate,
+}: {
+  convId: string;
+  title: string;
+  onUpdate: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(title);
+
+  const save = async () => {
+    if (value.trim() && value !== title) {
+      await apiClient(`/conversations/${convId}`, {
+        method: "PATCH",
+        body: { title: value.trim() },
+      }).catch(() => {});
+      onUpdate();
+    }
+    setEditing(false);
+  };
+
+  return editing ? (
+    <div className="flex flex-1 items-center gap-2">
+      <Input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+        className="h-7 text-sm"
+        autoFocus
+      />
+      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={save}>
+        <FileText className="h-3 w-3" />
+      </Button>
+    </div>
+  ) : (
+    <div className="flex flex-1 items-center gap-2 cursor-pointer" onClick={() => { setValue(title); setEditing(true); }}>
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <Pencil className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100" />
     </div>
   );
 }
