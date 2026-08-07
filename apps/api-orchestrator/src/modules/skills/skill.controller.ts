@@ -2,12 +2,12 @@ import { Controller, Get, Post, Patch, Param, Body } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import type { Prisma } from "@prisma/client";
 
 @ApiTags("Skills")
 @Controller("skills")
-@Roles("Administrador", "Root")
+@Permissions("admin_skills:ver")
 export class SkillController {
   constructor(private readonly prisma: PrismaService) {}
 

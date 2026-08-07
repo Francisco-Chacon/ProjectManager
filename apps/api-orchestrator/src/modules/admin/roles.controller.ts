@@ -2,7 +2,7 @@ import { Controller, Get, Post, Put, Patch, Delete, Param, Body } from "@nestjs/
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 const MODULES = [
   { module: "dashboard", label: "Dashboard", icon: "LayoutDashboard" },
@@ -82,7 +82,7 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 @ApiTags("Roles")
 @Controller("admin/roles")
-@Roles("Administrador", "Root")
+@Permissions("admin_roles:ver")
 export class RolesController {
   constructor(private readonly prisma: PrismaService) {}
 

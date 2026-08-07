@@ -1,10 +1,10 @@
 import { Controller, Get, Delete, Param, Query } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @Controller()
-@Roles("Administrador", "Root")
+@Permissions("admin_users:ver")
 export class ProxyController {
   constructor(private readonly prisma: PrismaService) {}
 

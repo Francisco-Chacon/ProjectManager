@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Param, Body, Query } from "@nestjs/common
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("User Budgets")
 @Controller("budgets/user")
@@ -11,7 +11,7 @@ export class UserBudgetController {
 
   @Get()
   @ApiOperation({ summary: "List user budgets for org" })
-  @Roles("Administrador", "Root")
+  @Permissions("admin_budgets:ver")
   async list(@CurrentUser("organizationId") orgId: string) {
     return this.prisma.budget.findMany({
       where: { organizationId: orgId, userId: { not: null } },
@@ -32,7 +32,7 @@ export class UserBudgetController {
   }
 
   @Post()
-  @Roles("Administrador", "Root")
+  @Permissions("admin_budgets:ver")
   @ApiOperation({ summary: "Set a user budget limit" })
   async createUserBudget(
     @CurrentUser() currentUser: Record<string, unknown>,
@@ -51,7 +51,7 @@ export class UserBudgetController {
   }
 
   @Patch(":id")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_budgets:ver")
   @ApiOperation({ summary: "Update user budget" })
   async update(
     @Param("id") id: string,

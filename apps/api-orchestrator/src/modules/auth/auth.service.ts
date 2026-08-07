@@ -269,7 +269,7 @@ export class AuthService {
     };
   }
 
-  private async resolvePermissions(orgId: string, roleNames: string[]): Promise<string[]> {
+  async resolvePermissions(orgId: string, roleNames: string[]): Promise<string[]> {
     const roles = await this.prisma.role.findMany({
       where: { organizationId: orgId, name: { in: roleNames } },
       include: { permissions: { where: { module: "*", permission: "*", granted: true } } },

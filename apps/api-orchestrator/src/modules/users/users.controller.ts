@@ -5,7 +5,7 @@ import { PrismaService } from "../../common/database/prisma.service";
 import { MailService } from "./mail.service";
 import { AuditService } from "../audit/audit.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import * as crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 
@@ -21,7 +21,7 @@ export class UsersController {
   ) {}
 
   @Post("invite")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_users:ver")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Invite a new user by email" })
   async invite(
@@ -129,7 +129,7 @@ export class UsersController {
   }
 
   @Patch(":id")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_users:ver")
   @ApiOperation({ summary: "Update user name and roles" })
   async update(
     @Param("id") id: string,
@@ -162,7 +162,7 @@ export class UsersController {
   }
 
   @Delete(":id")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_users:ver")
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Delete a user" })
   async delete(

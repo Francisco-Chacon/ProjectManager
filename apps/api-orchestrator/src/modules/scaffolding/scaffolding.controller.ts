@@ -2,7 +2,7 @@ import { Controller, Post, Body } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { ScaffoldingService } from "./scaffolding.service";
 import { CreateScaffoldDto } from "./dto/create-scaffold.dto";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Scaffolding")
 @Controller("scaffolding")
@@ -10,7 +10,7 @@ export class ScaffoldingController {
   constructor(private readonly scaffoldingService: ScaffoldingService) {}
 
   @Post("generate")
-  @Roles("Administrador", "Desarrollador")
+  @Permissions("tasks:crear")
   async generate(@Body() dto: CreateScaffoldDto): Promise<Record<string, unknown>> {
     const result = await this.scaffoldingService.execute({
       name: dto.name,

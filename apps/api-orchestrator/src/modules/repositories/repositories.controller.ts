@@ -3,7 +3,7 @@ import { ApiTags } from "@nestjs/swagger";
 import { RepositoriesService } from "./repositories.service";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Repositories")
 @Controller("repositories")
@@ -39,7 +39,7 @@ export class RepositoriesController {
   }
 
   @Post(":id/permissions")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   async addPermission(
     @Param("id") repoId: string,
     @Body() body: { userId: string; role?: string; permission?: string },
@@ -68,7 +68,7 @@ export class RepositoriesController {
   }
 
   @Delete(":id/permissions/:permId")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   async removePermission(@Param("permId") permId: string) {
     await this.prisma.userRepository.delete({ where: { id: permId } });
     return { ok: true };

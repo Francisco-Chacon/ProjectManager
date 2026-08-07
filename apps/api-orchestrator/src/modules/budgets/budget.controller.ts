@@ -2,12 +2,12 @@ import { Controller, Get, Post, Patch, Delete, Body, Param } from "@nestjs/commo
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { BudgetService } from "./budget.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import { CreateBudgetDto, UpdateBudgetDto } from "./dto/create-budget.dto";
 
 @ApiTags("Budgets")
 @Controller("budgets")
-@Roles("Administrador", "Root")
+@Permissions("admin_budgets:ver")
 export class BudgetController {
   constructor(private readonly budgetService: BudgetService) {}
 
