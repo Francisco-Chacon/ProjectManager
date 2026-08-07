@@ -44,6 +44,7 @@ import {
   useDeleteUser,
   type User,
 } from "@/hooks/admin/use-users";
+import { useRoles } from "@/hooks/admin/use-roles";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -62,12 +63,14 @@ const editSchema = z.object({
 type InviteForm = z.infer<typeof inviteSchema>;
 type EditForm = z.infer<typeof editSchema>;
 
-const ROLES = ["Administrador", "Desarrollador", "Revisor", "Analista", "Cliente", "Root"];
-
 export default function UsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [page, setPage] = useState(1);
+
+  const { data: rolesData } = useRoles();
+  const availableRoles = (rolesData ?? []).map((r: any) => r.name ?? r);
+  const ROLES = availableRoles.length > 0 ? availableRoles : ["Administrador", "Desarrollador", "Revisor", "Analista", "Cliente", "Root"];
   const [showInvite, setShowInvite] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
