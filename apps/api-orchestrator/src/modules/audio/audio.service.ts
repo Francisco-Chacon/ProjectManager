@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, PayloadTooLargeException, UnsupportedM
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { TranscriptionResult, CorrelationId } from "@inverai/contracts";
 import { SettingsService } from "../settings/settings.service";
+import { AI_DEFAULTS } from "../../common/ai-config";
 
 const ALLOWED_MIME_TYPES = ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/x-wav", "audio/x-m4a"];
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -40,7 +41,7 @@ export class AudioService {
     const result = await adapter.transcribeAudio(
       audioBuffer,
       {
-        model: options.model ?? "openai/whisper-1",
+        model: options.model ?? AI_DEFAULTS.transcription,
         language: options.language,
         responseFormat: options.responseFormat ?? "json",
         temperature: options.temperature,

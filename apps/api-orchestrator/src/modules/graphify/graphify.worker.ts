@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import type { CorrelationId, OrgId, ProjectId, RepoId } from "@inverai/contracts";
 import type { GraphifyDatabase, GraphMetadata } from "@inverai/graphify-job";
 
+const GITHUB_API_BASE = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
+
 interface GraphifyJobData {
   organizationId: string;
   projectId: string;
@@ -117,7 +119,7 @@ export class GraphifyWorker extends WorkerHost {
     });
     const token = tokenResponse.data.token;
 
-    const archiveUrl = `https://api.github.com/repos/${owner}/${repo}/tarball/${commitSha}`;
+    const archiveUrl = `${GITHUB_API_BASE}/repos/${owner}/${repo}/tarball/${commitSha}`;
     const tarPath = path.join(path.dirname(dest), "repo.tar.gz");
 
     const response = await fetch(archiveUrl, {

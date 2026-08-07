@@ -17,6 +17,7 @@ import {
 import { ForgejoAdapter, ForgejoAdapterConfig } from "@inverai/forgejo-adapter";
 import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
 import { SettingsService } from "../settings/settings.service";
+import { AI_DEFAULTS } from "../../common/ai-config";
 import type {
   AgentRuntimePort,
   GitHostingPort,
@@ -228,7 +229,7 @@ export class TaskOrchestratorService {
         taskId,
         runId,
         agentType: "opencode",
-        model: "gpt-4o",
+        model: AI_DEFAULTS.chat,
         skills: [] as unknown as Prisma.InputJsonValue,
         tools: [] as unknown as Prisma.InputJsonValue,
         promptTokens: 0,
@@ -495,7 +496,7 @@ export class TaskOrchestratorService {
           "Run tests locally if applicable",
           "Verify no sensitive information is exposed",
         ],
-        model: "gpt-4o",
+        model: AI_DEFAULTS.chat,
         skills: [],
         tools: result.toolExecutions.map((t) => t.toolName),
         evidence: [],

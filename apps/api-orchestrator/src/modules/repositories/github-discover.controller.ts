@@ -7,6 +7,8 @@ import { CryptoService } from "../../common/crypto.service";
 import { ForgejoAdapter } from "@inverai/forgejo-adapter";
 import type { CorrelationId } from "@inverai/contracts";
 
+const GITHUB_API_BASE = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
+
 interface GitHubRepo {
   id: number;
   name: string;
@@ -42,7 +44,7 @@ export class GitHubDiscoverController {
   }
 
   private async githubApi(token: string, path: string): Promise<any> {
-    const res = await fetch(`https://api.github.com${path}`, {
+    const res = await fetch(`${GITHUB_API_BASE}${path}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
