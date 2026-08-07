@@ -71,10 +71,11 @@ export class HealthController {
 }
 
 async function fetchRedis(): Promise<void> {
-  const url = process.env["REDIS_URL"] ?? "redis://localhost:6379";
+  const url = process.env["REDIS_URL"];
+  if (!url) throw new Error("REDIS_URL not configured");
   const { hostname, port } = new URL(url);
   const { connect } = await import("net");
-  const socket = connect(Number(port) || 6379, hostname || "localhost");
+  const socket = connect(Number(port) || 6379, hostname);
   await new Promise<void>((resolve, reject) => {
     socket.once("connect", () => { socket.destroy(); resolve(); });
     socket.once("error", reject);

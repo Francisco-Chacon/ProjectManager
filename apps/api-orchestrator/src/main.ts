@@ -27,7 +27,10 @@ async function bootstrap(): Promise<void> {
   app.use(helmet());
   app.use(compression());
 
-  const allowedOrigins = (process.env["CORS_ORIGINS"] || "http://localhost:3000").split(",");
+  const allowedOrigins = (process.env["CORS_ORIGINS"] || "").split(",").filter(Boolean);
+  if (allowedOrigins.length === 0 && process.env["NODE_ENV"] === "development") {
+    allowedOrigins.push("http://localhost:3000");
+  }
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
@@ -74,8 +77,8 @@ async function bootstrap(): Promise<void> {
 
   const port = process.env["PORT"] ?? 4000;
   await app.listen(port);
-  logger.log(`API running on http://localhost:${port}/api/v1`);
-  logger.log(`Swagger: http://localhost:${port}/api/v1/docs`);
+  logger.log(`API running on port ${port}`);
+  logger.log(`Swagger: /api/v1/docs`);
   logger.log(`Environment: ${process.env["NODE_ENV"] ?? "development"}`);
 
   const signals = ["SIGTERM", "SIGINT"];
