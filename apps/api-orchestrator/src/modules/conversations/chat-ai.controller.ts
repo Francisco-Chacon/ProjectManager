@@ -98,7 +98,7 @@ export class ChatAIController {
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: conversation.userId } });
-    const roles = (user?.roles as string[]) || ["Cliente"];
+    const roles = (user?.roles as string[]) || [];
     const systemPrompt = buildSystemPrompt();
 
     const roleIds = await this.prisma.role.findMany({

@@ -33,11 +33,11 @@ const statusConfig: Record<string, { icon: React.ElementType; color: string }> =
 };
 
 export default function RepositoriesPage() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: repositories, isLoading, isError, refetch } = useRepositories();
   const [projectFilter, setProjectFilter] = useState<string>("all");
 
-  const isAdmin = user?.roles?.some((r) => r === "Administrador");
+  const isAdmin = can("admin_repositories:ver");
 
   const projects = repositories
     ? [...new Set(repositories.map((r) => r.projectName))]

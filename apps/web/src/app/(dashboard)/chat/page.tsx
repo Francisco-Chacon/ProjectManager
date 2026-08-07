@@ -100,8 +100,8 @@ function EmptyState({
 
 export default function ChatPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const isAdminOrRoot = user?.roles?.some((r) => r === "Administrador" || r === "Root");
+  const { user, can } = useAuth();
+  const isAdminOrRoot = can("admin_users:ver");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");

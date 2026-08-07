@@ -51,7 +51,7 @@ export class TaskController {
     );
 
     const reviewers = await this.prisma.user.findMany({
-      where: { organizationId: orgId, roles: { array_contains: "Revisor" } },
+      where: { organizationId: orgId },
     });
 
     for (const reviewer of reviewers) {
