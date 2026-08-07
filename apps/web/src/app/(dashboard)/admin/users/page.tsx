@@ -70,7 +70,7 @@ export default function UsersPage() {
 
   const { data: rolesData } = useRoles();
   const availableRoles = (rolesData ?? []).map((r: any) => r.name ?? r);
-  const ROLES = availableRoles.length > 0 ? availableRoles : ["Administrador", "Desarrollador", "Revisor", "Analista", "Cliente", "Root"];
+  const ROLES = availableRoles.length > 0 ? availableRoles : [];
   const [showInvite, setShowInvite] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
@@ -82,7 +82,7 @@ export default function UsersPage() {
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
 
-  const inviteForm = useForm<InviteForm>({ resolver: zodResolver(inviteSchema), defaultValues: { email: "", name: "", role: "Desarrollador" } });
+  const inviteForm = useForm<InviteForm>({ resolver: zodResolver(inviteSchema), defaultValues: { email: "", name: "", role: "" } });
   const editForm = useForm<EditForm>({ resolver: zodResolver(editSchema) });
 
   const handleSort = (key: string) => {
@@ -95,8 +95,7 @@ export default function UsersPage() {
   };
 
   const roleVariant = (role: string) => {
-    if (role === "Administrador" || role === "Root") return "default" as const;
-    if (role === "Desarrollador") return "secondary" as const;
+    if (role) return "default" as const;
     return "outline" as const;
   };
 
@@ -144,7 +143,7 @@ export default function UsersPage() {
               onClick={() => {
                 editForm.reset({
                   name: u.name,
-                  roles: u.roles[0] ?? "Desarrollador",
+                  roles: u.roles[0] ?? "",
                 });
                 setEditUser(u);
               }}
@@ -253,7 +252,7 @@ export default function UsersPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="inv-role">Rol</Label>
-              <Select onValueChange={(v) => inviteForm.setValue("role", v)} defaultValue="Desarrollador">
+              <Select onValueChange={(v) => inviteForm.setValue("role", v)}>
                 <SelectTrigger id="inv-role" aria-label="Rol">
                   <SelectValue placeholder="Seleccionar rol" />
                 </SelectTrigger>
