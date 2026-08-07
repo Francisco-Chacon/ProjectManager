@@ -94,7 +94,7 @@ import { RequestLoggerMiddleware } from "./common/middleware/request-logger.midd
     CacheModule.register({ ttl: 30_000, isGlobal: true }),
     BullModule.forRoot({
       connection: {
-        host: process.env["REDIS_HOST"] ?? "localhost",
+        host: process.env["REDIS_HOST"] || "localhost",
         port: Number(process.env["REDIS_PORT"] ?? 6379),
         password: process.env["REDIS_PASSWORD"] ?? undefined,
       },

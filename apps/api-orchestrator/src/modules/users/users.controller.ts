@@ -68,7 +68,7 @@ export class UsersController {
       metadata: { tempPasswordExpiresAt: tempExpiry.toISOString() },
     });
 
-    const frontendUrl = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
+    const frontendUrl = process.env["FRONTEND_URL"] ?? process.env["WEB_URL"] ?? "";
     const safeName = escapeHtml(user.name);
     const safeEmail = escapeHtml(body.email);
 

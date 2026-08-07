@@ -42,7 +42,7 @@ export class AuthController {
     const tokenData = await this.authService.getResetToken(dto.email);
     if (!tokenData) return { message: "Si el correo existe, recibirás un enlace." };
 
-    const frontendUrl = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
+    const frontendUrl = process.env["FRONTEND_URL"] ?? process.env["WEB_URL"] ?? "";
     const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(tokenData.token)}`;
     const safeEmail = escapeHtml(dto.email);
 
@@ -105,7 +105,7 @@ export class AuthController {
     });
 
     if (user) {
-      const frontendUrl = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
+      const frontendUrl = process.env["FRONTEND_URL"] ?? process.env["WEB_URL"] ?? "";
       const safeName = escapeHtml(user.name ?? user.email);
       const html = `
         <div style="font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto;">
