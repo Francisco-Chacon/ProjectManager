@@ -29,7 +29,12 @@ export class UsersController {
     @CurrentUser() currentUser: Record<string, unknown>,
     @Headers("x-forwarded-for") forwardedFor?: string,
   ) {
-    const orgId = (body.organizationId as string) || (currentUser["organizationId"] as string);
+    const userOrgId = currentUser["organizationId"] as string;
+    const userPermissions = (currentUser["permissions"] as string[]) || [];
+    const hasAllAccess = userPermissions.includes("*:*");
+    const orgId = hasAllAccess && body.organizationId
+      ? body.organizationId
+      : userOrgId;
     const invitedById = currentUser["sub"] as string;
 
     const existing = await this.prisma.user.findUnique({ where: { email: body.email } });

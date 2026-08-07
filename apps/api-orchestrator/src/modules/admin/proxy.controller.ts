@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Param, Query, Body } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Param, Query, Body, Req } from "@nestjs/common";
+import type { Request } from "express";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permissions } from "../../common/decorators/permissions.decorator";
@@ -15,8 +16,11 @@ export class ProxyController {
   }
 
   @Get("organizations")
-  async organizations(@CurrentUser("organizationId") orgId: string, @Query("page") page?: string) {
-    const data = await this.prisma.organization.findMany({ where: { id: orgId } });
+  async organizations(@Req() req: any, @Query("page") page?: string) {
+    const user = req.user;
+    const hasAll = user?.permissions?.includes("*:*");
+    const where: any = hasAll ? {} : { id: user?.organizationId };
+    const data = await this.prisma.organization.findMany(where ? { where } : undefined);
     return paginate(data, page);
   }
 
