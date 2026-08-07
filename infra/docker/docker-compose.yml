@@ -769,7 +769,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: ["sh", "-c", "pnpm --filter @inverai/database db:push"]
+    command: ["sh", "-c", "pnpm --filter @inverai/database exec prisma db push --accept-data-loss"]
     restart: "no"
     profiles:
       - migrate
