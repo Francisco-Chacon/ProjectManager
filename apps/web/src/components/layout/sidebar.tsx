@@ -37,6 +37,7 @@ interface NavItem {
   icon: React.ElementType;
   permission?: string;
   rootOnly?: boolean;
+  external?: boolean;
 }
 
 const mainNavItems: NavItem[] = [
@@ -61,7 +62,7 @@ const adminNavItems: NavItem[] = [
   { title: "Auditoría", href: "/admin/audit", icon: ScrollText, permission: "admin_audit:ver" },
   { title: "Componentes", href: "/admin/components", icon: Code2, permission: "admin_components:ver" },
   { title: "Ajustes", href: "/admin/settings", icon: Settings, rootOnly: true },
-  { title: "API Docs", href: `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/api/v1/docs`, icon: Code2, permission: "admin_components:ver", external: true },
+  { title: "API Docs", href: "/api/v1/docs", icon: Code2, permission: "admin_components:ver", external: true },
 ];
 
 interface SidebarProps {
