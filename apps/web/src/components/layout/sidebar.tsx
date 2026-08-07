@@ -79,8 +79,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     if (isAdminActive) setAdminExpanded(true);
   }, [isAdminActive]);
 
-  const isAdmin = can("admin_users:ver") || can("admin_roles:ver") || user?.roles?.some((r) => r === "Administrador" || r === "Root") || false;
-  const isRoot = can("root:access") || user?.roles?.includes("Root") || false;
+  const isAdmin = can("admin_users:ver") || can("admin_roles:ver");
+  const isRoot = can("root:access");
 
   const visibleAdminItems = adminNavItems.filter(
     (item) => {
