@@ -46,6 +46,7 @@ import {
 } from "@/hooks/admin/use-users";
 import { useRoles } from "@/hooks/admin/use-roles";
 import { useOrganizations } from "@/hooks/admin/use-organizations";
+import { useAuth } from "@/hooks/use-auth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -66,6 +67,8 @@ type InviteForm = z.infer<typeof inviteSchema>;
 type EditForm = z.infer<typeof editSchema>;
 
 export default function UsersPage() {
+  const { can } = useAuth();
+  const hasAllAccess = can("*:*");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -267,6 +270,7 @@ export default function UsersPage() {
               </Select>
               {inviteForm.formState.errors.role && <p className="text-xs text-destructive">{inviteForm.formState.errors.role.message}</p>}
             </div>
+            {hasAllAccess && (
             <div className="space-y-2">
               <Label htmlFor="inv-org">Organización</Label>
               <Select onValueChange={(v) => inviteForm.setValue("organizationId", v)}>
@@ -280,6 +284,7 @@ export default function UsersPage() {
                 </SelectContent>
               </Select>
             </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowInvite(false)} disabled={inviteUser.isPending}>Cancelar</Button>
               <Button type="submit" disabled={inviteUser.isPending}>
