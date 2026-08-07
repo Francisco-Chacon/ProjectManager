@@ -45,6 +45,7 @@ import {
   type User,
 } from "@/hooks/admin/use-users";
 import { useRoles } from "@/hooks/admin/use-roles";
+import { useOrganizations } from "@/hooks/admin/use-organizations";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -53,6 +54,7 @@ const inviteSchema = z.object({
   email: z.string().email("Email inválido"),
   name: z.string().min(1, "Requerido"),
   role: z.string().min(1, "Seleccioná un rol"),
+  organizationId: z.string().optional(),
 });
 
 const editSchema = z.object({
@@ -69,6 +71,7 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
 
   const { data: rolesData } = useRoles();
+  const { data: orgsData } = useOrganizations();
   const availableRoles = (rolesData ?? []).map((r: any) => r.name ?? r);
   const ROLES = availableRoles.length > 0 ? availableRoles : [];
   const [showInvite, setShowInvite] = useState(false);
@@ -263,6 +266,19 @@ export default function UsersPage() {
                 </SelectContent>
               </Select>
               {inviteForm.formState.errors.role && <p className="text-xs text-destructive">{inviteForm.formState.errors.role.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="inv-org">Organización</Label>
+              <Select onValueChange={(v) => inviteForm.setValue("organizationId", v)}>
+                <SelectTrigger id="inv-org" aria-label="Organización">
+                  <SelectValue placeholder="Misma del usuario actual" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(orgsData?.data ?? []).map((org: any) => (
+                    <SelectItem key={org.id} value={org.id}>{org.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowInvite(false)} disabled={inviteUser.isPending}>Cancelar</Button>

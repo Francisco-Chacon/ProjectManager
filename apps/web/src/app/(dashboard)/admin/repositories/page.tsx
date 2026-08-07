@@ -17,7 +17,7 @@ import { DataTable, type Column } from "@/components/shared/data-table";
 import { SearchInput } from "@/components/shared/search-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
-  Plus, Trash2, Pencil, Shield, UserPlus, X, MoreHorizontal, Github, Download,
+  Plus, Trash2, Pencil, Shield, UserPlus, X, MoreHorizontal, Github, GitFork, Download,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -59,6 +59,7 @@ export default function AdminRepositoriesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null);
   const [permRepo, setPermRepo] = useState<Repository | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showForgejo, setShowForgejo] = useState(false);
 
   const { data, isLoading, isError, refetch } = useAdminRepositories({ search, projectId: projectFilter !== "all" ? projectFilter : undefined, page });
   const { data: projData } = useProjects();
@@ -79,6 +80,18 @@ export default function AdminRepositoriesPage() {
   const importRepo = useMutation({
     mutationFn: (fullName: string) => api.post("/github/import-repo", { fullName }),
     onSuccess: () => { refetch(); ghRefetch(); },
+  });
+
+  const { data: fjRepos, isLoading: fjLoading } = useQuery({
+    queryKey: ["forgejo-repos"],
+    queryFn: () => api.get<{ id: number; full_name: string; private: boolean; default_branch: string; html_url: string }[]>("/github/forgejo/repos"),
+    enabled: showForgejo,
+  });
+
+  const importForgejo = useMutation({
+    mutationFn: (repo: { fullName: string; htmlUrl?: string; defaultBranch?: string }) =>
+      api.post("/github/forgejo/import-repo", { fullName: repo.fullName, htmlUrl: repo.htmlUrl, defaultBranch: repo.defaultBranch }),
+    onSuccess: () => { refetch(); },
   });
 
   const form = useForm<RepoForm>({ resolver: zodResolver(repoSchema), defaultValues: { fullName: "", projectId: "", defaultBranch: "main" } });
@@ -147,6 +160,9 @@ export default function AdminRepositoriesPage() {
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setShowImport(true)}>
             <Github className="mr-2 h-4 w-4" />Importar desde GitHub
+          </Button>
+          <Button variant="outline" onClick={() => setShowForgejo(true)}>
+            <GitFork className="mr-2 h-4 w-4" />Migrar desde Forgejo
           </Button>
           <Button onClick={() => { form.reset({ fullName: "", projectId: "", defaultBranch: "main" }); setShowCreate(true); }}>
             <Plus className="mr-2 h-4 w-4" />Nuevo repositorio
@@ -361,6 +377,46 @@ export default function AdminRepositoriesPage() {
               ))
             ) : (
               <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá tu token en Ajustes {'>'} Tokens GitHub.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showForgejo} onOpenChange={setShowForgejo}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Migrar repositorios desde Forgejo</DialogTitle>
+            <DialogDescription>
+              Seleccioná los repositorios que querés importar a la plataforma.
+              Configurá FORGEJO_URL y FORGEJO_TOKEN en Ajustes.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {fjLoading ? (
+              <p className="text-sm text-muted-foreground">Cargando repositorios...</p>
+            ) : fjRepos && fjRepos.length > 0 ? (
+              fjRepos.map((r) => (
+                <div key={r.id} className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <p className="font-mono text-sm">{r.full_name}</p>
+                    <div className="flex gap-2 mt-1">
+                      <Badge variant="outline" className="text-[10px]">{r.private ? "Privado" : "Público"}</Badge>
+                      <span className="text-xs text-muted-foreground">{r.default_branch}</span>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => importForgejo.mutate({ fullName: r.full_name, htmlUrl: r.html_url, defaultBranch: r.default_branch })}
+                    disabled={importForgejo.isPending}
+                  >
+                    <Download className="mr-1 h-3 w-3" />
+                    Importar
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá FORGEJO_URL y FORGEJO_TOKEN.</p>
             )}
           </div>
         </DialogContent>
