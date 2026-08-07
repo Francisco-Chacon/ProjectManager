@@ -5,8 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { RichTextEditor } from "@/components/shared/rich-text-editor";
 import {
   Select,
   SelectContent,
@@ -92,7 +92,17 @@ export function RequirementEditor({
 
       <div className="space-y-2">
         <Label htmlFor="description">Descripción</Label>
-        <Textarea id="description" rows={4} {...register("description")} />
+        <Controller
+          control={control}
+          name="description"
+          render={({ field }) => (
+            <RichTextEditor
+              content={field.value}
+              onChange={field.onChange}
+              placeholder="Describí el requerimiento en detalle..."
+            />
+          )}
+        />
         {errors.description && (
           <p className="text-sm text-destructive">{errors.description.message}</p>
         )}
@@ -100,7 +110,17 @@ export function RequirementEditor({
 
       <div className="space-y-2">
         <Label htmlFor="scope">Alcance</Label>
-        <Textarea id="scope" rows={3} {...register("scope")} />
+        <Controller
+          control={control}
+          name="scope"
+          render={({ field }) => (
+            <RichTextEditor
+              content={field.value || ""}
+              onChange={field.onChange}
+              placeholder="Alcance incluido y excluido..."
+            />
+          )}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
