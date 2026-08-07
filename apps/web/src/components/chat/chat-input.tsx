@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect, type KeyboardEvent, type ChangeEvent, useCallback } from "react";
+import { useState, useRef, useEffect, type ChangeEvent, useCallback } from "react";
 import { Send, Paperclip, X, FileText, Music, Loader2, AlertCircle, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/shared/rich-text-editor";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
 
@@ -106,7 +106,6 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
   const [transcribing, setTranscribing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
 
@@ -163,7 +162,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
   };
 
   const handleSend = () => {
-    const trimmed = message.trim();
+    const trimmed = message.replace(/<[^>]*>/g, "").trim();
     if ((!trimmed && selectedFiles.length === 0) || disabled) return;
 
     const pendingFiles = selectedFiles.filter((f) => f.status === "pending" || f.status === "error");
@@ -173,21 +172,13 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
     });
 
     if (trimmed || filesToSend.length > 0) {
-      onSend(trimmed, filesToSend);
+      onSend(message, filesToSend);
     }
 
     setMessage("");
-    textareaRef.current?.focus();
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  const hasContent = message.trim().length > 0 || selectedFiles.length > 0;
+  const hasContent = message.replace(/<[^>]*>/g, "").trim().length > 0 || selectedFiles.length > 0;
 
   const startRecording = useCallback(async () => {
     try {
@@ -268,21 +259,10 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
         </Button>
 
         <div className="flex-1">
-          <Textarea
-            ref={textareaRef}
-            value={message}
-            onChange={(e) => {
-              setMessage(e.target.value);
-              if (textareaRef.current) {
-                textareaRef.current.style.height = "auto";
-                textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
-              }
-            }}
-            onKeyDown={handleKeyDown}
+          <RichTextEditor
+            content={message}
+            onChange={setMessage}
             placeholder="Escribí tu mensaje o usá el micrófono para dictar..."
-            className="min-h-[48px] max-h-[200px] resize-none border-0 bg-transparent text-base placeholder:text-muted-foreground/60 focus-visible:ring-0 focus-visible:ring-offset-0 p-2 overflow-y-auto"
-            rows={1}
-            disabled={disabled}
           />
           {selectedFiles.length > 0 && (
             <p className="text-xs text-muted-foreground">
