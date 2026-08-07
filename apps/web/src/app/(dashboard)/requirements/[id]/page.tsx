@@ -75,7 +75,7 @@ const priorityLabel: Record<string, string> = {
 
 export default function RequirementDetailPage() {
   const params = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { data: requirement, isLoading, isError, refetch } = useRequirement(params.id);
   const updateReq = useUpdateRequirement();
   const approveReq = useApproveRequirement();
@@ -97,11 +97,9 @@ export default function RequirementDetailPage() {
   const canEdit =
     requirement &&
     (requirement.status === "draft" || requirement.status === "in-review") &&
-    user?.roles?.some((r) => r === "Analista" || r === "Administrador");
+    can("requirements:editar");
 
-  const canApprove = user?.roles?.some(
-    (r) => r === "Analista" || r === "Administrador" || r === "Revisor"
-  );
+  const canApprove = can("requirements:aprobar");
 
   if (isLoading) {
     return (
