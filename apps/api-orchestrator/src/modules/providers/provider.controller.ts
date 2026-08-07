@@ -4,12 +4,12 @@ import { ProviderService } from "./provider.service";
 import { SettingsService } from "../settings/settings.service";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import { CreateProviderDto, UpdateProviderDto } from "./dto/create-provider.dto";
 
 @ApiTags("Providers")
 @Controller("providers")
-@Roles("Administrador", "Root")
+@Permissions("admin_providers:ver")
 export class ProviderController {
   constructor(
     private readonly providerService: ProviderService,

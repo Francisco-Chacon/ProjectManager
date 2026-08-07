@@ -80,7 +80,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   }, [isAdminActive]);
 
   const isAdmin = can("admin_users:ver") || can("admin_roles:ver");
-  const isRoot = can("root:access");
+  const isRoot = can("admin_settings:ver");
 
   const visibleAdminItems = adminNavItems.filter(
     (item) => {

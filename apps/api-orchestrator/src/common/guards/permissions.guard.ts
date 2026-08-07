@@ -1,26 +1,29 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-
-export const PERMISSION_KEY = "permission";
+import { PERMISSIONS_KEY } from "../decorators/permissions.decorator";
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredPermission = this.reflector.getAllAndOverride<string>(PERMISSION_KEY, [
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!requiredPermission) return true;
+    if (!requiredPermissions || requiredPermissions.length === 0) return true;
 
     const request = context.switchToHttp().getRequest();
-    const userRoles: string[] = request.user?.roles || [];
+    const userPermissions: string[] = request.user?.permissions || [];
 
-    if (userRoles.includes("Administrador") || userRoles.includes("Root")) return true;
-
-    if (request.user?.permissions?.includes(requiredPermission)) return true;
-
-    throw new ForbiddenException(`No tenés permiso: ${requiredPermission}`);
+    const hasPermission = requiredPermissions.some((perm) =>
+      userPermissions.includes(perm) || userPermissions.includes("*:*"),
+    );
+    if (!hasPermission) {
+      throw new ForbiddenException(
+        `Requiere uno de estos permisos: ${requiredPermissions.join(", ")}`,
+      );
+    }
+    return true;
   }
 }

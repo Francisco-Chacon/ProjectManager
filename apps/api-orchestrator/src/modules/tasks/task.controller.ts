@@ -4,7 +4,7 @@ import { Queue } from "bullmq";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { TaskService } from "./task.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import { PrismaService } from "../../common/database/prisma.service";
 import { UserRepositoryService } from "../user-repositories/user-repository.service";
@@ -27,7 +27,7 @@ export class TaskController {
 
   @Post()
   @ApiOperation({ summary: "Create a new task (starts in pending_approval)" })
-  @Roles("Desarrollador", "Administrador", "Root")
+  @Permissions("tasks:ver")
   async create(
     @CurrentUser() currentUser: Record<string, unknown>,
     @Body() dto: CreateTaskDto,
@@ -71,7 +71,7 @@ export class TaskController {
 
   @Post(":id/approve")
   @HttpCode(HttpStatus.OK)
-  @Roles("Revisor", "Administrador", "Root")
+  @Permissions("tasks:ver")
   @ApiOperation({ summary: "Approve a pending task for execution" })
   async approve(
     @Param("id") id: string,
@@ -135,7 +135,7 @@ export class TaskController {
 
   @Post(":id/cancel")
   @ApiOperation({ summary: "Cancel a task" })
-  @Roles("Desarrollador", "Administrador", "Root")
+  @Permissions("tasks:ver")
   cancel(
     @Param("id") id: string,
     @CurrentUser("organizationId") orgId: string,

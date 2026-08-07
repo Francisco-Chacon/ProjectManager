@@ -47,6 +47,15 @@ export class AuthGuard implements CanActivate {
     if (payload.organizationId) {
       this.prisma.setOrgContext(payload.organizationId as string).catch(() => {});
     }
+    const roleNames: string[] = (payload.roles as string[]) ?? [];
+    if (roleNames.length > 0 && payload.organizationId) {
+      request.user.permissions = await this.authService.resolvePermissions(
+        payload.organizationId as string,
+        roleNames,
+      );
+    } else {
+      request.user.permissions = [];
+    }
     return true;
   }
 }

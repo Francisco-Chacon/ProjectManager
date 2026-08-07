@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { UserRepositoryService } from "./user-repository.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("User Repositories")
 @Controller("user-repositories")
@@ -10,7 +10,7 @@ export class UserRepositoryController {
   constructor(private readonly service: UserRepositoryService) {}
 
   @Post()
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Assign a repository to a user" })
   async assign(
@@ -23,7 +23,7 @@ export class UserRepositoryController {
   }
 
   @Patch(":id")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   @ApiOperation({ summary: "Update user-repository permission" })
   async update(
     @Param("id") id: string,
@@ -36,7 +36,7 @@ export class UserRepositoryController {
   }
 
   @Delete(":id")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Remove user-repository assignment" })
   async remove(
@@ -58,7 +58,7 @@ export class UserRepositoryController {
   }
 
   @Get("repository/:repositoryId")
-  @Roles("Administrador", "Root")
+  @Permissions("admin_repositories:ver")
   @ApiOperation({ summary: "List users assigned to a repository" })
   async findByRepository(
     @Param("repositoryId") repositoryId: string,

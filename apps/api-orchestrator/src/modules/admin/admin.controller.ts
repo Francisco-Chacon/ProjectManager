@@ -5,13 +5,13 @@ import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { AdminService } from "./admin.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Admin")
 @Controller("admin")
 @UseInterceptors(CacheInterceptor)
 @CacheTTL(30)
-@Roles("Administrador", "Root")
+@Permissions("admin_users:ver")
 export class AdminController {
   constructor(
     private readonly service: AdminService,
