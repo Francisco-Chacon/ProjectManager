@@ -107,6 +107,7 @@ export default function ChatPage() {
   const [search, setSearch] = useState("");
   const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
   const [selectedProvider, setSelectedProvider] = useState("openrouter");
+  const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: providerKeys } = useQuery({
@@ -201,6 +202,7 @@ export default function ChatPage() {
     }
 
     if (content.trim()) {
+      setIsSending(true);
       try {
         const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
           method: "POST",
@@ -213,6 +215,8 @@ export default function ChatPage() {
         }
       } catch (err) {
         console.error("Chat error:", err);
+      } finally {
+        setIsSending(false);
       }
     }
 
@@ -365,12 +369,10 @@ export default function ChatPage() {
                   </div>
                   <p className="truncate text-xs text-muted-foreground">{conv.lastMessage}</p>
                 </div>
-                {isAdminOrRoot && (
-                  <Trash2
+                <Trash2
                     className="h-4 w-4 shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
                     onClick={(e) => { e.stopPropagation(); handleDeleteConv(conv.id); }}
                   />
-                )}
               </button>
             ))
           ) : (
@@ -488,6 +490,16 @@ export default function ChatPage() {
                 attachments={msg.attachments as ConversationAttachment[] | undefined}
               />
             ))}
+            {isSending && (
+              <div className="flex items-center gap-2 px-4 py-3">
+                <div className="flex items-center gap-1">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+                </div>
+                <span className="text-xs text-muted-foreground">IA generando respuesta...</span>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         ) : (

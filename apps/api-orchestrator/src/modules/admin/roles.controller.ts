@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Param, Body } from "@nestjs/common";
+import { Controller, Get, Post, Put, Patch, Delete, Param, Body } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -151,6 +151,7 @@ export class RolesController {
   }
 
   @Put(":id")
+  @Patch(":id")
   async updateRole(
     @Param("id") id: string,
     @CurrentUser("organizationId") orgId: string,
