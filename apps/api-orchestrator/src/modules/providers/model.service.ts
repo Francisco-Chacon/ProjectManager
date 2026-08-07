@@ -81,9 +81,6 @@ export class ModelService {
       where: { id, providerId: { in: providerIds } },
     });
     if (!model) throw new NotFoundException("Model not found");
-    return this.prisma.aIModel.update({
-      where: { id },
-      data: { status: "disabled" },
-    });
+    return this.prisma.aIModel.delete({ where: { id } });
   }
 }

@@ -87,11 +87,12 @@ export class ProviderService {
   }
 
   async remove(id: string, orgId: string) {
-    const result = await this.prisma.provider.updateMany({
+    // Delete associated models first
+    await this.prisma.aIModel.deleteMany({ where: { providerId: id } });
+    const result = await this.prisma.provider.deleteMany({
       where: { id, organizationId: orgId },
-      data: { status: "disabled" },
     });
     if (result.count === 0) throw new NotFoundException("Provider not found");
-    return { id, status: "disabled" };
+    return { id, deleted: true };
   }
 }
