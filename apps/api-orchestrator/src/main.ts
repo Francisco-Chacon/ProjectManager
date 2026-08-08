@@ -52,7 +52,9 @@ async function bootstrap(): Promise<void> {
 
   httpAdapter.use("/api/v1/docs", (req: any, res: any, next: any) => {
     const auth = req.headers["authorization"] as string | undefined;
-    if (!auth?.startsWith("Bearer ")) {
+    const cookie = req.headers.cookie as string | undefined;
+    const cookieToken = cookie?.match(/inverai_token=([^;]+)/)?.[1];
+    if (!auth?.startsWith("Bearer ") && !cookieToken) {
       res.setHeader("WWW-Authenticate", "Bearer");
       return res.status(401).json({ error: true, message: "Token requerido para acceder a la documentación" });
     }
@@ -61,7 +63,9 @@ async function bootstrap(): Promise<void> {
 
   httpAdapter.use("/api/v1/docs-json", (req: any, res: any, next: any) => {
     const auth = req.headers["authorization"] as string | undefined;
-    if (!auth?.startsWith("Bearer ")) {
+    const cookie = req.headers.cookie as string | undefined;
+    const cookieToken = cookie?.match(/inverai_token=([^;]+)/)?.[1];
+    if (!auth?.startsWith("Bearer ") && !cookieToken) {
       res.setHeader("WWW-Authenticate", "Bearer");
       return res.status(401).json({ error: true, message: "Token requerido para acceder a la documentación" });
     }
