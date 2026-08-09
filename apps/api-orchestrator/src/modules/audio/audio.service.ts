@@ -1,11 +1,12 @@
 import { Injectable, BadRequestException, PayloadTooLargeException, UnsupportedMediaTypeException } from "@nestjs/common";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
-import type { TranscriptionResult, CorrelationId } from "@inverai/contracts";
+import type { TranscriptionResult, CorrelationId, CostInCents } from "@inverai/contracts";
 import { SettingsService } from "../settings/settings.service";
 import { AI_DEFAULTS } from "../../common/ai-config";
 
 const ALLOWED_MIME_TYPES = ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/x-wav", "audio/x-m4a"];
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const WHISPER_LOCAL_URL = process.env["WHISPER_LOCAL_URL"];
 
 @Injectable()
 export class AudioService {
@@ -33,6 +34,11 @@ export class AudioService {
   ): Promise<TranscriptionResult> {
     this.validateFile(mimeType, audioBuffer.length);
 
+    // Use local Whisper if available (free, offline)
+    if (WHISPER_LOCAL_URL) {
+      return this.transcribeLocal(audioBuffer, mimeType, options);
+    }
+
     const apiKey = orgId
       ? await this.settings.getRawValue(orgId, "api_keys", "openrouter_key")
       : process.env.OPENROUTER_API_KEY;
@@ -54,5 +60,37 @@ export class AudioService {
     }
 
     return result.value;
+  }
+
+  private async transcribeLocal(
+    audioBuffer: Buffer,
+    mimeType: string,
+    options: { model?: string; language?: string },
+  ): Promise<TranscriptionResult> {
+    const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
+    if (options.language) url.searchParams.set("language", options.language);
+
+    const response = await fetch(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": mimeType || "audio/webm" },
+      body: audioBuffer,
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "unknown error");
+      throw new BadRequestException(`Local whisper failed: ${errText}`);
+    }
+
+    const data = (await response.json()) as { text: string };
+
+    return {
+      text: data.text?.trim() ?? "",
+      language: options.language ?? "es",
+      durationSeconds: 0,
+      segments: [],
+      id: `local-${Date.now()}`,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      cost: { modelId: "whisper-local", providerId: "local", promptTokens: 0, completionTokens: 0, totalTokens: 0, costInCents: 0 as CostInCents },
+    };
   }
 }

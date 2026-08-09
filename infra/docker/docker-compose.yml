@@ -166,6 +166,7 @@ services:
       - GITHUB_APP_PRIVATE_KEY=${GITHUB_APP_PRIVATE_KEY}
       - OPENCODE_EXEC_URL=http://opencode-runtime:7070
       - HERMES_AGENT_URL=http://hermes-agent:5001
+      - WHISPER_LOCAL_URL=http://whisper-service:8080
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - PROMETHEUS_SCRAPE_SECRET=${PROMETHEUS_SCRAPE_SECRET:-inverai_metrics_dev}
       - LOG_LEVEL=${LOG_LEVEL:-info}
@@ -193,6 +194,33 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  # ── WHISPER-SERVICE (Local Whisper.cpp — transcripción gratuita) ──────────────
+  whisper-service:
+    image: inverai/whisper-service:dev
+    build:
+      context: ../../services/whisper-service
+      dockerfile: Dockerfile
+    container_name: inverai-whisper
+    networks:
+      - ejecucion
+      - aplicacion
+    expose:
+      - "8080"
+    environment:
+      - WHISPER_PORT=8080
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
 
   # ── HERMES-AGENT ────────────────────────────────────────────────────────────
   hermes-agent:
