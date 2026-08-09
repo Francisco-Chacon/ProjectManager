@@ -1,4 +1,8 @@
 import { Injectable, BadRequestException, PayloadTooLargeException, UnsupportedMediaTypeException } from "@nestjs/common";
+import { exec } from "node:child_process";
+import { writeFile, readFile, unlink, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { OpenRouterAdapter } from "@inverai/provider-adapters";
 import type { TranscriptionResult, CorrelationId, CostInCents } from "@inverai/contracts";
 import { SettingsService } from "../settings/settings.service";
@@ -67,48 +71,70 @@ export class AudioService {
     _mimeType: string,
     options: { model?: string; language?: string },
   ): Promise<TranscriptionResult> {
-    const boundary = `------------------------${Date.now().toString(36)}`;
-    const CRLF = "\r\n";
-    const header = [
-      `--${boundary}`,
-      'Content-Disposition: form-data; name="file"; filename="recording.webm"',
-      "Content-Type: application/octet-stream",
-      "",
-      "",
-    ].join(CRLF);
-    const footer = `${CRLF}--${boundary}--${CRLF}`;
+    const tmpDir = await mkdtemp(join(tmpdir(), "whisper-"));
+    const inputFile = join(tmpDir, "input.webm");
+    const outputFile = join(tmpDir, "output.wav");
 
-    const body = Buffer.concat([
-      Buffer.from(header, "utf-8"),
-      audioBuffer,
-      Buffer.from(footer, "utf-8"),
-    ]);
+    try {
+      await writeFile(inputFile, audioBuffer);
 
-    const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
-    if (options.language) url.searchParams.set("language", options.language);
+      await new Promise<void>((resolve, reject) => {
+        exec(
+          `ffmpeg -y -i "${inputFile}" -ar 16000 -ac 1 -f wav "${outputFile}"`,
+          { timeout: 15000 },
+          (err) => (err ? reject(err) : resolve()),
+        );
+      });
 
-    const response = await fetch(url.toString(), {
-      method: "POST",
-      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
-      body,
-    });
+      const wavBuffer = await readFile(outputFile);
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "unknown error");
-      console.error(`[Whisper] POST ${url.toString()} → ${response.status}: ${errText.slice(0, 300)}`);
-      throw new BadRequestException(`Local whisper failed: ${errText}`);
+      const boundary = `------------------------${Date.now().toString(36)}`;
+      const CRLF = "\r\n";
+      const header = [
+        `--${boundary}`,
+        'Content-Disposition: form-data; name="file"; filename="audio.wav"',
+        "Content-Type: application/octet-stream",
+        "",
+        "",
+      ].join(CRLF);
+      const footer = `${CRLF}--${boundary}--${CRLF}`;
+
+      const body = Buffer.concat([
+        Buffer.from(header, "utf-8"),
+        wavBuffer,
+        Buffer.from(footer, "utf-8"),
+      ]);
+
+      const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
+      if (options.language) url.searchParams.set("language", options.language);
+
+      const response = await fetch(url.toString(), {
+        method: "POST",
+        headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+        body,
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "unknown error");
+        console.error(`[Whisper] POST ${url.toString()} → ${response.status}: ${errText.slice(0, 300)}`);
+        throw new BadRequestException(`Local whisper failed: ${errText}`);
+      }
+
+      const data = (await response.json()) as { text: string };
+
+      return {
+        text: data.text?.trim() ?? "",
+        language: options.language ?? "es",
+        durationSeconds: 0,
+        segments: [],
+        id: `local-${Date.now()}`,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        cost: { modelId: "whisper-local", providerId: "local", promptTokens: 0, completionTokens: 0, totalTokens: 0, costInCents: 0 as CostInCents },
+      };
+    } finally {
+      unlink(inputFile).catch(() => {});
+      unlink(outputFile).catch(() => {});
+      // rmdir would fail if files still open, just leave the dir for OS cleanup
     }
-
-    const data = (await response.json()) as { text: string };
-
-    return {
-      text: data.text?.trim() ?? "",
-      language: options.language ?? "es",
-      durationSeconds: 0,
-      segments: [],
-      id: `local-${Date.now()}`,
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-      cost: { modelId: "whisper-local", providerId: "local", promptTokens: 0, completionTokens: 0, totalTokens: 0, costInCents: 0 as CostInCents },
-    };
   }
 }
