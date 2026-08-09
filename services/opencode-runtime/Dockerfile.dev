@@ -26,6 +26,7 @@ COPY --from=builder /app/packages/contracts/dist /app/packages/contracts/dist
 COPY --from=builder /app/packages/contracts/package.json /app/packages/contracts/
 COPY --from=builder /app/services/sandbox-manager/dist /app/services/sandbox-manager/dist
 COPY --from=builder /app/services/sandbox-manager/package.json /app/services/sandbox-manager/
+COPY --from=builder /app/services/sandbox-manager/node_modules /app/services/sandbox-manager/node_modules
 WORKDIR /app/services/opencode-runtime
 COPY --from=builder /app/services/opencode-runtime/dist ./dist
 COPY --from=builder /app/services/opencode-runtime/package.json ./
