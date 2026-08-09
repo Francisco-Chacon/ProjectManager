@@ -259,7 +259,7 @@ services:
   # Filtra las llamadas a la API de Docker para minimizar privilegios.
   # El sandbox-manager NO tiene acceso directo al socket.
   docker-socket-proxy:
-    image: tecnativa/docker-socket-proxy:latest
+    image: tecnativa/docker-socket-proxy:0.3.0
     container_name: inverai-docker-socket-proxy
     networks:
       - ejecucion

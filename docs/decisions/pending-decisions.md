@@ -1,6 +1,6 @@
 # Decisiones Pendientes — InverAI
 
-Última actualización: 2026-08-03
+Última actualización: 2026-08-08
 
 ## D01 — Identidad y alcance de Pi
 - **Estado**: Resuelto (ADR-0015)
@@ -76,3 +76,18 @@
 - **Estado**: Resuelto (ADR-0025)
 - **Descripción**: Formalizar el rol Root con justificación, controles y auditoría.
 - **ADR**: ADR-0025
+
+## D16 — Sandbox por tarea (aislamiento real en producción)
+- **Estado**: Pendiente
+- **Descripción**: Hermes-agent comparte contenedor entre tareas (solo aísla workspace con `mkdtemp`). Para producción se requiere sandbox efímero por tarea vía `SandboxManager` + `opencode-runtime` o equivalente. El spec §13 exige contenedores Docker efímeros con usuario no-root, sin privilegios, filesystem readonly, y destrucción al finalizar.
+- **ADR**: ADR-0007 (riesgo identificado), ADR-0010
+
+## D17 — Secret Manager (Vault o equivalente)
+- **Estado**: Pendiente
+- **Descripción**: Todos los secretos se manejan hoy por `.env`. El spec §19 requiere `SecretManagerPort` con rotación, revocación, y gestor externo (Vault o equivalente) para staging/producción. En desarrollo local solo `.env` con valores ficticios documentados en `.env.example`.
+- **ADR**: Pendiente
+
+## D18 — Test end-to-end del pipeline con repositorio real
+- **Estado**: Pendiente
+- **Descripción**: El pipeline (chat → requerimiento → tarea → branch → agente → commit → PR) no se ha probado con un repositorio real. El spec §15 exige pruebas obligatorias de concurrencia, locks, reintentos, caída de workers, recuperación de colas, y PRs duplicados.
+- **ADR**: Pendiente
