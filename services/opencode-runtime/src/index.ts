@@ -35,6 +35,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && path === "/execute") {
       const body = (await readBody(req)) as Record<string, unknown>;
+      const context = (body["context"] as Record<string, unknown> | undefined) ?? {};
       const result = await runtime.execute(
         String(body["taskId"] ?? ""),
         String(body["runId"] ?? ""),
@@ -43,6 +44,7 @@ const server = http.createServer(async (req, res) => {
         String(body["workspacePath"] ?? "/workspace"),
         (body["environmentVariables"] as Record<string, string>) ?? {},
         Number(body["timeoutSeconds"] ?? 300),
+        context,
       );
       json(res, result["ok"] ? 200 : 500, result);
       return;
