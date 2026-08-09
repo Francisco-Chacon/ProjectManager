@@ -64,7 +64,7 @@ export class AudioService {
 
   private async transcribeLocal(
     audioBuffer: Buffer,
-    mimeType: string,
+    _mimeType: string,
     options: { model?: string; language?: string },
   ): Promise<TranscriptionResult> {
     const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
@@ -72,12 +72,13 @@ export class AudioService {
 
     const response = await fetch(url.toString(), {
       method: "POST",
-      headers: { "Content-Type": mimeType || "audio/webm" },
+      headers: { "Content-Type": "application/octet-stream" },
       body: audioBuffer,
     });
 
     if (!response.ok) {
       const errText = await response.text().catch(() => "unknown error");
+      console.error(`[Whisper] POST ${url.toString()} → ${response.status}: ${errText.slice(0, 300)}`);
       throw new BadRequestException(`Local whisper failed: ${errText}`);
     }
 
