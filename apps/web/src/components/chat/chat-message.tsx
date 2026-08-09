@@ -9,6 +9,7 @@ interface ChatMessageProps {
   content: string;
   timestamp?: string;
   attachments?: ConversationAttachment[];
+  isPending?: boolean;
 }
 
 function AttachmentPreview({ attachment }: { attachment: ConversationAttachment }) {
@@ -79,12 +80,12 @@ function AttachmentPreview({ attachment }: { attachment: ConversationAttachment 
   );
 }
 
-export function ChatMessage({ role, content, timestamp, attachments }: ChatMessageProps) {
+export function ChatMessage({ role, content, timestamp, attachments, isPending }: ChatMessageProps) {
   const isUser = role === "user";
 
   return (
     <div
-      className={cn("flex gap-3 py-4", isUser ? "justify-end" : "justify-start")}
+      className={cn("flex gap-3 py-4", isUser ? "justify-end" : "justify-start", isPending && "opacity-70")}
       role="listitem"
       aria-label={`Mensaje de ${isUser ? "usuario" : "asistente"}`}
     >
@@ -119,8 +120,10 @@ export function ChatMessage({ role, content, timestamp, attachments }: ChatMessa
             ))}
           </div>
         )}
-        {timestamp && (
-          <span className="text-xs text-muted-foreground">{timestamp}</span>
+        {(timestamp || isPending) && (
+          <span className="text-xs text-muted-foreground">
+            {isPending ? "Enviando..." : timestamp}
+          </span>
         )}
       </div>
       {isUser && (
