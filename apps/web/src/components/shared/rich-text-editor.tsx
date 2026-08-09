@@ -39,6 +39,7 @@ interface RichTextEditorProps {
   content: string;
   onChange: (markdown: string) => void;
   placeholder?: string;
+  maxHeight?: string;
 }
 
 const HTML_TAG_RE = /<\/?[a-z][\s\S]*?>/i;
@@ -55,7 +56,7 @@ function htmlToMarkdown(html: string): string {
   return td.turndown(html);
 }
 
-export function RichTextEditor({ content, onChange, placeholder }: RichTextEditorProps) {
+export function RichTextEditor({ content, onChange, placeholder, maxHeight }: RichTextEditorProps) {
   const editorContent = useMemo(() => markdownToHtml(content ?? ""), [content]);
   const editor = useEditor({
     immediatelyRender: false,
@@ -80,7 +81,11 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
     },
     editorProps: {
       attributes: {
-        class: "prose prose-sm dark:prose-invert focus:outline-none min-h-[120px] p-3",
+        class:
+          "prose prose-sm dark:prose-invert focus:outline-none min-h-[120px] p-3 " +
+          "[&_table]:border-collapse [&_table]:w-full " +
+          "[&_th]:border [&_th]:border-gray-300 dark:[&_th]:border-gray-600 [&_th]:p-2 [&_th]:bg-muted/50 " +
+          "[&_td]:border [&_td]:border-gray-300 dark:[&_td]:border-gray-600 [&_td]:p-2",
       },
     },
   });
@@ -89,7 +94,7 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
 
   return (
     <div className="rounded-md border">
-      <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/50 px-2 py-1">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b bg-muted/50 px-2 py-1 rounded-t-md">
         <Toggle
           size="sm"
           pressed={editor.isActive("bold")}
@@ -280,7 +285,9 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
           <Redo2 className="h-4 w-4" />
         </Button>
       </div>
-      <EditorContent editor={editor} />
+      <div style={{ maxHeight: maxHeight || "320px" }} className="overflow-y-auto">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }

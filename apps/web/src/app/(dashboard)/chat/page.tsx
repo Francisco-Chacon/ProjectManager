@@ -557,7 +557,7 @@ export default function ChatPage() {
       </div>
 
       <Dialog open={reqOpen} onOpenChange={setReqOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Convertir a requerimiento formal</DialogTitle>
             <DialogDescription>
