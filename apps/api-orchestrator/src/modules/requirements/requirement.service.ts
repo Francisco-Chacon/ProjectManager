@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Inject, Optional, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/database/prisma.service";
+import { normalizeToMarkdown } from "../../common/html-to-markdown";
 import type { GitHostingPort, CorrelationId } from "@inverai/contracts";
 import { GIT_HOSTING_PORT_TOKEN } from "../task-orchestrator/task-orchestrator.service";
 
@@ -35,8 +36,8 @@ export class RequirementService {
         projectId: projectId ?? null,
         conversationId,
         title: data.title,
-        description: data.description,
-        scope: data.scope ?? null,
+        description: normalizeToMarkdown(data.description) ?? "",
+        scope: normalizeToMarkdown(data.scope ?? null),
         priority: data.priority ?? "medium",
         impact: data.impact ?? null,
         acceptanceCriteria: (data.acceptanceCriteria ?? []) as Prisma.InputJsonValue,
@@ -103,6 +104,11 @@ export class RequirementService {
       where: { id, organizationId: orgId },
       data: {
         ...data,
+        description:
+          data.description !== undefined
+            ? normalizeToMarkdown(data.description) ?? ""
+            : undefined,
+        scope: data.scope !== undefined ? normalizeToMarkdown(data.scope) : undefined,
         acceptanceCriteria: data.acceptanceCriteria as Prisma.InputJsonValue | undefined,
         version: { increment: 1 },
         createdBy: userId,

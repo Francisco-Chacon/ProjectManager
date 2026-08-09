@@ -5,6 +5,12 @@ import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
+import TurndownService from "turndown";
+import { gfm } from "turndown-plugin-gfm";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -23,15 +29,34 @@ import {
   AlignJustify,
   Undo2,
   Redo2,
+  Table as TableIcon,
+  Rows3,
+  Columns3,
+  Trash2,
 } from "lucide-react";
 
 interface RichTextEditorProps {
   content: string;
-  onChange: (html: string) => void;
+  onChange: (markdown: string) => void;
   placeholder?: string;
 }
 
+const HTML_TAG_RE = /<\/?[a-z][\s\S]*?>/i;
+
+function markdownToHtml(markdown: string): string {
+  if (!markdown || HTML_TAG_RE.test(markdown)) return markdown;
+  const raw = marked.parse(markdown, { async: false }) as string;
+  return DOMPurify.sanitize(raw);
+}
+
+function htmlToMarkdown(html: string): string {
+  const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-" });
+  td.use(gfm);
+  return td.turndown(html);
+}
+
 export function RichTextEditor({ content, onChange, placeholder }: RichTextEditorProps) {
+  const editorContent = useMemo(() => markdownToHtml(content ?? ""), [content]);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -44,11 +69,14 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
       }),
       Underline,
       TextAlign.configure({ types: ["paragraph", "heading"] }),
+      TableKit.configure({
+        table: { resizable: true },
+      }),
       Placeholder.configure({ placeholder: placeholder || "Escribí acá..." }),
     ],
-    content,
+    content: editorContent,
     onUpdate: ({ editor }) => {
-      onChange(editor.getHTML());
+      onChange(htmlToMarkdown(editor.getHTML()));
     },
     editorProps: {
       attributes: {
@@ -140,6 +168,59 @@ export function RichTextEditor({ content, onChange, placeholder }: RichTextEdito
         >
           <Quote className="h-4 w-4" />
         </Toggle>
+
+        <div className="mx-1 h-5 w-px bg-border" />
+
+        <Toggle
+          size="sm"
+          pressed={editor.isActive("table")}
+          onPressedChange={() => {
+            if (editor.isActive("table")) return;
+            editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+          }}
+          aria-label="Insertar tabla"
+          title="Insertar tabla"
+        >
+          <TableIcon className="h-4 w-4" />
+        </Toggle>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => editor.chain().focus().addRowAfter().run()}
+          disabled={!editor.can().addRowAfter()}
+          aria-label="Agregar fila debajo"
+          title="Agregar fila"
+        >
+          <Rows3 className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => editor.chain().focus().addColumnAfter().run()}
+          disabled={!editor.can().addColumnAfter()}
+          aria-label="Agregar columna derecha"
+          title="Agregar columna"
+        >
+          <Columns3 className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => {
+            editor.chain().focus().deleteRow().deleteColumn().run();
+          }}
+          disabled={!editor.can().deleteRow() && !editor.can().deleteColumn()}
+          aria-label="Eliminar fila y columna"
+          title="Eliminar fila/columna"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
 
         <div className="mx-1 h-5 w-px bg-border" />
 
