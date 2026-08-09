@@ -51,23 +51,30 @@ export class ChatAIController {
 
     const { filename, size } = this.fileUploadService.save(file.buffer, file.originalname);
 
+    const type = file.mimetype.startsWith("image/") ? "image" : file.mimetype.startsWith("audio/") ? "audio" : "document";
+
     const msg = await this.prisma.message.create({
       data: {
         conversationId: id,
         role: "user",
-        content: `[Archivo: ${file.originalname}]`,
+        content: "",
         metadata: {
-          filename,
-          originalName: file.originalname,
-          mimeType: file.mimetype,
-          size,
-          uploadedAt: new Date().toISOString(),
           uploadedBy: userId,
+          uploadedAt: new Date().toISOString(),
+        },
+        attachments: {
+          create: {
+            fileName: file.originalname,
+            mimeType: file.mimetype,
+            size,
+            storageKey: filename,
+            status: "ready",
+          },
         },
       },
     });
 
-    return { id: msg.id, filename: file.originalname, size };
+    return { id: msg.id, fileName: file.originalname, size, type };
   }
 
   @Get(":id/files/:filename")
