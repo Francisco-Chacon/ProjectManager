@@ -23,6 +23,7 @@ RUN pnpm --filter @inverai/opencode-runtime build
 FROM node:20-alpine
 COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/packages/contracts/dist /app/packages/contracts/dist
+COPY --from=builder /app/packages/contracts/package.json /app/packages/contracts/
 COPY --from=builder /app/services/sandbox-manager/dist /app/services/sandbox-manager/dist
 COPY --from=builder /app/services/sandbox-manager/package.json /app/services/sandbox-manager/
 WORKDIR /app/services/opencode-runtime
