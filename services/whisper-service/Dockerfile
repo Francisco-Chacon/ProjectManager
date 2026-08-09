@@ -1,6 +1,6 @@
 FROM alpine:3.21 AS builder
 
-RUN apk add --no-cache git make cmake g++ gcc curl wget ffmpeg-dev
+RUN apk add --no-cache git make cmake g++ gcc curl wget ffmpeg-dev bash
 
 WORKDIR /build
 RUN git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git .
