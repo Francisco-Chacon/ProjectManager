@@ -64,31 +64,16 @@ export class AudioService {
 
   private async transcribeLocal(
     audioBuffer: Buffer,
-    _mimeType: string,
+    mimeType: string,
     options: { model?: string; language?: string },
   ): Promise<TranscriptionResult> {
-    const boundary = `----FormBoundary${Date.now()}`;
-    const header = [
-      `--${boundary}`,
-      'Content-Disposition: form-data; name="file"; filename="recording.webm"',
-      "Content-Type: audio/webm",
-      "",
-      "",
-    ].join("\r\n");
-    const footer = `\r\n--${boundary}--\r\n`;
-    const body = Buffer.concat([
-      Buffer.from(header, "utf-8"),
-      audioBuffer,
-      Buffer.from(footer, "utf-8"),
-    ]);
-
     const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
     if (options.language) url.searchParams.set("language", options.language);
 
     const response = await fetch(url.toString(), {
       method: "POST",
-      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
-      body,
+      headers: { "Content-Type": mimeType || "audio/webm" },
+      body: audioBuffer,
     });
 
     if (!response.ok) {
