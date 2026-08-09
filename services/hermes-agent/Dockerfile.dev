@@ -11,8 +11,6 @@ COPY packages/contracts/package.json ./packages/contracts/
 
 RUN pnpm install --frozen-lockfile
 
-RUN npm install -g @opencode/cli
-
 COPY services/hermes-agent/ ./services/hermes-agent/
 
 WORKDIR /app/services/hermes-agent
