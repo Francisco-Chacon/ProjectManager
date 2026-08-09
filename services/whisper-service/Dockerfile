@@ -5,23 +5,17 @@ RUN apk add --no-cache git make cmake g++ gcc curl wget ffmpeg-dev bash
 WORKDIR /build
 RUN git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git .
 
-RUN cmake -B build && cmake --build build --config Release -j$(nproc)
+RUN cmake -B build -DBUILD_SHARED_LIBS=OFF && cmake --build build --config Release -j$(nproc)
 
 # Download Spanish-optimized base model (~142 MB)
 RUN bash models/download-ggml-model.sh base
 
-# Collect shared libraries for the runner stage
-RUN mkdir -p /build/libs && find build -name "*.so" -exec cp {} /build/libs/ \; 2>/dev/null || true
-
 FROM alpine:3.21 AS runner
 
-RUN apk add --no-cache libstdc++ libgcc ffmpeg curl
+RUN apk add --no-cache libstdc++ libgcc curl
 
 COPY --from=builder /build/build/bin/whisper-server /usr/local/bin/whisper-server
-COPY --from=builder /build/libs/ /usr/local/lib/
 COPY --from=builder /build/models/ggml-base.bin /models/ggml-base.bin
-
-ENV LD_LIBRARY_PATH=/usr/local/lib
 
 RUN addgroup -S whisper && adduser -S whisper -G whisper
 USER whisper
