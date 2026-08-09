@@ -128,8 +128,11 @@ export async function apiClient<T = unknown>(
   }
 
   const makeRequest = () => {
-    const isFormData = options.body instanceof FormData;
-    const reqHeaders = isFormData ? { ...headers } : { ...headers, "Content-Type": "application/json" };
+    const isFormData = typeof options.body === "object" && options.body !== null && "append" in options.body;
+    const reqHeaders = { ...headers };
+    if (isFormData) {
+      delete reqHeaders["Content-Type"];
+    }
     return fetch(`${API_BASE_URL}${endpoint}`, {
       ...(options as RequestInit),
       headers: reqHeaders,
