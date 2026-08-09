@@ -25,6 +25,7 @@ COPY --from=builder /app/services/opencode-runtime/dist /app/services/opencode-r
 COPY --from=builder /app/services/opencode-runtime/package.json /app/services/opencode-runtime/
 COPY --from=builder /app/services/sandbox-manager/dist /app/services/sandbox-manager/dist
 COPY --from=builder /app/services/sandbox-manager/package.json /app/services/sandbox-manager/
+COPY --from=builder /app/services/sandbox-manager/node_modules /app/services/sandbox-manager/node_modules
 
 USER inverai
 EXPOSE 7070
