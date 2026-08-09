@@ -20,7 +20,6 @@ async function bootstrap(): Promise<void> {
   const logger = new PinoLoggerService();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger,
-    rawBody: true,
     bodyParser: true,
   });
 
