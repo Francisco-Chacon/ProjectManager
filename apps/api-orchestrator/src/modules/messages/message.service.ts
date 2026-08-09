@@ -33,9 +33,27 @@ export class MessageService {
 
   async findByConversation(orgId: string, conversationId: string) {
     await this.assertConversationInOrg(conversationId, orgId);
-    return this.prisma.message.findMany({
+    const messages = await this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { createdAt: "asc" },
+      include: { attachments: true },
     });
+    return messages.map((msg) => ({
+      id: msg.id,
+      conversationId: msg.conversationId,
+      role: msg.role,
+      content: msg.content,
+      type: msg.attachments.length > 0 ? (msg.attachments[0]!.mimeType.startsWith("image/") ? "image" : msg.attachments[0]!.mimeType.startsWith("audio/") ? "audio" : "document") : "text",
+      attachments: msg.attachments.map((att) => ({
+        id: att.id,
+        filename: att.fileName,
+        mimeType: att.mimeType,
+        size: att.size,
+        url: `/api/v1/conversations/${conversationId}/files/${att.storageKey}`,
+        status: att.status as "uploading" | "ready" | "error",
+      })),
+      metadata: msg.metadata,
+      createdAt: msg.createdAt.toISOString(),
+    }));
   }
 }
