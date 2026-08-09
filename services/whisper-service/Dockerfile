@@ -5,7 +5,7 @@ RUN apk add --no-cache git make cmake g++ gcc curl wget ffmpeg-dev bash
 WORKDIR /build
 RUN git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git .
 
-RUN cmake -B build -DBUILD_SHARED_LIBS=OFF && cmake --build build --config Release -j$(nproc)
+RUN cmake -B build -DBUILD_SHARED_LIBS=OFF -DWHISPER_FFMPEG=ON && cmake --build build --config Release -j$(nproc)
 
 # Download Spanish-optimized base model (~142 MB)
 RUN bash models/download-ggml-model.sh base
