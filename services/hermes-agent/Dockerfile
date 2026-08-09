@@ -15,7 +15,8 @@ RUN pnpm --filter @inverai/hermes-agent build
 FROM node:20-alpine AS runner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9 --activate && \
-    addgroup -S inverai && adduser -S inverai -G inverai
+    addgroup -S inverai && adduser -S inverai -G inverai && \
+    npm install -g @opencode/cli
 
 COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/packages /app/packages

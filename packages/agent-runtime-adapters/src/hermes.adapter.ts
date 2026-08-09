@@ -12,7 +12,7 @@ import { AppError } from "@inverai/contracts";
 import { BaseRuntimeAdapter } from "./base-runtime.adapter";
 
 function hermesBaseUrl(): string {
-  return process.env["HERMES_AGENT_URL"] ?? "http://hermes-agent:8080";
+  return process.env["HERMES_AGENT_URL"] ?? "http://hermes-agent:5001";
 }
 
 function toAppError(code: string, message: string, error?: unknown): AppError {
