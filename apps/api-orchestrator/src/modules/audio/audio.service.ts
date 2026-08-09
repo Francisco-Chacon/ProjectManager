@@ -67,16 +67,30 @@ export class AudioService {
     _mimeType: string,
     options: { model?: string; language?: string },
   ): Promise<TranscriptionResult> {
-    const formData = new FormData();
-    const blob = new Blob([audioBuffer], { type: "audio/webm" });
-    formData.append("file", blob, "recording.webm");
+    const boundary = `------------------------${Date.now().toString(36)}`;
+    const CRLF = "\r\n";
+    const header = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="recording.webm"',
+      "Content-Type: application/octet-stream",
+      "",
+      "",
+    ].join(CRLF);
+    const footer = `${CRLF}--${boundary}--${CRLF}`;
+
+    const body = Buffer.concat([
+      Buffer.from(header, "utf-8"),
+      audioBuffer,
+      Buffer.from(footer, "utf-8"),
+    ]);
 
     const url = new URL(`${WHISPER_LOCAL_URL}/inference`);
     if (options.language) url.searchParams.set("language", options.language);
 
     const response = await fetch(url.toString(), {
       method: "POST",
-      body: formData,
+      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+      body,
     });
 
     if (!response.ok) {
