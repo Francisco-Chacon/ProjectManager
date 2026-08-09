@@ -34,6 +34,7 @@ import {
   useCreateConversation,
   useSendMessage,
   type ConversationAttachment,
+  type ConversationMessage,
 } from "@/hooks/use-conversations";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -41,6 +42,7 @@ import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { apiClient, api } from "@/lib/api-client";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/shared/rich-text-editor";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 function ConversationListSkeleton() {
@@ -204,6 +206,25 @@ export default function ChatPage() {
 
     if (content.trim()) {
       setIsSending(true);
+      const optimisticMsg: ConversationMessage = {
+        id: `temp-${Date.now()}`,
+        role: "user",
+        content,
+        type: "text",
+        createdAt: new Date().toISOString(),
+      };
+      const optimisticFiles = files.map((f) => ({
+        id: `temp-file-${f.name}-${Date.now()}`,
+        filename: f.name,
+        mimeType: f.type,
+        size: f.size,
+        url: "",
+        status: "uploading" as const,
+      }));
+      queryClient.setQueryData<ConversationMessage[]>(
+        ["conversations", conversationId, "messages"],
+        (old) => [...(old ?? []), { ...optimisticMsg, attachments: optimisticMsg.attachments || (optimisticFiles.length > 0 ? optimisticFiles : undefined) }],
+      );
       try {
         const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
           method: "POST",
@@ -219,6 +240,19 @@ export default function ChatPage() {
       } finally {
         setIsSending(false);
       }
+    } else {
+      const optimisticFiles = files.map((f) => ({
+        id: `temp-file-${f.name}-${Date.now()}`,
+        filename: f.name,
+        mimeType: f.type,
+        size: f.size,
+        url: "",
+        status: "uploading" as const,
+      }));
+      queryClient.setQueryData<ConversationMessage[]>(
+        ["conversations", conversationId, "messages"],
+        (old) => [...(old ?? []), { id: `temp-file-${Date.now()}`, role: "user", content: "", type: "text", attachments: optimisticFiles, createdAt: new Date().toISOString() }],
+      );
     }
 
     refetchMsgs();
@@ -491,6 +525,7 @@ export default function ChatPage() {
                   minute: "2-digit",
                 })}
                 attachments={msg.attachments as ConversationAttachment[] | undefined}
+                isPending={msg.id.startsWith("temp-")}
               />
             ))}
             {isSending && (
@@ -541,12 +576,10 @@ export default function ChatPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="req-desc">Descripción</Label>
-              <Textarea
-                id="req-desc"
-                value={reqDesc}
-                onChange={(e) => setReqDesc(e.target.value)}
+              <RichTextEditor
+                content={reqDesc}
+                onChange={setReqDesc}
                 placeholder="Descripción detallada"
-                rows={6}
               />
             </div>
             <div className="space-y-2">
