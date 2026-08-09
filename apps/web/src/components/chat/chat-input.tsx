@@ -177,6 +177,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
     }
 
     setMessage("");
+    setSelectedFiles([]);
     textareaRef.current?.focus();
   };
 
