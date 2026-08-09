@@ -12,7 +12,7 @@ RUN bash models/download-ggml-model.sh base
 
 FROM alpine:3.21 AS runner
 
-RUN apk add --no-cache libstdc++ libgcc curl
+RUN apk add --no-cache libstdc++ libgcc libgomp curl
 
 COPY --from=builder /build/build/bin/whisper-server /usr/local/bin/whisper-server
 COPY --from=builder /build/models/ggml-base.bin /models/ggml-base.bin
