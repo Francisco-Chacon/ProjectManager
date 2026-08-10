@@ -58,11 +58,11 @@ export function ForgejoTab() {
     const payload: Record<string, string> = {};
 
     if (formValues.url !== undefined) {
-      payload["forgejo_url"] = formValues.url;
+      payload["forgejo_url"] = formValues.url.trim();
     }
 
     if (formValues.token !== undefined && formValues.token !== "" && !isMasked(formValues.token)) {
-      payload["forgejo_token"] = formValues.token;
+      payload["forgejo_token"] = formValues.token.trim();
     }
 
     if (Object.keys(payload).length === 0) {

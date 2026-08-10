@@ -237,8 +237,8 @@ export class GitHubDiscoverController {
     try {
       const orgIdResolved = orgId ?? (await this.prisma.organization.findFirst())?.id;
       if (orgIdResolved) {
-        const dbUrl = await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_url");
-        const dbToken = await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_token");
+        const dbUrl = (await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_url"))?.trim();
+        const dbToken = (await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_token"))?.trim();
         if (dbUrl && dbToken) return { url: dbUrl, token: dbToken };
       }
     } catch { /* DB not available */ }
