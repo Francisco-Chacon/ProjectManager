@@ -82,7 +82,7 @@ export default function AdminRepositoriesPage() {
     onSuccess: () => { refetch(); ghRefetch(); },
   });
 
-  const { data: fjRepos, isLoading: fjLoading } = useQuery({
+  const { data: fjRepos, isLoading: fjLoading, error: fjError, refetch: fjRefetch } = useQuery({
     queryKey: ["forgejo-repos"],
     queryFn: () => api.get<{ id: number; full_name: string; private: boolean; default_branch: string; html_url: string }[]>("/github/forgejo/repos"),
     enabled: showForgejo,
@@ -388,12 +388,16 @@ export default function AdminRepositoriesPage() {
             <DialogTitle>Migrar repositorios desde Forgejo</DialogTitle>
             <DialogDescription>
               Seleccioná los repositorios que querés importar a la plataforma.
-              Configurá FORGEJO_URL y FORGEJO_TOKEN en Ajustes.
+              Configurá la URL y el token en Ajustes {'>'} Forgejo.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             {fjLoading ? (
               <p className="text-sm text-muted-foreground">Cargando repositorios...</p>
+            ) : fjError ? (
+              <p className="text-sm text-destructive">
+                {(fjError as Error).message}
+              </p>
             ) : fjRepos && fjRepos.length > 0 ? (
               fjRepos.map((r) => (
                 <div key={r.id} className="flex items-center justify-between rounded-lg border p-3">
@@ -416,7 +420,7 @@ export default function AdminRepositoriesPage() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">No se encontraron repositorios. Verificá FORGEJO_URL y FORGEJO_TOKEN.</p>
+              <p className="text-sm text-muted-foreground">No se encontraron repositorios en el usuario autenticado de Forgejo.</p>
             )}
           </div>
         </DialogContent>
