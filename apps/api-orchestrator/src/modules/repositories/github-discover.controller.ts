@@ -4,6 +4,7 @@ import { Octokit } from "octokit";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CryptoService } from "../../common/crypto.service";
+import { SettingsService } from "../settings/settings.service";
 import { ForgejoAdapter } from "@inverai/forgejo-adapter";
 import type { CorrelationId } from "@inverai/contracts";
 
@@ -25,6 +26,7 @@ export class GitHubDiscoverController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
+    private readonly settings: SettingsService,
   ) {}
 
   private async getToken(userId: string): Promise<string | null> {
@@ -200,17 +202,16 @@ export class GitHubDiscoverController {
     owner: string,
     repo: string,
   ): Promise<Array<{ name: string }>> {
-    const forgejoUrl = process.env["FORGEJO_URL"];
-    const forgejoToken = process.env["FORGEJO_TOKEN"];
-    if (!forgejoUrl || !forgejoToken) {
-      console.error("Forgejo branches error: FORGEJO_URL or FORGEJO_TOKEN not set");
+    const config = await this.getForgejoConfig();
+    if (!config) {
+      console.error("Forgejo branches error: Forgejo config not found");
       return [];
     }
 
     try {
       const adapter = new ForgejoAdapter({
-        baseUrl: forgejoUrl,
-        token: forgejoToken,
+        baseUrl: config.url,
+        token: config.token,
       });
       const result = await adapter.listBranches(
         owner,
@@ -228,17 +229,30 @@ export class GitHubDiscoverController {
     }
   }
 
+  async getForgejoConfig(): Promise<{ url: string; token: string } | null> {
+    const url = process.env["FORGEJO_URL"];
+    const token = process.env["FORGEJO_TOKEN"];
+    if (url && token) return { url, token };
+
+    try {
+      const org = await this.prisma.organization.findFirst();
+      if (!org) return null;
+      const dbUrl = await this.settings.getRawValue(org.id, "forgejo", "forgejo_url");
+      const dbToken = await this.settings.getRawValue(org.id, "forgejo", "forgejo_token");
+      if (dbUrl && dbToken) return { url: dbUrl, token: dbToken };
+    } catch { /* DB not available */ }
+    return null;
+  }
+
   @Get("forgejo/repos")
   @ApiOperation({ summary: "List repos de Forgejo" })
   async listForgejoRepos() {
-    const forgejoUrl = process.env["FORGEJO_URL"];
-    const forgejoToken = process.env["FORGEJO_TOKEN"];
-    if (!forgejoUrl || !forgejoToken) return [];
+    const config = await this.getForgejoConfig();
+    if (!config) return [];
 
     try {
-      const adapter = new ForgejoAdapter({ baseUrl: forgejoUrl, token: forgejoToken });
-      const res = await fetch(`${forgejoUrl}/api/v1/user/repos`, {
-        headers: { Authorization: `token ${forgejoToken}`, Accept: "application/json" },
+      const res = await fetch(`${config.url}/api/v1/user/repos`, {
+        headers: { Authorization: `token ${config.token}`, Accept: "application/json" },
       });
       if (!res.ok) return [];
       const repos = (await res.json()) as any[];
