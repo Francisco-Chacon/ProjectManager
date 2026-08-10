@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query } from "@nestjs/common";
+import { Controller, Get, Post, Body, Query, HttpException, HttpStatus } from "@nestjs/common";
 import { ApiOperation } from "@nestjs/swagger";
 import { Octokit } from "octokit";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -148,6 +148,7 @@ export class GitHubDiscoverController {
   @ApiOperation({ summary: "List branches of a repo (GitHub or Forgejo)" })
   async listBranches(
     @CurrentUser("id") userId: string,
+    @CurrentUser("organizationId") orgId: string,
     @Query("repo") fullName: string,
     @Query("platform") platform?: string,
   ) {
@@ -170,7 +171,7 @@ export class GitHubDiscoverController {
     }
 
     if (resolvedPlatform === "forgejo") {
-      return this.listBranchesForgejo(owner, repo);
+      return this.listBranchesForgejo(owner, repo, orgId);
     }
 
     return this.listBranchesGitHub(userId, owner, repo);
@@ -201,8 +202,9 @@ export class GitHubDiscoverController {
   private async listBranchesForgejo(
     owner: string,
     repo: string,
+    orgId?: string,
   ): Promise<Array<{ name: string }>> {
-    const config = await this.getForgejoConfig();
+    const config = await this.getForgejoConfig(orgId);
     if (!config) {
       console.error("Forgejo branches error: Forgejo config not found");
       return [];
@@ -229,32 +231,48 @@ export class GitHubDiscoverController {
     }
   }
 
-  async getForgejoConfig(): Promise<{ url: string; token: string } | null> {
+  async getForgejoConfig(
+    orgId?: string,
+  ): Promise<{ url: string; token: string } | null> {
+    try {
+      const orgIdResolved = orgId ?? (await this.prisma.organization.findFirst())?.id;
+      if (orgIdResolved) {
+        const dbUrl = await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_url");
+        const dbToken = await this.settings.getRawValue(orgIdResolved, "git_hosting", "forgejo_token");
+        if (dbUrl && dbToken) return { url: dbUrl, token: dbToken };
+      }
+    } catch { /* DB not available */ }
+
     const url = process.env["FORGEJO_URL"];
     const token = process.env["FORGEJO_TOKEN"];
     if (url && token) return { url, token };
-
-    try {
-      const org = await this.prisma.organization.findFirst();
-      if (!org) return null;
-      const dbUrl = await this.settings.getRawValue(org.id, "forgejo", "forgejo_url");
-      const dbToken = await this.settings.getRawValue(org.id, "forgejo", "forgejo_token");
-      if (dbUrl && dbToken) return { url: dbUrl, token: dbToken };
-    } catch { /* DB not available */ }
     return null;
   }
 
   @Get("forgejo/repos")
   @ApiOperation({ summary: "List repos de Forgejo" })
-  async listForgejoRepos() {
-    const config = await this.getForgejoConfig();
-    if (!config) return [];
+  async listForgejoRepos(@CurrentUser("organizationId") orgId: string) {
+    const config = await this.getForgejoConfig(orgId);
+    if (!config) {
+      throw new HttpException(
+        "Forgejo no está configurado. Configurá URL y token en Ajustes > Forgejo.",
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
     try {
       const res = await fetch(`${config.url}/api/v1/user/repos`, {
         headers: { Authorization: `token ${config.token}`, Accept: "application/json" },
       });
-      if (!res.ok) return [];
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        let message = `Forgejo respondió ${res.status}`;
+        try {
+          const parsed = JSON.parse(detail) as { message?: string };
+          if (parsed.message) message = parsed.message;
+        } catch { /* keep default */ }
+        throw new HttpException(message, HttpStatus.BAD_GATEWAY);
+      }
       const repos = (await res.json()) as any[];
       return repos.map((r: any) => ({
         id: r.id,
@@ -265,8 +283,12 @@ export class GitHubDiscoverController {
         default_branch: r.default_branch,
         description: r.description || null,
       }));
-    } catch {
-      return [];
+    } catch (err: any) {
+      if (err instanceof HttpException) throw err;
+      throw new HttpException(
+        `No se pudo conectar con Forgejo: ${err.message ?? "error desconocido"}`,
+        HttpStatus.BAD_GATEWAY,
+      );
     }
   }
 
