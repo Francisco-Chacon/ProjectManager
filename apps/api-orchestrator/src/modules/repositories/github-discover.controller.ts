@@ -29,12 +29,18 @@ export class GitHubDiscoverController {
     private readonly settings: SettingsService,
   ) {}
 
-  private async getToken(userId: string): Promise<string | null> {
+  private async getToken(userId: string, orgId?: string): Promise<string | null> {
     const key = await this.prisma.userProviderKey.findFirst({
       where: { userId, provider: "github" },
     });
-    if (!key?.apiKeyEncrypted) return null;
-    return this.crypto.decrypt(key.apiKeyEncrypted);
+    if (key?.apiKeyEncrypted) return this.crypto.decrypt(key.apiKeyEncrypted);
+
+    if (orgId) {
+      const orgPat = await this.settings.getRawValue(orgId, "git_hosting", "github_org_pat");
+      if (orgPat) return orgPat;
+    }
+
+    return null;
   }
 
   private async getForgejoToken(userId: string): Promise<string | null> {
@@ -59,8 +65,11 @@ export class GitHubDiscoverController {
 
   @Get("repos")
   @ApiOperation({ summary: "List repos accesibles via tu token GitHub" })
-  async listUserRepos(@CurrentUser("id") userId: string): Promise<GitHubRepo[]> {
-    const token = await this.getToken(userId);
+  async listUserRepos(
+    @CurrentUser("id") userId: string,
+    @CurrentUser("organizationId") orgId: string,
+  ): Promise<GitHubRepo[]> {
+    const token = await this.getToken(userId, orgId);
     if (!token) return [];
 
     const allRepos: GitHubRepo[] = [];
@@ -85,8 +94,8 @@ export class GitHubDiscoverController {
     @CurrentUser("id") userId: string,
     @Body() body: { fullName: string; projectId?: string },
   ) {
-    const token = await this.getToken(userId);
-    if (!token) throw new Error("No tenés token GitHub configurado");
+    const token = await this.getToken(userId, orgId);
+    if (!token) throw new Error("No tenés token GitHub configurado. Agregalo en Ajustes > Git.");
 
     try {
       const existing = await this.prisma.repository.findFirst({
@@ -174,15 +183,16 @@ export class GitHubDiscoverController {
       return this.listBranchesForgejo(owner, repo, orgId);
     }
 
-    return this.listBranchesGitHub(userId, owner, repo);
+    return this.listBranchesGitHub(userId, owner, repo, orgId);
   }
 
   private async listBranchesGitHub(
     userId: string,
     owner: string,
     repo: string,
+    orgId?: string,
   ): Promise<Array<{ name: string }>> {
-    const token = await this.getToken(userId);
+    const token = await this.getToken(userId, orgId);
     if (!token) return [];
 
     try {
