@@ -107,16 +107,19 @@ export class TaskOrchestratorService {
       let privateKey = (process.env["GITHUB_APP_PRIVATE_KEY"] ?? "").replace(/\\n/g, "\n");
       let clientId = process.env["GITHUB_APP_CLIENT_ID"] ?? undefined;
       let clientSecret = process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined;
+      let orgPat = process.env["GITHUB_ORG_PAT"] ?? null;
 
       if (orgId) {
         const dbAppId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_id");
         const dbPrivateKey = await this.settingsService.getRawValue(orgId, "api_keys", "github_private_key");
         const dbClientId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_id");
         const dbClientSecret = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_secret");
+        const dbOrgPat = await this.settingsService.getRawValue(orgId, "api_keys", "github_org_pat");
         if (dbAppId) appId = dbAppId;
         if (dbPrivateKey) privateKey = dbPrivateKey.replace(/\\n/g, "\n");
         if (dbClientId) clientId = dbClientId;
         if (dbClientSecret) clientSecret = dbClientSecret;
+        if (dbOrgPat) orgPat = dbOrgPat;
       }
 
       const config: GitHubAdapterConfig = {
@@ -126,7 +129,7 @@ export class TaskOrchestratorService {
         clientSecret,
       };
       const adapter = new GitHubAdapter(config);
-      const resolver = new GitHubTokenResolver(null, this.githubUserTokenSource);
+      const resolver = new GitHubTokenResolver(orgPat, this.githubUserTokenSource);
       adapter.setTokenResolver(resolver);
       this.gitHostingAdapter = adapter;
     }

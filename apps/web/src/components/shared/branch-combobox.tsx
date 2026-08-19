@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Search, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,7 @@ interface BranchComboboxProps {
   onChange: (value: string) => void;
   isLoading?: boolean;
   placeholder?: string;
+  allowCreate?: boolean;
   className?: string;
 }
 
@@ -24,6 +25,7 @@ export function BranchCombobox({
   onChange,
   isLoading,
   placeholder = "Seleccionar rama",
+  allowCreate = true,
   className,
 }: BranchComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -49,6 +51,8 @@ export function BranchCombobox({
   const filtered = branches.filter((b) =>
     b.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
+
+  const showCreate = allowCreate && debouncedSearch && !branches.some((b) => b === debouncedSearch);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -76,27 +80,41 @@ export function BranchCombobox({
             ref={inputRef}
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Buscar rama..."
+            placeholder="Buscar o escribir nueva rama..."
             className="flex h-8 w-full rounded-md bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
         <div className="max-h-48 overflow-y-auto p-1">
-          {filtered.length > 0 ? (
-            filtered.map((branch) => (
-              <div
-                key={branch}
-                className={cn(
-                  "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-xs font-mono hover:bg-accent hover:text-accent-foreground",
-                  value === branch && "bg-accent text-accent-foreground"
-                )}
-                onClick={() => { onChange(branch); setOpen(false); }}
-              >
-                <Check className={cn("mr-2 h-3 w-3", value === branch ? "opacity-100" : "opacity-0")} />
-                {branch}
-              </div>
-            ))
-          ) : (
-            <p className="py-2 text-center text-xs text-muted-foreground">Sin resultados</p>
+          {filtered.length > 0 && (
+            <div>
+              {filtered.map((branch) => (
+                <div
+                  key={branch}
+                  className={cn(
+                    "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-xs font-mono hover:bg-accent hover:text-accent-foreground",
+                    value === branch && "bg-accent text-accent-foreground"
+                  )}
+                  onClick={() => { onChange(branch); setOpen(false); }}
+                >
+                  <Check className={cn("mr-2 h-3 w-3", value === branch ? "opacity-100" : "opacity-0")} />
+                  {branch}
+                </div>
+              ))}
+            </div>
+          )}
+          {showCreate && (
+            <div
+              className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-xs font-mono hover:bg-accent hover:text-accent-foreground text-primary"
+              onClick={() => { onChange(debouncedSearch); setOpen(false); }}
+            >
+              <Plus className="mr-2 h-3 w-3" />
+              Crear rama "{debouncedSearch}"
+            </div>
+          )}
+          {!showCreate && filtered.length === 0 && (
+            <p className="py-2 text-center text-xs text-muted-foreground">
+              {branches.length === 0 ? "No hay ramas disponibles" : "Sin resultados"}
+            </p>
           )}
         </div>
       </PopoverContent>

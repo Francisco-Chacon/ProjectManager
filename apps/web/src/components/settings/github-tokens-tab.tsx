@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Trash2, Key, ExternalLink } from "lucide-react";
+import { Trash2, Key, ExternalLink, Eye, EyeOff, Shield } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
+import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
+
+const MASKED = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+
+function isMasked(value: string | null | undefined): boolean {
+  return !!(value && value.startsWith(MASKED));
+}
 
 interface TokenEntry {
   id: string;
@@ -34,8 +43,43 @@ export function GitHubTokensTab() {
     queryKey: ["auth", "me"],
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const canManage = user?.permissions?.includes("admin_settings:ver") ?? false;
+  const canManage = user?.permissions?.includes("admin_settings:editar_api_keys") ?? false;
+
+  const { data: orgSettings } = useSettings("api_keys");
+  const updateSettings = useUpdateSettings();
+  const [orgPat, setOrgPat] = useState("");
+  const [showOrgPat, setShowOrgPat] = useState(false);
+  const initialOrgPat = useRef("");
+
+  useEffect(() => {
+    if (orgSettings?.values) {
+      const raw = orgSettings.values["github_org_pat"] ?? "";
+      initialOrgPat.current = raw;
+      setOrgPat(isMasked(raw) ? "" : raw);
+    }
+  }, [orgSettings]);
+
+  const saveOrgPat = async () => {
+    if (!orgPat || isMasked(orgPat)) {
+      toast({ title: "Sin cambios", description: "No hay cambios para guardar." });
+      return;
+    }
+    try {
+      await updateSettings.mutateAsync({
+        group: "api_keys",
+        values: { github_org_pat: orgPat.trim() },
+      });
+      toast({ title: "GitHub PAT de la org guardado" });
+      initialOrgPat.current = MASKED;
+      setOrgPat("");
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: err instanceof Error ? err.message : "No se pudo guardar.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const addMutation = useMutation({
     mutationFn: (data: { provider: string; apiKey: string; label: string }) =>
@@ -71,6 +115,70 @@ export function GitHubTokensTab() {
 
   return (
     <div className="space-y-6">
+      {canManage && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              GitHub PAT de la Organización
+            </CardTitle>
+            <CardDescription>
+              Token org-level que se usa cuando un usuario no tiene PAT propio.
+              Si configurás un token personal, tiene prioridad sobre este.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="org-pat">Personal Access Token</Label>
+              <div className="relative">
+                <Input
+                  id="org-pat"
+                  type={showOrgPat ? "text" : "password"}
+                  value={orgPat}
+                  onChange={(e) => setOrgPat(e.target.value)}
+                  placeholder={
+                    isMasked(initialOrgPat.current)
+                      ? "Dejar vacío para mantener el actual"
+                      : "ghp_xxxxxxxxxxxx"
+                  }
+                  className="pr-10"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-0 top-0 h-9 w-9"
+                  onClick={() => setShowOrgPat(!showOrgPat)}
+                  aria-label={showOrgPat ? "Ocultar" : "Mostrar"}
+                >
+                  {showOrgPat ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Generá un PAT en{" "}
+                <a
+                  href="https://github.com/settings/tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline inline-flex items-center gap-1"
+                >
+                  github.com/settings/tokens
+                  <ExternalLink className="h-3 w-3" />
+                </a>{" "}
+                con scope <strong>repo</strong>.
+              </p>
+            </div>
+            <Button
+              onClick={saveOrgPat}
+              disabled={updateSettings.isPending || (!orgPat || isMasked(orgPat))}
+              className="w-full"
+            >
+              {updateSettings.isPending ? "Guardando..." : "Guardar PAT de la org"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
