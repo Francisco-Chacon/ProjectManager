@@ -256,6 +256,7 @@ export default function TasksPage() {
             targetBranch: data.targetBranch,
             config: data.config,
           } as any);
+          setShowCreateDialog(false);
         }}
         isSubmitting={createTask.isPending}
       />
