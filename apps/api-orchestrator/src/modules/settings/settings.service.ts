@@ -15,6 +15,7 @@ const ALWAYS_SENSITIVE_KEYS = new Set([
   "github_private_key",
   "github_app_client_secret",
   "github_webhook_secret",
+  "github_org_pat",
   "smtp_password",
 ]);
 
@@ -228,6 +229,15 @@ export class SettingsService {
         key: "github_webhook_secret",
         value: "",
         label: "GitHub Webhook Secret",
+        type: "string",
+        isSensitive: true,
+      },
+      {
+        group: "api_keys",
+        key: "github_org_pat",
+        value: "",
+        label: "GitHub PAT de la organización",
+        description: "Personal Access Token org-level. Se usa cuando el usuario no tiene token propio.",
         type: "string",
         isSensitive: true,
       },
