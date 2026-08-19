@@ -269,39 +269,25 @@ export function CreateTaskDialog({
                       isLoading={branchesLoading}
                       placeholder="Seleccionar rama base..."
                     />
-                    {sourceBranch && branches && (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          placeholder="O escribí el nombre de la rama base (ej: main)"
-                          value={sourceBranch}
-                          onChange={(e) => setSourceBranch(e.target.value)}
-                          className="text-xs h-8 flex-1"
-                        />
-                        {branches.some((b) => b.name === sourceBranch) ? (
-                          <Badge variant="secondary" className="text-xs shrink-0">Existe</Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-xs shrink-0 text-orange-500 border-orange-500">Nueva</Badge>
-                        )}
-                      </div>
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                      De donde saldrá el código base para la tarea.
+                    </p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">Nueva rama de trabajo (target)</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        placeholder="feat/nombre-de-la-tarea"
-                        value={targetBranch}
-                        onChange={(e) => setTargetBranch(e.target.value)}
-                        className="text-xs flex-1"
-                      />
-                      {targetBranch && branches && (
-                        branches.some((b) => b.name === targetBranch) ? (
-                          <Badge variant="destructive" className="text-xs shrink-0">Ya existe</Badge>
-                        ) : (
-                          <Badge variant="secondary" className="text-xs shrink-0">Nueva rama</Badge>
-                        )
-                      )}
-                    </div>
+                    <Input
+                      placeholder="feat/nombre-de-la-tarea"
+                      value={targetBranch}
+                      onChange={(e) => setTargetBranch(e.target.value)}
+                      className="text-xs font-mono"
+                    />
+                    {targetBranch && branches && (
+                      branches.some((b) => b.name === targetBranch) ? (
+                        <Badge variant="destructive" className="text-xs">Ya existe</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs">Nueva rama</Badge>
+                      )
+                    )}
                     <p className="text-xs text-muted-foreground">
                       El agente creará esta rama y hará el PR contra {sourceBranch || "la rama base"}.
                     </p>
