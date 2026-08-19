@@ -383,7 +383,7 @@ export default function AdminRepositoriesPage() {
             {ghLoading ? (
               <p className="text-sm text-muted-foreground">Cargando repositorios...</p>
             ) : ghRepos && ghRepos.length > 0 ? (
-              ghRepos.filter((r) => r.full_name.startsWith("INVERING-DEV/")).slice(0, 50).map((r) => (
+              ghRepos.slice(0, 50).map((r) => (
                 <div key={r.id} className="flex items-center justify-between rounded-lg border p-3">
                   <div>
                     <p className="font-mono text-sm">{r.full_name}</p>
