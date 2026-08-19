@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BranchCombobox } from "@/components/shared/branch-combobox";
 import {
   Select,
   SelectContent,
@@ -119,7 +120,7 @@ export default function RepositoriesPage() {
 function RepositoryCard({ repo }: { repo: Repository }) {
   const StatusIcon = statusConfig[repo.status || "active"]?.icon ?? CheckCircle2;
   const statusColor = statusConfig[repo.status || "active"]?.color ?? "text-muted-foreground";
-  const [expanded, setExpanded] = useState(false);
+  const [selectedBranch, setSelectedBranch] = useState(repo.defaultBranch);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
     queryKey: ["github", "branches", repo.fullPath],
@@ -128,11 +129,12 @@ function RepositoryCard({ repo }: { repo: Repository }) {
       if (repo.platform) params.set("platform", repo.platform);
       return api.get(`/github/branches?${params.toString()}`) as Promise<Array<{ name: string }>>;
     },
-    enabled: expanded,
   });
 
+  const branchNames = branches?.map((b) => b.name) ?? [];
+
   return (
-    <Card className="transition-shadow hover:shadow-md cursor-pointer" onClick={() => setExpanded(!expanded)}>
+    <Card className="transition-shadow hover:shadow-md">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -159,26 +161,19 @@ function RepositoryCard({ repo }: { repo: Repository }) {
           </div>
           <div className="flex items-center gap-1">
             <GitBranch className="h-3 w-3" />
-            <span>{repo.defaultBranch} {branches ? `(+${branches.length - 1})` : ""}</span>
+            <span>{branchNames.length > 0 ? `${branchNames.length} ramas` : repo.defaultBranch}</span>
           </div>
         </div>
 
-        {expanded && (
-          <div className="border-t pt-2 mt-2">
-            <p className="text-xs text-muted-foreground mb-2 font-medium">Ramas ({branches?.length || 0})</p>
-            {branchesLoading ? (
-              <Skeleton className="h-6 w-full" />
-            ) : branches && branches.length > 0 ? (
-              <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto">
-                {branches.map((b: any) => (
-                  <Badge key={b.name} variant="secondary" className="text-[10px] font-mono">
-                    {b.name}
-                  </Badge>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">No se pudieron cargar las ramas</p>
-            )}
+        {branchNames.length > 0 && (
+          <div>
+            <p className="text-[10px] text-muted-foreground mb-1 font-medium">Branch default</p>
+            <BranchCombobox
+              branches={branchNames}
+              value={selectedBranch}
+              onChange={setSelectedBranch}
+              isLoading={branchesLoading}
+            />
           </div>
         )}
 
