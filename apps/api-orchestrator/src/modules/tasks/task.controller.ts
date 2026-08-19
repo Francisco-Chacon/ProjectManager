@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, HttpCode, HttpStatus, ForbiddenException } from "@nestjs/common";
+import { Controller, Get, Post, Param, Body, HttpCode, HttpStatus, ForbiddenException, Query } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
@@ -113,8 +113,11 @@ export class TaskController {
 
   @Get()
   @ApiOperation({ summary: "List all tasks" })
-  findAll(@CurrentUser("organizationId") orgId: string) {
-    return this.taskService.findAll(orgId);
+  findAll(
+    @CurrentUser("organizationId") orgId: string,
+    @Query("status") status?: string,
+  ) {
+    return this.taskService.findAll(orgId, status);
   }
 
   @Get(":id")
