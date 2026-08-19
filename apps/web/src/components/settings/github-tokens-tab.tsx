@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Trash2, Key, ExternalLink, Eye, EyeOff, Shield } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
+import { useAuth } from "@/hooks/use-auth";
 
 const MASKED = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
 
@@ -39,11 +40,9 @@ export function GitHubTokensTab() {
     queryFn: () => api.get<TokenEntry[]>("/user/provider-keys"),
   });
 
-  const { data: user } = useQuery<{ permissions: string[] }>({
-    queryKey: ["auth", "me"],
-  });
+  const { can } = useAuth();
 
-  const canManage = user?.permissions?.includes("admin_settings:editar_api_keys") ?? false;
+  const canManage = can("admin_settings:editar_api_keys");
 
   const { data: orgSettings } = useSettings("api_keys");
   const updateSettings = useUpdateSettings();
