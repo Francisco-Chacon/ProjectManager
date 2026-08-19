@@ -227,12 +227,15 @@ export class TaskOrchestratorService {
     const worktreeId = `${task.repositoryId}:${branch}`;
     const correlationId = task.correlationId;
 
+    const taskConfig = task.config as Record<string, unknown> | undefined;
+    const modelOverride = taskConfig?.["model"] as string | undefined;
+
     const agentRun = await this.prisma.agentRun.create({
       data: {
         taskId,
         runId,
         agentType: "opencode",
-        model: AI_DEFAULTS.chat,
+        model: modelOverride || AI_DEFAULTS.chat,
         skills: [] as unknown as Prisma.InputJsonValue,
         tools: [] as unknown as Prisma.InputJsonValue,
         promptTokens: 0,
@@ -499,7 +502,7 @@ export class TaskOrchestratorService {
           "Run tests locally if applicable",
           "Verify no sensitive information is exposed",
         ],
-        model: AI_DEFAULTS.chat,
+        model: modelOverride || AI_DEFAULTS.chat,
         skills: [],
         tools: result.toolExecutions.map((t) => t.toolName),
         evidence: [],
