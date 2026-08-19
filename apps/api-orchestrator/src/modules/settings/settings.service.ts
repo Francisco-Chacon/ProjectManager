@@ -2,6 +2,22 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CryptoService } from "../../common/crypto.service";
 
+const ALWAYS_SENSITIVE_KEYS = new Set([
+  "forgejo_token",
+  "password",
+  "openrouter_key",
+  "openai_key",
+  "anthropic_key",
+  "google_key",
+  "mistral_key",
+  "groq_key",
+  "deepseek_key",
+  "github_private_key",
+  "github_app_client_secret",
+  "github_webhook_secret",
+  "smtp_password",
+]);
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -18,7 +34,7 @@ export class SettingsService {
     });
     return settings.map((s) => ({
       ...s,
-      value: s.isSensitive ? "••••••••" : s.value,
+      value: s.isSensitive || ALWAYS_SENSITIVE_KEYS.has(s.key) ? "••••••••" : s.value,
     }));
   }
 
@@ -56,7 +72,7 @@ export class SettingsService {
     for (const [key, value] of Object.entries(values)) {
       if (value.match(/^[••]+$/)) continue;
 
-      const sensitive = await this._isSensitive(orgId, group, key);
+      const sensitive = await this._isSensitive(orgId, group, key) || ALWAYS_SENSITIVE_KEYS.has(key);
       const data: any = {};
       if (sensitive) {
         data.encryptedValue = this.crypto.encrypt(value);
@@ -76,6 +92,7 @@ export class SettingsService {
           key,
           value: sensitive ? "••••••••" : value,
           encryptedValue: sensitive ? this.crypto.encrypt(value) : undefined,
+          isSensitive: sensitive,
           type: "string",
         },
       });
