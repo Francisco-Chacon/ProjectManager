@@ -279,6 +279,11 @@ export class ForgejoAdapter implements GitHostingPort {
       const ref = await this.get<ForgejoRef>(
         `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
       );
+      if (!ref?.object?.sha) {
+        return this.failure(new Error(
+          `No se pudo obtener el SHA de la rama '${branch}' en ${owner}/${repo}. La rama podría no existir.`
+        ));
+      }
       return this.success(ref.object.sha);
     } catch (error) {
       return this.failure(error);

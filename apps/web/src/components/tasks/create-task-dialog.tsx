@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { ModelSelector } from "@/components/shared/model-selector";
@@ -86,6 +86,12 @@ export function CreateTaskDialog({
     enabled: !!selectedRepo?.fullPath,
   });
 
+  useEffect(() => {
+    if (branches && branches.length > 0 && !sourceBranch) {
+      setSourceBranch(branches[0].name);
+    }
+  }, [branches, sourceBranch]);
+
   const reset = () => {
     setStep(0);
     setSelectedReqId("");
@@ -95,6 +101,7 @@ export function CreateTaskDialog({
     setSourceBranch("");
     setTargetBranch("");
     setSelectedProvider("");
+    setSelectedModel("");
   };
 
   const handleClose = (open: boolean) => {
@@ -247,32 +254,32 @@ export function CreateTaskDialog({
             </div>
           )}
 
-          {step === 2 && (
-            <div className="space-y-4">
-              <Label>Configurar ramas</Label>
-              {branchesLoading ? (
-                <Skeleton className="h-20 w-full" />
-              ) : (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Rama base (source)</Label>
-                    <BranchCombobox
-                      branches={branches?.map((b) => b.name) ?? []}
-                      value={sourceBranch}
-                      onChange={(v) => {
-                        setSourceBranch(v);
-                        if (!targetBranch) {
-                          const slug = selectedReq?.title?.slice(0, 30).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'task';
-                          setTargetBranch(`feat/${slug}`);
-                        }
-                      }}
-                      isLoading={branchesLoading}
-                      placeholder="Seleccionar rama base..."
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      De donde saldrá el código base para la tarea.
-                    </p>
-                  </div>
+           {step === 2 && (
+             <div className="space-y-4">
+               <Label>Configurar ramas</Label>
+               {branchesLoading ? (
+                 <Skeleton className="h-20 w-full" />
+               ) : (
+                 <div className="space-y-4">
+                   <div className="space-y-2">
+                     <Label className="text-xs text-muted-foreground">Rama base (source)</Label>
+                     <BranchCombobox
+                       branches={branches?.map((b) => b.name) ?? []}
+                       value={sourceBranch}
+                       onChange={(v) => {
+                         setSourceBranch(v);
+                         if (!targetBranch) {
+                           const slug = selectedReq?.title?.slice(0, 30).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'task';
+                           setTargetBranch(`feat/${slug}`);
+                         }
+                       }}
+                       isLoading={branchesLoading}
+                       placeholder="Seleccionar rama base..."
+                     />
+                     <p className="text-xs text-muted-foreground">
+                       De donde saldrá el código base para la tarea.
+                     </p>
+                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">Nueva rama de trabajo (target)</Label>
                     <Input
