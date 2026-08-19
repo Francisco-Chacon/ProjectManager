@@ -114,7 +114,7 @@ export class TaskOrchestratorService {
         const dbPrivateKey = await this.settingsService.getRawValue(orgId, "api_keys", "github_private_key");
         const dbClientId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_id");
         const dbClientSecret = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_secret");
-        const dbOrgPat = await this.settingsService.getRawValue(orgId, "api_keys", "github_org_pat");
+        const dbOrgPat = await this.settingsService.getRawValue(orgId, "git_hosting", "github_org_pat");
         if (dbAppId) appId = dbAppId;
         if (dbPrivateKey) privateKey = dbPrivateKey.replace(/\\n/g, "\n");
         if (dbClientId) clientId = dbClientId;
