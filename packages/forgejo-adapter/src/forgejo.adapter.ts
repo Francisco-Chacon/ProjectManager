@@ -161,8 +161,8 @@ export class ForgejoAdapter implements GitHostingPort {
         "[ForgejoAdapter] FORGEJO_TOKEN is required. Provide it via config or env variable.",
       );
     }
-    this.baseUrl = config.baseUrl.replace(/\/+$/, "");
-    this.token = config.token;
+    this.baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
+    this.token = config.token.trim();
   }
 
   // -----------------------------------------------------------------------

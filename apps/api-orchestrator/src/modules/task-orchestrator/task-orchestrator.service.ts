@@ -79,8 +79,8 @@ export class TaskOrchestratorService {
         let forgejoToken = process.env["FORGEJO_TOKEN"] ?? "";
 
         if (orgId) {
-          const dbUrl = await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_url");
-          const dbToken = await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_token");
+          const dbUrl = (await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_url"))?.trim();
+          const dbToken = (await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_token"))?.trim();
           if (dbUrl) forgejoUrl = dbUrl;
           if (dbToken) forgejoToken = dbToken;
         }
