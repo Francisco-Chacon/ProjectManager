@@ -278,7 +278,7 @@ export default function AdminRepositoriesPage() {
       />
 
       <Dialog open={!!permRepo} onOpenChange={(v) => { if (!v) setPermRepo(null); }}>
-        <DialogContent className="max-w-lg w-[calc(100%-2rem)]">
+        <DialogContent className="max-w-2xl w-[calc(100%-2rem)]">
           <DialogHeader>
             <DialogTitle>Permisos: {permRepo?.fullName}</DialogTitle>
             <DialogDescription>Gestionar accesos al repositorio</DialogDescription>
@@ -286,15 +286,15 @@ export default function AdminRepositoriesPage() {
           <div className="space-y-4">
             {permissions && permissions.length > 0 && (
               <div className="space-y-2">
-                <Label>Permisos actuales</Label>
-                <div className="space-y-1.5">
+                <Label>Permisos actuales ({permissions.length})</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {permissions.map((p) => (
                     <div key={p.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                      <div>
-                        <p className="font-medium">{p.userName}</p>
-                        <p className="text-xs text-muted-foreground">{p.userEmail} &mdash; {p.role}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium truncate">{p.userName}</p>
+                        <p className="text-xs text-muted-foreground truncate">{p.userEmail} &mdash; {p.role}</p>
                       </div>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => revokePerm.mutate({ repoId: permRepo!.id, permissionId: p.id })} disabled={revokePerm.isPending} aria-label="Revocar permiso">
+                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 ml-2" onClick={() => revokePerm.mutate({ repoId: permRepo!.id, permissionId: p.id })} disabled={revokePerm.isPending} aria-label="Revocar permiso">
                         <X className="h-3 w-3 text-destructive" />
                       </Button>
                     </div>
