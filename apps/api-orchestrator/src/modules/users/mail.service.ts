@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { PrismaService } from "../../common/database/prisma.service";
+import { SettingsService } from "../settings/settings.service";
 
 export interface SmtpConfig {
   host: string;
@@ -16,26 +16,19 @@ export interface SmtpConfig {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly settings: SettingsService) {}
 
   async getSmtpConfig(orgId: string): Promise<SmtpConfig | null> {
-    const getVal = async (group: string, key: string) => {
-      const s = await this.prisma.systemSetting.findUnique({
-        where: { organizationId_group_key: { organizationId: orgId, group, key } },
-      });
-      return s?.value ?? null;
-    };
-
-    const host = await getVal("email", "host");
-    const port = await getVal("email", "port");
-    const user = await getVal("email", "username");
-    const pass = await getVal("email", "password");
+    const host = await this.settings.getRawValue(orgId, "email", "host");
+    const port = await this.settings.getRawValue(orgId, "email", "port");
+    const user = await this.settings.getRawValue(orgId, "email", "username");
+    const pass = await this.settings.getRawValue(orgId, "email", "password");
     if (!host || !port || !user || !pass) return null;
 
-    const ssl = await getVal("email", "ssl");
-    const auth = await getVal("email", "auth");
-    const fromName = await getVal("email", "from_name");
-    const fromEmail = await getVal("email", "from_email");
+    const ssl = await this.settings.getRawValue(orgId, "email", "ssl");
+    const auth = await this.settings.getRawValue(orgId, "email", "auth");
+    const fromName = await this.settings.getRawValue(orgId, "email", "from_name");
+    const fromEmail = await this.settings.getRawValue(orgId, "email", "from_email");
 
     return {
       host, port: parseInt(port), user, pass,
