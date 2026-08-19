@@ -6,6 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "InverAI Platform",
   description: "Plataforma de desarrollo asistido por inteligencia artificial",
+  icons: { icon: "/favicon.svg" },
 };
 
 export default function RootLayout({
