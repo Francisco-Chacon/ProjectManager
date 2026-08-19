@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { SearchInput } from "@/components/shared/search-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { BranchCombobox } from "@/components/shared/branch-combobox";
 import {
   Plus, Trash2, Pencil, Shield, UserPlus, X, MoreHorizontal, Github, GitFork, Download,
 } from "lucide-react";
@@ -97,6 +98,16 @@ export default function AdminRepositoriesPage() {
   const form = useForm<RepoForm>({ resolver: zodResolver(repoSchema), defaultValues: { fullName: "", projectId: "", defaultBranch: "main" } });
   const editForm = useForm<RepoForm>({ resolver: zodResolver(repoSchema) });
   const permForm = useForm<PermForm>({ resolver: zodResolver(permSchema), defaultValues: { userId: "", role: "read" } });
+
+  const { data: editBranches } = useQuery({
+    queryKey: ["github", "branches", editRepo?.fullName],
+    queryFn: () => {
+      const params = new URLSearchParams({ repo: editRepo!.fullName });
+      if ((editRepo as any)?.platform) params.set("platform", (editRepo as any).platform);
+      return api.get(`/github/branches?${params.toString()}`) as Promise<Array<{ name: string }>>;
+    },
+    enabled: !!editRepo?.fullName,
+  });
 
   const projects = projData?.data ?? [];
   const users = usersData?.data ?? [];
@@ -258,7 +269,24 @@ export default function AdminRepositoriesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-repo-branch">Branch default</Label>
-              <Input id="edit-repo-branch" {...editForm.register("defaultBranch")} />
+              {editBranches && editBranches.length > 0 && (
+                <BranchCombobox
+                  branches={editBranches.map((b) => b.name)}
+                  value={editForm.watch("defaultBranch")}
+                  onChange={(v) => editForm.setValue("defaultBranch", v)}
+                  placeholder="Seleccionar branch..."
+                />
+              )}
+              <div className="flex items-center gap-2">
+                <Input id="edit-repo-branch" {...editForm.register("defaultBranch")} placeholder="O escribí el nombre..." className="flex-1" />
+                {editForm.watch("defaultBranch") && editBranches && (
+                  editBranches.some((b) => b.name === editForm.watch("defaultBranch")) ? (
+                    <Badge variant="secondary" className="text-xs shrink-0">Existe</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-xs shrink-0 text-orange-500 border-orange-500">Nueva</Badge>
+                  )
+                )}
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditRepo(null)} disabled={updateRepo.isPending}>Cancelar</Button>
