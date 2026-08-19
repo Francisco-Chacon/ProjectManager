@@ -287,7 +287,7 @@ export default function AdminRepositoriesPage() {
             {permissions && permissions.length > 0 && (
               <div className="space-y-2">
                 <Label>Permisos actuales</Label>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                <div className="space-y-1.5">
                   {permissions.map((p) => (
                     <div key={p.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                       <div>
