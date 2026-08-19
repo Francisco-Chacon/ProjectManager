@@ -36,17 +36,40 @@ export class TaskService {
     });
   }
 
-  async findAll(orgId: string) {
-    return this.prisma.task.findMany({
-      where: { organizationId: orgId },
+  async findAll(orgId: string, statusFilter?: string) {
+    const where: Prisma.TaskWhereInput = { organizationId: orgId };
+    if (statusFilter) where.status = statusFilter;
+
+    const tasks = await this.prisma.task.findMany({
+      where,
       orderBy: { createdAt: "desc" },
+      include: {
+        requirement: { select: { title: true } },
+        repository: { select: { fullName: true } },
+      },
     });
+
+    return tasks.map((t) => ({
+      ...t,
+      requirementTitle: t.requirement?.title ?? null,
+      repositoryName: t.repository?.fullName ?? null,
+    }));
   }
 
   async findOne(id: string, orgId: string) {
-    return this.prisma.task.findFirst({
+    const task = await this.prisma.task.findFirst({
       where: { id, organizationId: orgId },
+      include: {
+        requirement: { select: { title: true } },
+        repository: { select: { fullName: true } },
+      },
     });
+    if (!task) return null;
+    return {
+      ...task,
+      requirementTitle: task.requirement?.title ?? null,
+      repositoryName: task.repository?.fullName ?? null,
+    };
   }
 
   async updateStatus(id: string, orgId: string, status: string) {
