@@ -1,4 +1,4 @@
-import { Controller, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus, Logger, Headers } from "@nestjs/common";
+import { Controller, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus, Logger, Headers, HttpException } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import escapeHtml from "escape-html";
 import { PrismaService } from "../../common/database/prisma.service";
@@ -175,14 +175,47 @@ export class UsersController {
     @CurrentUser() currentUser: Record<string, unknown>,
   ) {
     const orgId = currentUser["organizationId"] as string;
-    const userId = currentUser["sub"] as string;
+    const currentUserId = currentUser["sub"] as string;
+
+    if (id === currentUserId) {
+      throw new HttpException("No podés eliminarte a vos mismo", HttpStatus.CONFLICT);
+    }
+
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId: orgId } });
+    if (!user) {
+      throw new HttpException("Usuario no encontrado", HttpStatus.NOT_FOUND);
+    }
+
+    const convIds = (await this.prisma.conversation.findMany({
+      where: { userId: id },
+      select: { id: true },
+    })).map(c => c.id);
+
+    if (convIds.length > 0) {
+      const msgIds = (await this.prisma.message.findMany({
+        where: { conversationId: { in: convIds } },
+        select: { id: true },
+      })).map(m => m.id);
+
+      if (msgIds.length > 0) {
+        await this.prisma.attachment.deleteMany({ where: { messageId: { in: msgIds } } });
+      }
+      await this.prisma.message.deleteMany({ where: { conversationId: { in: convIds } } });
+      await this.prisma.requirement.deleteMany({ where: { conversationId: { in: convIds } } });
+      await this.prisma.conversation.deleteMany({ where: { id: { in: convIds } } });
+    }
+
+    await this.prisma.userProviderKey.deleteMany({ where: { userId: id } });
+    await this.prisma.providerBlock.deleteMany({ where: { userId: id } });
+    await this.prisma.userRepository.deleteMany({ where: { userId: id } });
+    await this.prisma.membership.deleteMany({ where: { userId: id } });
 
     await this.audit.log({
       orgId,
       action: "user.deleted",
       resourceType: "user",
       resourceId: id,
-      userId,
+      userId: currentUserId,
     });
 
     await this.prisma.user.deleteMany({ where: { id, organizationId: orgId } });
