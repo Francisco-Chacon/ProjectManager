@@ -122,10 +122,10 @@ function RepositoryCard({ repo }: { repo: Repository }) {
   const [expanded, setExpanded] = useState(false);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
-    queryKey: ["github", "branches", (repo as any).fullName],
+    queryKey: ["github", "branches", repo.fullPath],
     queryFn: () => {
-      const params = new URLSearchParams({ repo: (repo as any).fullName });
-      if ((repo as any).platform) params.set("platform", (repo as any).platform);
+      const params = new URLSearchParams({ repo: repo.fullPath });
+      if (repo.platform) params.set("platform", repo.platform);
       return api.get(`/github/branches?${params.toString()}`) as Promise<Array<{ name: string }>>;
     },
     enabled: expanded,
