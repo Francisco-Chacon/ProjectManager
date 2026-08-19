@@ -278,7 +278,7 @@ export default function AdminRepositoriesPage() {
       />
 
       <Dialog open={!!permRepo} onOpenChange={(v) => { if (!v) setPermRepo(null); }}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg w-[calc(100%-2rem)]">
           <DialogHeader>
             <DialogTitle>Permisos: {permRepo?.fullName}</DialogTitle>
             <DialogDescription>Gestionar accesos al repositorio</DialogDescription>
