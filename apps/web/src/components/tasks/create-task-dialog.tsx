@@ -61,6 +61,7 @@ export function CreateTaskDialog({
   const [sourceBranch, setSourceBranch] = useState("");
   const [targetBranch, setTargetBranch] = useState("");
   const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
+  const [selectedProvider, setSelectedProvider] = useState("openrouter");
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -93,6 +94,7 @@ export function CreateTaskDialog({
     setPlan("");
     setSourceBranch("");
     setTargetBranch("");
+    setSelectedProvider("openrouter");
   };
 
   const handleClose = (open: boolean) => {
@@ -314,6 +316,8 @@ export function CreateTaskDialog({
               <ModelSelector
                 value={selectedModel}
                 onChange={setSelectedModel}
+                provider={selectedProvider}
+                onProviderChange={(p) => { setSelectedProvider(p); setSelectedModel(""); }}
                 label="Modelo de IA"
                 className="w-full"
               />
