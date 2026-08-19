@@ -77,7 +77,7 @@ function ModelBadge({ m }: { m: ModelInfo }) {
 export function ModelSelector({
   value,
   onChange,
-  provider = "openrouter",
+  provider,
   onProviderChange,
   label,
   className,
@@ -98,13 +98,15 @@ export function ModelSelector({
     return unique.map((p) => ({ id: p, label: PROVIDER_LABELS[p] ?? p }));
   }, [keys]);
 
+  const effectiveProvider = provider || (availableProviders.length === 1 ? availableProviders[0].id : "");
+
   const { data: models, isLoading, isError, refetch } = useQuery({
-    queryKey: ["models", "discover", provider],
+    queryKey: ["models", "discover", effectiveProvider],
     queryFn: async () => {
-      const data = await api.get<ModelInfo[]>("/providers/discover-models?provider=" + provider);
+      const data = await api.get<ModelInfo[]>("/providers/discover-models?provider=" + effectiveProvider);
       return Array.isArray(data) ? data : [];
     },
-    enabled: !!provider,
+    enabled: !!effectiveProvider,
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
@@ -140,7 +142,7 @@ export function ModelSelector({
               <Button variant="outline" role="combobox" aria-expanded={providerOpen} className="h-9 w-full justify-between px-3 font-normal">
                 <span className="flex items-center gap-2">
                   <Server className="h-3.5 w-3.5 text-muted-foreground" />
-                  {selectedProvider ? <span>{selectedProvider.label}</span> : <span className="text-muted-foreground">Proveedor...</span>}
+                  {effectiveProvider ? <span>{availableProviders.find((p) => p.id === effectiveProvider)?.label ?? effectiveProvider}</span> : <span className="text-muted-foreground">Seleccionar proveedor...</span>}
                 </span>
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
@@ -153,7 +155,7 @@ export function ModelSelector({
                       onProviderChange?.(p.id);
                       setProviderOpen(false);
                     }}>
-                      <Check className={cn("mr-2 h-4 w-4", provider === p.id ? "opacity-100" : "opacity-0")} />
+                      <Check className={cn("mr-2 h-4 w-4", effectiveProvider === p.id ? "opacity-100" : "opacity-0")} />
                       {p.label}
                     </CommandItem>
                   ))}
@@ -166,7 +168,11 @@ export function ModelSelector({
 
       <div className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">Modelo</Label>
-        {isLoading ? (
+        {!effectiveProvider && availableProviders.length === 0 ? (
+          <p className="text-xs text-muted-foreground py-2">No hay proveedores configurados. Agregá una API key en Ajustes.</p>
+        ) : !effectiveProvider ? (
+          <p className="text-xs text-muted-foreground py-2">Seleccioná un proveedor primero.</p>
+        ) : isLoading ? (
           <Skeleton className="h-9 w-full" />
         ) : isError ? (
           <div className="flex items-center gap-2 text-sm text-destructive">

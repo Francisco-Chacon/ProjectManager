@@ -60,8 +60,8 @@ export function CreateTaskDialog({
   const [plan, setPlan] = useState("");
   const [sourceBranch, setSourceBranch] = useState("");
   const [targetBranch, setTargetBranch] = useState("");
-  const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
-  const [selectedProvider, setSelectedProvider] = useState("openrouter");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [selectedProvider, setSelectedProvider] = useState("");
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -94,7 +94,7 @@ export function CreateTaskDialog({
     setPlan("");
     setSourceBranch("");
     setTargetBranch("");
-    setSelectedProvider("openrouter");
+    setSelectedProvider("");
   };
 
   const handleClose = (open: boolean) => {
