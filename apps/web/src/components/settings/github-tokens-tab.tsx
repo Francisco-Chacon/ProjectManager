@@ -188,9 +188,8 @@ export function GitHubTokensTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Cada desarrollador configura su propio Personal Access Token (PAT) de GitHub.
-            Las operaciones (PRs, branches, commits) usarán <strong>tu</strong> token,
-            respetando los permisos que ya tenés en GitHub.
+            Configurá tu propio PAT de GitHub para que los commits y PRs se firmen con tu identidad.
+            Si no configurás uno, se usará el token de la organización.
           </p>
 
           {isLoading ? (
