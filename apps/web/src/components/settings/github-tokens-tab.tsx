@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -8,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Trash2, Key, ExternalLink, Eye, EyeOff, Shield } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
@@ -19,6 +23,12 @@ const MASKED = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
 function isMasked(value: string | null | undefined): boolean {
   return !!(value && value.startsWith(MASKED));
 }
+
+const orgPatSchema = z.object({
+  pat: z.string().optional(),
+});
+
+type OrgPatForm = z.infer<typeof orgPatSchema>;
 
 interface TokenEntry {
   id: string;
@@ -41,12 +51,21 @@ export function GitHubTokensTab() {
   });
 
   const { can } = useAuth();
-
   const canManage = can("admin_settings:editar_api_keys");
 
-  const { data: orgSettings } = useSettings("api_keys");
+  const { data: orgSettings, isLoading: orgLoading } = useSettings("api_keys");
   const updateSettings = useUpdateSettings();
-  const [orgPat, setOrgPat] = useState("");
+
+  const {
+    register: registerOrg,
+    handleSubmit: handleSubmitOrg,
+    reset: resetOrg,
+    formState: { errors: orgErrors, isSubmitting: orgSubmitting },
+  } = useForm<OrgPatForm>({
+    resolver: zodResolver(orgPatSchema),
+    defaultValues: { pat: "" },
+  });
+
   const [showOrgPat, setShowOrgPat] = useState(false);
   const initialOrgPat = useRef("");
 
@@ -54,23 +73,23 @@ export function GitHubTokensTab() {
     if (orgSettings?.values) {
       const raw = orgSettings.values["github_org_pat"] ?? "";
       initialOrgPat.current = raw;
-      setOrgPat(isMasked(raw) ? "" : raw);
+      resetOrg({ pat: isMasked(raw) ? "" : raw });
     }
-  }, [orgSettings]);
+  }, [orgSettings, resetOrg]);
 
-  const saveOrgPat = async () => {
-    if (!orgPat || isMasked(orgPat)) {
+  const onSubmitOrg = async (formValues: OrgPatForm) => {
+    if (!formValues.pat || isMasked(formValues.pat)) {
       toast({ title: "Sin cambios", description: "No hay cambios para guardar." });
       return;
     }
     try {
       await updateSettings.mutateAsync({
         group: "api_keys",
-        values: { github_org_pat: orgPat.trim() },
+        values: { github_org_pat: formValues.pat.trim() },
       });
       toast({ title: "GitHub PAT de la org guardado" });
       initialOrgPat.current = MASKED;
-      setOrgPat("");
+      resetOrg({ pat: "" });
     } catch (err) {
       toast({
         title: "Error",
@@ -127,53 +146,64 @@ export function GitHubTokensTab() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="org-pat">Personal Access Token</Label>
-              <div className="relative">
-                <Input
-                  id="org-pat"
-                  type={showOrgPat ? "text" : "password"}
-                  value={orgPat}
-                  onChange={(e) => setOrgPat(e.target.value)}
-                  placeholder={
-                    isMasked(initialOrgPat.current)
-                      ? "Dejar vacío para mantener el actual"
-                      : "ghp_xxxxxxxxxxxx"
-                  }
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-0 top-0 h-9 w-9"
-                  onClick={() => setShowOrgPat(!showOrgPat)}
-                  aria-label={showOrgPat ? "Ocultar" : "Mostrar"}
-                >
-                  {showOrgPat ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
+            {orgLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-9 w-full" />
               </div>
-              <p className="text-xs text-muted-foreground">
-                Generá un PAT en{" "}
-                <a
-                  href="https://github.com/settings/tokens"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary underline inline-flex items-center gap-1"
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="org-pat">Personal Access Token</Label>
+                  <div className="relative">
+                    <Input
+                      id="org-pat"
+                      type={showOrgPat ? "text" : "password"}
+                      {...registerOrg("pat")}
+                      placeholder={
+                        isMasked(initialOrgPat.current)
+                          ? "Dejar vacío para mantener el actual"
+                          : "ghp_xxxxxxxxxxxx"
+                      }
+                      className="pr-10"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-9 w-9"
+                      onClick={() => setShowOrgPat(!showOrgPat)}
+                      aria-label={showOrgPat ? "Ocultar token" : "Mostrar token"}
+                    >
+                      {showOrgPat ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                  {orgErrors.pat && (
+                    <p className="text-sm text-destructive">{orgErrors.pat.message}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Generá un PAT en{" "}
+                    <a
+                      href="https://github.com/settings/tokens"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline inline-flex items-center gap-1"
+                    >
+                      github.com/settings/tokens
+                      <ExternalLink className="h-3 w-3" />
+                    </a>{" "}
+                    con scope <strong>repo</strong>.
+                  </p>
+                </div>
+                <Button
+                  onClick={handleSubmitOrg(onSubmitOrg)}
+                  disabled={updateSettings.isPending || orgSubmitting}
+                  className="w-full"
                 >
-                  github.com/settings/tokens
-                  <ExternalLink className="h-3 w-3" />
-                </a>{" "}
-                con scope <strong>repo</strong>.
-              </p>
-            </div>
-            <Button
-              onClick={saveOrgPat}
-              disabled={updateSettings.isPending || (!orgPat || isMasked(orgPat))}
-              className="w-full"
-            >
-              {updateSettings.isPending ? "Guardando..." : "Guardar PAT de la org"}
-            </Button>
+                  {updateSettings.isPending || orgSubmitting ? "Guardando..." : "Guardar configuración"}
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
