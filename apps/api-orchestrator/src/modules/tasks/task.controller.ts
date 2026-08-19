@@ -45,10 +45,12 @@ export class TaskController {
       dto.config,
       dto.requirementId,
       userId,
-      "pending_approval",
+      "queued",
       dto.sourceBranch,
       dto.targetBranch,
     );
+
+    await this.taskQueue.add("execute", { taskId: task.id });
 
     const reviewers = await this.prisma.user.findMany({
       where: { organizationId: orgId },
@@ -58,9 +60,9 @@ export class TaskController {
       await this.notificationService.notify({
         orgId,
         userId: reviewer.id,
-        type: "task.pending_approval",
-        title: `Nueva tarea pendiente de aprobación`,
-        body: `${currentUser["email"] as string} creó una tarea en ${dto.projectId}`,
+        type: "task.created",
+        title: `Nueva tarea en ejecución`,
+        body: `${currentUser["email"] as string} creó y ejecutó una tarea en ${dto.projectId}`,
         resourceType: "task",
         resourceId: task.id,
       });
