@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { ModelSelector } from "@/components/shared/model-selector";
+import { BranchCombobox } from "@/components/shared/branch-combobox";
 import {
   Dialog,
   DialogContent,
@@ -75,13 +76,13 @@ export function CreateTaskDialog({
   const selectedRepo = repositories?.find((r) => r.id === selectedRepoId);
 
   const { data: branches, isLoading: branchesLoading } = useQuery({
-    queryKey: ["github", "branches", (selectedRepo as any)?.fullName],
+    queryKey: ["github", "branches", selectedRepo?.fullPath],
     queryFn: () => {
-      const fullName = (selectedRepo as any)?.fullName || "";
-      const platform = (selectedRepo as any)?.platform || "github";
-      return api.get(`/github/branches?repo=${encodeURIComponent(fullName)}&platform=${platform}`) as Promise<Array<{ name: string }>>;
+      const params = new URLSearchParams({ repo: selectedRepo!.fullPath });
+      if (selectedRepo?.platform) params.set("platform", selectedRepo.platform);
+      return api.get(`/github/branches?${params.toString()}`) as Promise<Array<{ name: string }>>;
     },
-    enabled: !!(selectedRepo as any)?.fullName,
+    enabled: !!selectedRepo?.fullPath,
   });
 
   const reset = () => {
@@ -253,36 +254,34 @@ export function CreateTaskDialog({
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">Rama base (source)</Label>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                      {(branches || []).map((b: any) => (
-                        <button
-                          key={b.name}
-                          className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${
-                            sourceBranch === b.name
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "hover:bg-accent"
-                          }`}
-                          onClick={() => { setSourceBranch(b.name); if (!targetBranch) setTargetBranch(`feat/${selectedReq?.title?.slice(0, 30).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'task'}`); }}
-                        >
-                          {b.name}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        placeholder="O escribí el nombre de la rama base (ej: main)"
-                        value={sourceBranch}
-                        onChange={(e) => setSourceBranch(e.target.value)}
-                        className="text-xs h-8 flex-1"
-                      />
-                      {sourceBranch && branches && (
-                        branches.some((b: any) => b.name === sourceBranch) ? (
-                          <Badge variant="secondary" className="text-xs shrink-0">✓ Existe</Badge>
+                    <BranchCombobox
+                      branches={branches?.map((b) => b.name) ?? []}
+                      value={sourceBranch}
+                      onChange={(v) => {
+                        setSourceBranch(v);
+                        if (!targetBranch) {
+                          const slug = selectedReq?.title?.slice(0, 30).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'task';
+                          setTargetBranch(`feat/${slug}`);
+                        }
+                      }}
+                      isLoading={branchesLoading}
+                      placeholder="Seleccionar rama base..."
+                    />
+                    {sourceBranch && branches && (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          placeholder="O escribí el nombre de la rama base (ej: main)"
+                          value={sourceBranch}
+                          onChange={(e) => setSourceBranch(e.target.value)}
+                          className="text-xs h-8 flex-1"
+                        />
+                        {branches.some((b) => b.name === sourceBranch) ? (
+                          <Badge variant="secondary" className="text-xs shrink-0">Existe</Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs shrink-0 text-orange-500 border-orange-500">✨ Nueva</Badge>
-                        )
-                      )}
-                    </div>
+                          <Badge variant="outline" className="text-xs shrink-0 text-orange-500 border-orange-500">Nueva</Badge>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">Nueva rama de trabajo (target)</Label>
@@ -294,10 +293,10 @@ export function CreateTaskDialog({
                         className="text-xs flex-1"
                       />
                       {targetBranch && branches && (
-                        branches.some((b: any) => b.name === targetBranch) ? (
-                          <Badge variant="destructive" className="text-xs shrink-0">⚠ Ya existe</Badge>
+                        branches.some((b) => b.name === targetBranch) ? (
+                          <Badge variant="destructive" className="text-xs shrink-0">Ya existe</Badge>
                         ) : (
-                          <Badge variant="secondary" className="text-xs shrink-0">✨ Nueva rama</Badge>
+                          <Badge variant="secondary" className="text-xs shrink-0">Nueva rama</Badge>
                         )
                       )}
                     </div>
