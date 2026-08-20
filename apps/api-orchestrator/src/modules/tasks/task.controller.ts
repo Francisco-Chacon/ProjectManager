@@ -147,4 +147,44 @@ export class TaskController {
   ) {
     return this.taskService.cancel(id, orgId);
   }
+
+  @Post(":id/retry")
+  @HttpCode(HttpStatus.OK)
+  @Permissions("tasks:ver")
+  @ApiOperation({ summary: "Retry a failed task" })
+  async retry(
+    @Param("id") id: string,
+    @CurrentUser() currentUser: Record<string, unknown>,
+  ) {
+    const orgId = currentUser["organizationId"] as string;
+    const userId = currentUser["sub"] as string;
+
+    const task = await this.prisma.task.findFirst({
+      where: { id, organizationId: orgId },
+    });
+    if (!task) throw new ForbiddenException("Tarea no encontrada");
+    if (task.status !== "failed" && task.status !== "cancelled") {
+      throw new ForbiddenException(`La tarea está en estado ${task.status}, no se puede reintentar`);
+    }
+
+    const budgetCheck = await this.budgetService.checkBudgetByUser(orgId, userId, DEFAULT_ESTIMATED_COST_CENTS);
+    if (!budgetCheck.fits) {
+      throw new ForbiddenException("Presupuesto insuficiente para reintentar esta tarea");
+    }
+
+    await this.taskService.updateStatus(id, orgId, "queued");
+    await this.taskQueue.add("execute", { taskId: task.id });
+
+    await this.notificationService.notify({
+      orgId,
+      userId: task.createdBy ?? userId,
+      type: "task.retried",
+      title: "Tarea reintentada",
+      body: `Tu tarea fue reintentada y está en ejecución`,
+      resourceType: "task",
+      resourceId: id,
+    });
+
+    return { message: "Tarea reintentada y encolada para ejecución" };
+  }
 }
