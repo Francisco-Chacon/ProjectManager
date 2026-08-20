@@ -181,17 +181,27 @@ export class TaskOrchestratorService {
       "deepseek_key",
     ];
 
+    const providerEnvVar: Record<string, string> = {
+      openrouter_key: "OPENROUTER_KEY",
+      openai_key: "OPENAI_API_KEY",
+      anthropic_key: "ANTHROPIC_API_KEY",
+      google_key: "GOOGLE_GENERATIVE_AI_API_KEY",
+      mistral_key: "MISTRAL_API_KEY",
+      groq_key: "GROQ_API_KEY",
+      deepseek_key: "DEEPSEEK_API_KEY",
+    };
+
     const env: Record<string, string> = {};
     for (const key of providerKeys) {
       const raw = await this.settingsService.getRawValue(orgId, "api_keys", key);
       if (!raw) continue;
-      const provider = key.replace(/_key$/, "").toUpperCase();
-      env[`${provider}_API_KEY`] = raw;
+      const envVar = providerEnvVar[key];
+      if (envVar) env[envVar] = raw;
     }
 
-    const openRouterGlobal = process.env["OPENROUTER_API_KEY"];
-    if (openRouterGlobal && !env["OPENROUTER_API_KEY"]) {
-      env["OPENROUTER_API_KEY"] = openRouterGlobal;
+    const openRouterGlobal = process.env["OPENROUTER_KEY"];
+    if (openRouterGlobal && !env["OPENROUTER_KEY"]) {
+      env["OPENROUTER_KEY"] = openRouterGlobal;
     }
 
     return env;
