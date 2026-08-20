@@ -264,7 +264,7 @@ async execute(
       let succeeded = false;
 
       for (const candidate of modelCandidates) {
-        const modelArgs = [...opencodeArgs.slice(0, 4), candidate, ...opencodeArgs.slice(4)];
+        const modelArgs = [...opencodeArgs.slice(0, 4), "--model", candidate, ...opencodeArgs.slice(4)];
 
         for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
           logger("opencode_start", { model: candidate, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
@@ -294,9 +294,13 @@ async execute(
 
           raw = execResult.value.stdout;
           parsed = this.parseOpenCodeOutput(raw);
-          if (parsed.status === "failed") {
-            lastError = parsed.error ?? "OpenCode run reported failure";
-            if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(parsed.error)) {
+
+          const exitCode = execResult.value.exitCode;
+          const failed = exitCode !== 0 || parsed.status === "failed";
+          if (failed) {
+            lastError = parsed.error
+              ?? (exitCode !== 0 ? `OpenCode exited with code ${exitCode}` : "OpenCode run reported failure");
+            if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(lastError)) {
               const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
               logger("opencode_retry", { model: candidate, attempt, nextAttempt: attempt + 1, delayMs: delay, reason: lastError });
               await sleep(delay);
