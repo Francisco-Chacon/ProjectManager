@@ -690,6 +690,8 @@ export class TaskOrchestratorService {
       const message =
         error instanceof Error ? error.message : "Unknown error";
 
+      this.logger.error(`Task ${taskId} failed (run ${runId}): ${message}`);
+
       await this.failTask(task.id, task.organizationId, message);
 
       await this.prisma.agentRun
