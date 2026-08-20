@@ -41,9 +41,17 @@ export class ProviderController {
     const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", `${provider}_key`);
 
     const registered = await this.providerService.findByName(orgId, provider);
-    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
+    const providerName = provider.toLowerCase();
+    const defaultBaseUrl: Record<string, string> = {
+      openrouter: "https://openrouter.ai/api/v1",
+      openai: "https://api.openai.com/v1",
+      anthropic: "https://api.anthropic.com/v1",
+      google: "https://generativelanguage.googleapis.com/v1beta",
+      ollama: "https://ollama.com/v1",
+    };
+    const baseUrl = registered?.baseUrl || defaultBaseUrl[providerName] || "https://openrouter.ai/api/v1";
 
-    if (provider.toLowerCase() === "ollama") {
+    if (providerName === "ollama") {
       return this.discoverOllamaModels(baseUrl, apiKey);
     }
 
@@ -60,8 +68,11 @@ export class ProviderController {
 
     const data = (await response.json()) as { data?: any[] };
 
+    // Para providers directos (openai, anthropic, etc.) los IDs ya vienen sin prefijo.
+    // Solo OpenRouter devuelve IDs con prefijo (vendor/model). No filtramos por
+    // prefijo excepto en OpenRouter, para no descartar modelos reales.
     return (data.data || [])
-      .filter((m: any) => provider.toLowerCase() === "openrouter" || (m.id && m.id.startsWith(`${provider}/`)))
+      .filter((m: any) => providerName !== "openrouter" || !m.id || m.id.includes("/"))
       .map((m: any) => ({
       id: m.id,
       name: m.name || m.id,
