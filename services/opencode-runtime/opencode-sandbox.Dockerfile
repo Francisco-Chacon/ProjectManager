@@ -16,4 +16,6 @@ ENV PATH="/usr/local/bin:${PATH}"
 
 WORKDIR /workspace
 
+RUN mkdir -p /workspace && chown node:node /workspace
+
 CMD ["sleep", "infinity"]
