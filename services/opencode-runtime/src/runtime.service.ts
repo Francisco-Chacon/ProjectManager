@@ -1,9 +1,9 @@
 import Docker from "dockerode";
-import type { SandboxConfig, CommandResult, SandboxInstance, CorrelationId, ISODateTime } from "@inverai/contracts";
+import type { SandboxConfig, CommandResult, SandboxInstance, CorrelationId, ISODateTime, FileOperation } from "@inverai/contracts";
 import { SandboxManagerService } from "@inverai/sandbox-manager";
 
 const OPENCODE_INSTALL_CMD = "true"; // skip npm install, use git directly
-const DEFAULT_IMAGE = "node:20-alpine";
+const DEFAULT_IMAGE = process.env["OPENCODE_SANDBOX_IMAGE"] ?? "inverai/opencode-sandbox:dev";
 const TASK_TTL_MS = 3_600_000;
 
 interface TaskState {
@@ -142,6 +142,9 @@ async execute(
       const orgId = (context?.["organizationId"] as string) ?? "";
       const projectId = (context?.["projectId"] as string) ?? "";
       const worktreeId = (context?.["worktreeId"] as string) ?? taskId;
+      const model = (context?.["model"] as string) ?? "openai/gpt-4o";
+      const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
+      const branch = (context?.["branch"] as string) ?? "main";
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],
@@ -149,10 +152,16 @@ async execute(
         organizationId: orgId as SandboxConfig["organizationId"],
         projectId: projectId as SandboxConfig["projectId"],
         worktreeId: worktreeId as SandboxConfig["worktreeId"],
-        image: "node:20-alpine",
-        allowedCommands: ["git", "find", "cat", "ls", "mkdir", "echo", "cp", "mv", "rm", "npm", "npx", "node"],
+        image: DEFAULT_IMAGE,
+        allowedCommands: ["git", "find", "cat", "ls", "mkdir", "echo", "cp", "mv", "rm", "npm", "npx", "node", "sh", "opencode"],
         allowedNetworkDestinations: [],
-        environmentVariables: envVars,
+        environmentVariables: {
+          ...envVars,
+          HOME: workspacePath,
+          TMPDIR: workspacePath,
+          OPENCODE_ORGANIZATION: orgId,
+          OPENCODE_PROJECT: projectId,
+        },
         workspacePath,
         limits: {
           maxCpuCores: 1,
@@ -163,7 +172,7 @@ async execute(
           maxFilesToModify: 50,
           maxLinesToModify: 2000,
         },
-        networkEnabled: false,
+        networkEnabled: true,
         containerUser: "1000:1000",
       };
 
@@ -173,58 +182,54 @@ async execute(
       }
 
       sandboxId = sandboxResult.value.id;
-      logger("sandbox_created", { sandboxId });
+      logger("sandbox_created", { sandboxId, image: DEFAULT_IMAGE, model });
 
       const existing = this.tasks.get(key);
       if (existing) { existing.sandboxId = sandboxId; existing.status = "running"; }
 
-      const branch = (context?.["branch"] as string) ?? "main";
-      const repoUrl = (context?.["repositoryUrl"] as string) ?? "";
-      const fileOperations: Array<{ path: string; operation: string; content?: string; linesAdded?: number; linesRemoved?: number }> = [];
+      const timeoutMs = Math.min(timeoutSeconds, 600) * 1000;
 
-      if (repoUrl) {
-        const cloneCmd = ["clone", "--depth=1", "--branch", branch, repoUrl, workspacePath];
+      if (repositoryUrl) {
+        const cloneCmd = ["clone", "--depth=1", "--branch", branch, repositoryUrl, workspacePath];
         const cloneResult = await this.sandboxManager.executeCommand(
-          sandboxId, "git", cloneCmd, "/tmp", Math.floor(timeoutSeconds * 1000 / 3), correlationId as CorrelationId,
+          sandboxId, "git", cloneCmd, "/tmp", Math.floor(timeoutMs / 3), correlationId as CorrelationId,
         );
-
-        if (cloneResult.ok && cloneResult.value.exitCode === 0) {
-          const findResult = await this.sandboxManager.executeCommand(
-            sandboxId, "find", [workspacePath, "-type", "f", "-name", "*.ts", "-o", "-name", "*.tsx", "-o", "-name", "*.json", "-o", "-name", "*.md"],
-            workspacePath, 30_000, correlationId as CorrelationId,
+        if (!cloneResult.ok || cloneResult.value.exitCode !== 0) {
+          throw new Error(
+            `Could not clone ${branch}: ${cloneResult.ok ? cloneResult.value.stderr : cloneResult.error.message}`,
           );
-
-          const files = (findResult.ok ? findResult.value.stdout : "").split("\n").filter(Boolean).slice(0, 15);
-          const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
-
-          for (const f of files) {
-            const relPath = shortPath(f);
-            try {
-              const catResult = await this.sandboxManager.executeCommand(
-                sandboxId!, "cat", [f], workspacePath, 10_000, correlationId as CorrelationId,
-              );
-              const content = catResult.ok ? catResult.value.stdout : `// ${relPath}`;
-              fileOperations.push({
-                path: relPath,
-                operation: "create",
-                content: `// Task: ${description.slice(0, 100)}\n// Branch: ${branch}\n\n${content.slice(0, 2000)}`,
-                linesAdded: content.split("\n").length + 2,
-                linesRemoved: 0,
-              });
-            } catch {
-              fileOperations.push({ path: relPath, operation: "create", linesAdded: 1, linesRemoved: 0 });
-            }
-          }
         }
+        logger("repo_cloned", { branch });
       }
 
-      fileOperations.push({
-        path: "README.md",
-        operation: "create",
-        content: `# InverAI Task ${taskId}\n\n${description}\n\nBranch: \`${branch}\` | Run: \`${runId}\``,
-        linesAdded: 5,
-        linesRemoved: 0,
-      });
+      const opencodeArgs = [
+        "run",
+        "--format", "json",
+        "--auto",
+        "--model", model,
+        "--dir", workspacePath,
+        description,
+      ];
+
+      logger("opencode_start", { model, workspacePath });
+      const execResult = await this.sandboxManager.executeCommand(
+        sandboxId, "opencode", opencodeArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
+      );
+      logger("opencode_done", { exitCode: execResult.ok ? execResult.value.exitCode : -1, stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0 });
+
+      if (!execResult.ok) {
+        throw new Error(`OpenCode execution failed: ${execResult.error.message}`);
+      }
+
+      const raw = execResult.value.stdout;
+      const parsed = this.parseOpenCodeOutput(raw);
+      if (parsed.status === "failed") {
+        throw new Error(parsed.error ?? "OpenCode run reported failure");
+      }
+
+      const fileOperations = await this.detectChangedFiles(
+        sandboxId, workspacePath, branch, description, correlationId as CorrelationId,
+      );
 
       const durationMs = Date.now() - startedAt;
       logger("sandbox_exec_complete", { files: fileOperations.length, durationMs });
@@ -233,13 +238,15 @@ async execute(
         ok: true,
         taskId, runId,
         status: "completed",
-        summary: description.slice(0, 200),
+        summary: parsed.summary || description.slice(0, 200),
         fileOperations,
         toolExecutions: [],
         commitSha: undefined,
-        totalTokensUsed: 100,
-        totalCostInCents: 1,
+        totalTokensUsed: parsed.totalTokensUsed,
+        totalCostInCents: parsed.totalCostInCents,
         durationMs,
+        startedAt: new Date(startedAt).toISOString(),
+        completedAt: new Date().toISOString(),
       };
     } catch (err) {
       const durationMs = Date.now() - startedAt;
@@ -262,6 +269,102 @@ async execute(
         task.completedAt = Date.now();
       }
     }
+  }
+
+  private parseOpenCodeOutput(raw: string): {
+    status: "completed" | "failed";
+    summary: string;
+    totalTokensUsed: number;
+    totalCostInCents: number;
+    error?: string;
+  } {
+    let summary = "";
+    let totalTokensUsed = 0;
+    let totalCostInCents = 0;
+    let error: string | undefined;
+
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      let event: Record<string, any>;
+      try {
+        event = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+
+      if (event.type === "session.error") {
+        error = event.error?.message ?? event.error ?? "OpenCode session error";
+      }
+
+      if (event.type === "message.updated") {
+        const info = event.info ?? {};
+        if (typeof info.tokens?.total === "number") totalTokensUsed = info.tokens.total;
+        if (typeof info.cost === "number") totalCostInCents = Math.round(info.cost * 100);
+
+        const part = event.part ?? {};
+        if (part.type === "text" && typeof part.text === "string") {
+          summary = part.text;
+        }
+      }
+
+      if (event.type === "step_finish") {
+        const info = event.info ?? {};
+        if (typeof info.tokens?.total === "number") totalTokensUsed = info.tokens.total;
+        if (typeof info.cost === "number") totalCostInCents = Math.round(info.cost * 100);
+      }
+    }
+
+    if (error) {
+      return { status: "failed", summary, totalTokensUsed, totalCostInCents, error };
+    }
+    return { status: "completed", summary, totalTokensUsed, totalCostInCents };
+  }
+
+  private async detectChangedFiles(
+    sandboxId: string,
+    workspacePath: string,
+    branch: string,
+    description: string,
+    correlationId: CorrelationId,
+  ): Promise<FileOperation[]> {
+    const statusResult = await this.sandboxManager.executeCommand(
+      sandboxId, "git", ["status", "--porcelain"], workspacePath, 30_000, correlationId,
+    );
+    if (!statusResult.ok) return [];
+
+    const operations: FileOperation[] = [];
+    const lines = statusResult.value.stdout.split("\n").filter(Boolean);
+    const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
+
+    for (const line of lines) {
+      const status = line.slice(0, 2).trim();
+      const file = line.slice(3).trim();
+      if (!file) continue;
+
+      const fullPath = `${workspacePath}/${file}`;
+      const relPath = shortPath(fullPath);
+
+      if (status === "D") {
+        operations.push({ path: relPath, operation: "deleted", linesAdded: 0, linesRemoved: 0 });
+        continue;
+      }
+
+      const catResult = await this.sandboxManager.executeCommand(
+        sandboxId, "cat", [fullPath], workspacePath, 10_000, correlationId,
+      );
+      const content = catResult.ok ? catResult.value.stdout : `// ${relPath}`;
+      operations.push({
+        path: relPath,
+        operation: "created",
+        content,
+        linesAdded: content.split("\n").length,
+        linesRemoved: 0,
+      });
+    }
+
+    return operations;
   }
 
   private extractDescription(command: string, context?: Record<string, unknown>): string {

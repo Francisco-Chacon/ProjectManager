@@ -369,6 +369,22 @@ services:
         max-size: "10m"
         max-file: "1"
 
+  # ── OPENCODE-SANDBOX (imagen del sandbox con OpenCode CLI) ─────────────────
+  opencode-sandbox:
+    image: inverai/opencode-sandbox:dev
+    build:
+      context: ../..
+      dockerfile: services/opencode-runtime/opencode-sandbox.Dockerfile
+    container_name: inverai-opencode-sandbox
+    profiles:
+      - sandbox
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "1"
+
   # ── OPENCODE-RUNTIME ─────────────────────────────────────────────────
   opencode-runtime:
     image: inverai/opencode-runtime:dev
@@ -384,6 +400,7 @@ services:
     environment:
       - PORT=7070
       - DOCKER_HOST=tcp://docker-socket-proxy:2375
+      - OPENCODE_SANDBOX_IMAGE=inverai/opencode-sandbox:dev
     depends_on:
       api-orchestrator:
         condition: service_started

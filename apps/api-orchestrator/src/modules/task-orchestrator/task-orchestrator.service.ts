@@ -170,6 +170,33 @@ export class TaskOrchestratorService {
     };
   }
 
+  private async loadProviderEnv(orgId: string): Promise<Record<string, string>> {
+    const providerKeys = [
+      "openrouter_key",
+      "openai_key",
+      "anthropic_key",
+      "google_key",
+      "mistral_key",
+      "groq_key",
+      "deepseek_key",
+    ];
+
+    const env: Record<string, string> = {};
+    for (const key of providerKeys) {
+      const raw = await this.settingsService.getRawValue(orgId, "api_keys", key);
+      if (!raw) continue;
+      const provider = key.replace(/_key$/, "").toUpperCase();
+      env[`${provider}_API_KEY`] = raw;
+    }
+
+    const openRouterGlobal = process.env["OPENROUTER_API_KEY"];
+    if (openRouterGlobal && !env["OPENROUTER_API_KEY"]) {
+      env["OPENROUTER_API_KEY"] = openRouterGlobal;
+    }
+
+    return env;
+  }
+
   async executeTask(taskId: string, runId: string): Promise<void> {
     const task = await this.prisma.task.findUnique({
       where: { id: taskId },
@@ -348,6 +375,18 @@ export class TaskOrchestratorService {
 
       const description = task.requirement?.description ?? "";
 
+      const cloneResult = await gh.cloneRepository(
+        owner,
+        repoName,
+        { ref: baseBranch, depth: 1 },
+        correlationId as any,
+      );
+      if (!cloneResult.ok) {
+        throw new Error(`Could not get clone credentials: ${cloneResult.error.message}`);
+      }
+
+      const providerEnv = await this.loadProviderEnv(task.organizationId);
+
       const taskContext: TaskContext = {
         taskId: taskId as any,
         runId: runId as any,
@@ -366,6 +405,9 @@ export class TaskOrchestratorService {
         baseCommit: baseSha,
         timeoutSeconds: 600,
         maxBudgetInCents: maxBudgetInCents as any,
+        model: modelOverride || AI_DEFAULTS.chat,
+        repositoryUrl: cloneResult.value.cloneUrl,
+        environmentVariables: providerEnv,
       };
 
       const sandboxLimits = await this.loadSandboxLimits(task.organizationId);

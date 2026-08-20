@@ -112,6 +112,10 @@ export interface TaskContext {
   readonly maxBudgetInCents?: import("./common.types").CostInCents;
   /** Variables de entorno inyectadas (nunca secretos) */
   readonly environmentVariables?: Record<string, string>;
+  /** Modelo de IA a utilizar (ej: openai/gpt-4o, poolside/laguna-s-2.1:free) */
+  readonly model?: string;
+  /** URL de clonado del repositorio con credenciales de corta duración */
+  readonly repositoryUrl?: string;
 }
 
 // ---- Task result ----
