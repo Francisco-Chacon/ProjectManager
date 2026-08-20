@@ -21,6 +21,7 @@ export interface AgentRun {
   toolCalls: ToolCall[];
   artifacts: Artifact[];
   errors: RunError[];
+  error?: string;
 }
 
 export interface ToolCall {

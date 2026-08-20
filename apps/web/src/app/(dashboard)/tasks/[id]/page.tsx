@@ -204,10 +204,24 @@ export default function TaskDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Revisá los detalles de las ejecuciones para ver los errores
-                  específicos. Podés reintentar la tarea o crear una nueva.
-                </p>
+                {runs?.find((r) => r.error)?.error ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      Motivo del fallo:
+                    </p>
+                    <pre className="whitespace-pre-wrap rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+                      {runs.find((r) => r.error)!.error}
+                    </pre>
+                    <p className="text-sm text-muted-foreground">
+                      Podés reintentar la tarea o crear una nueva.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Revisá los detalles de las ejecuciones para ver los errores
+                    específicos. Podés reintentar la tarea o crear una nueva.
+                  </p>
+                )}
               </CardContent>
             </Card>
           )}
