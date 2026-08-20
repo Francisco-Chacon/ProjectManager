@@ -276,15 +276,15 @@ export class ForgejoAdapter implements GitHostingPort {
     _correlationId: CorrelationId,
   ): Promise<Result<string>> {
     try {
-      const ref = await this.get<ForgejoRef>(
-        `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
+      const branchInfo = await this.get<{ name: string; commit: { id: string } }>(
+        `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`,
       );
-      if (!ref?.object?.sha) {
+      if (!branchInfo?.commit?.id) {
         return this.failure(new Error(
           `No se pudo obtener el SHA de la rama '${branch}' en ${owner}/${repo}. La rama podría no existir.`
         ));
       }
-      return this.success(ref.object.sha);
+      return this.success(branchInfo.commit.id);
     } catch (error) {
       return this.failure(error);
     }
