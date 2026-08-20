@@ -18,9 +18,28 @@ interface TaskProgressProps {
 }
 
 export function TaskProgress({ status, durationPerStep }: TaskProgressProps) {
-  const currentStepIndex = STEPS.findIndex((s) => s.key === status);
+  const inProgressSteps = ["queued", "preparing", "running", "validating", "delivering"];
+  const isInProgress = inProgressSteps.includes(status);
   const isFailed = status === "failed";
+  const isSuccess = status === "success";
   const isCancelled = status === "cancelled";
+
+  const stepIndex = STEPS.findIndex((s) => s.key === status);
+  const activeStepIndex = isSuccess
+    ? STEPS.length - 1
+    : isFailed
+      ? STEPS.length - 1
+      : isCancelled
+        ? 0
+        : Math.max(stepIndex, 0);
+  const completedSteps = isSuccess
+    ? STEPS.length
+    : isFailed
+      ? STEPS.length - 1
+      : isCancelled
+        ? 0
+        : Math.max(stepIndex, 0);
+  const ariaValueNow = isFailed || isCancelled ? 0 : completedSteps;
 
   const formatDuration = (ms?: number) => {
     if (ms === undefined) return null;
@@ -30,15 +49,15 @@ export function TaskProgress({ status, durationPerStep }: TaskProgressProps) {
   };
 
   return (
-    <div className="relative" role="progressbar" aria-label="Progreso de la tarea" aria-valuenow={currentStepIndex + 1} aria-valuemin={0} aria-valuemax={STEPS.length}>
+    <div className="relative" role="progressbar" aria-label="Progreso de la tarea" aria-valuenow={ariaValueNow} aria-valuemin={0} aria-valuemax={STEPS.length}>
       <div className="absolute left-[15px] top-2 bottom-2 w-px bg-border" aria-hidden="true" />
 
       <div className="space-y-4">
         {STEPS.map((step, index) => {
-          const isCompleted = currentStepIndex >= 0 && index < currentStepIndex;
-          const isCurrent = index === currentStepIndex;
-          const isError = isFailed && isCurrent;
-          const isPending = index > currentStepIndex;
+          const isCompleted = index < completedSteps;
+          const isCurrent = isInProgress && index === activeStepIndex;
+          const isError = isFailed && !isCancelled && index === activeStepIndex;
+          const isPending = !isCompleted && !isCurrent && !isError;
 
           return (
             <div key={step.key} className="relative flex items-start gap-4 pl-2">
