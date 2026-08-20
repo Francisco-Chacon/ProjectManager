@@ -421,6 +421,7 @@ async execute(
 
       const fileOperations = await this.detectChangedFiles(
         sandboxId, workspacePath, branch, description, correlationId as CorrelationId,
+        (context?.["baseCommit"] as string | undefined),
       );
 
       const durationMs = Date.now() - startedAt;
@@ -548,36 +549,51 @@ async execute(
     branch: string,
     description: string,
     correlationId: CorrelationId,
+    baseCommit?: string,
   ): Promise<FileOperation[]> {
+    const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
+
+    // Lista de archivos: combina archivos modificados/no-trackeados (git status)
+    // con los que opencode haya commiteado contra el commit base.
+    const fileSet = new Set<string>();
     const statusResult = await this.sandboxManager.executeCommand(
       sandboxId, "git", ["status", "--porcelain"], workspacePath, 30_000, correlationId,
     );
-    if (!statusResult.ok) return [];
+    if (statusResult.ok) {
+      for (const line of statusResult.value.stdout.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        // Formato: XY path (XY puede ser "??" para untracked)
+        const file = line.slice(3).trim();
+        if (file) fileSet.add(shortPath(`${workspacePath}/${file}`));
+      }
+    }
+
+    // Si opencode commiteó, los archivos ya no aparecen en git status.
+    // Detectamos archivos nuevos/modificados respecto al base commit (o al parent de HEAD).
+    const diffResult = await this.sandboxManager.executeCommand(
+      sandboxId, "git", ["diff", "--name-status", baseCommit || "HEAD^", "HEAD"], workspacePath, 30_000, correlationId,
+    );
+    if (diffResult.ok) {
+      for (const line of diffResult.value.stdout.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const file = trimmed.split(/\t/)[1];
+        if (file) fileSet.add(shortPath(`${workspacePath}/${file}`));
+      }
+    }
 
     const operations: FileOperation[] = [];
-    const lines = statusResult.value.stdout.split("\n").filter(Boolean);
-    const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
-
-    for (const line of lines) {
-      const status = line.slice(0, 2).trim();
-      const file = line.slice(3).trim();
-      if (!file) continue;
-
-      const fullPath = `${workspacePath}/${file}`;
-      const relPath = shortPath(fullPath);
-
-      if (status === "D") {
-        operations.push({ path: relPath, operation: "deleted", linesAdded: 0, linesRemoved: 0 });
-        continue;
-      }
-
+    for (const relPath of fileSet) {
+      if (!relPath || relPath === "." || relPath === "..") continue;
+      const fullPath = `${workspacePath}/${relPath}`;
       const catResult = await this.sandboxManager.executeCommand(
         sandboxId, "cat", [fullPath], workspacePath, 10_000, correlationId,
       );
-      const content = catResult.ok ? catResult.value.stdout : `// ${relPath}`;
+      const content = catResult.ok ? catResult.value.stdout : "";
       operations.push({
         path: relPath,
-        operation: "created",
+        operation: content ? "created" : "deleted",
         content,
         linesAdded: content.split("\n").length,
         linesRemoved: 0,
