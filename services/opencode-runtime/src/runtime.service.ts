@@ -5,6 +5,7 @@ import { SandboxManagerService } from "@inverai/sandbox-manager";
 const OPENCODE_INSTALL_CMD = "true"; // skip npm install, use git directly
 const DEFAULT_IMAGE = process.env["OPENCODE_SANDBOX_IMAGE"] ?? "inverai/opencode-sandbox:dev";
 const TASK_TTL_MS = 3_600_000;
+const HARD_TIMEOUT_CAP_SECONDS = 1800;
 const MAX_OPENCODE_ATTEMPTS = 3;
 const OPENCODE_RETRY_BASE_DELAY_MS = 2_000;
 const DEFAULT_FALLBACK_MODELS = [
@@ -221,7 +222,7 @@ async execute(
           maxMemoryMb: 2048,
           maxDiskMb: 4096,
           maxProcesses: 64,
-          maxTimeoutSeconds: Math.min(timeoutSeconds, 600),
+          maxTimeoutSeconds: Math.min(timeoutSeconds, HARD_TIMEOUT_CAP_SECONDS),
           maxFilesToModify: 50,
           maxLinesToModify: 2000,
         },
@@ -240,7 +241,7 @@ async execute(
       const existing = this.tasks.get(key);
       if (existing) { existing.sandboxId = sandboxId; existing.status = "running"; }
 
-      const timeoutMs = Math.min(timeoutSeconds, 600) * 1000;
+      const timeoutMs = Math.min(timeoutSeconds, HARD_TIMEOUT_CAP_SECONDS) * 1000;
 
       if (repositoryUrl) {
         const cloneCmd = ["clone", "--depth=1", "--branch", branch, repositoryUrl, workspacePath];
