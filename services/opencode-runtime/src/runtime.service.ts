@@ -559,6 +559,7 @@ async execute(
     const statusResult = await this.sandboxManager.executeCommand(
       sandboxId, "git", ["status", "--porcelain"], workspacePath, 30_000, correlationId,
     );
+    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "git_status_diag", ok: statusResult.ok, stdout: statusResult.ok ? statusResult.value.stdout : statusResult.error?.message }) + "\n");
     if (statusResult.ok) {
       for (const line of statusResult.value.stdout.split("\n")) {
         const trimmed = line.trim();
@@ -574,6 +575,7 @@ async execute(
     const diffResult = await this.sandboxManager.executeCommand(
       sandboxId, "git", ["diff", "--name-status", baseCommit || "HEAD^", "HEAD"], workspacePath, 30_000, correlationId,
     );
+    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_diff_diag", ok: diffResult.ok, stdout: diffResult.ok ? diffResult.value.stdout : diffResult.error?.message, baseCommit }) + "\n");
     if (diffResult.ok) {
       for (const line of diffResult.value.stdout.split("\n")) {
         const trimmed = line.trim();
