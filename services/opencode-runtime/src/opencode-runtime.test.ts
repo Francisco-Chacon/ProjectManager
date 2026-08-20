@@ -1,9 +1,50 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
+import { isTransientProviderError, resolveFallbackModels } from "./runtime.service";
 
 void describe("OpenCodeRuntime exports", () => {
   void it("runtime service module can be imported", async () => {
     const mod = await import("./runtime.service");
     assert.ok(typeof mod.OpenCodeRuntimeService === "function");
+  });
+});
+
+void describe("isTransientProviderError", () => {
+  void it("detects transient provider errors", () => {
+    assert.ok(isTransientProviderError("Unexpected server error. Check server logs for details."));
+    assert.ok(isTransientProviderError("rate limit exceeded"));
+    assert.ok(isTransientProviderError("Service unavailable"));
+    assert.ok(isTransientProviderError("Request timed out"));
+    assert.ok(isTransientProviderError("HTTP 503"));
+    assert.ok(isTransientProviderError("HTTP 500"));
+    assert.ok(isTransientProviderError("upstream provider failed"));
+  });
+
+  void it("does not flag permanent errors", () => {
+    assert.equal(isTransientProviderError("Missing Authentication header"), false);
+    assert.equal(isTransientProviderError("Model not found"), false);
+    assert.equal(isTransientProviderError("Invalid API key"), false);
+    assert.equal(isTransientProviderError(undefined), false);
+    assert.equal(isTransientProviderError(""), false);
+  });
+});
+
+void describe("resolveFallbackModels", () => {
+  void it("returns default fallbacks when no env configured", () => {
+    const previous = process.env["OPENCODE_FALLBACK_MODELS"];
+    delete process.env["OPENCODE_FALLBACK_MODELS"];
+    const models = resolveFallbackModels();
+    assert.ok(models.length > 0);
+    assert.ok(models.includes("openai/gpt-oss-20b:free"));
+    if (previous) process.env["OPENCODE_FALLBACK_MODELS"] = previous;
+  });
+
+  void it("returns configured fallbacks when env set", () => {
+    const previous = process.env["OPENCODE_FALLBACK_MODELS"];
+    process.env["OPENCODE_FALLBACK_MODELS"] = "model-a, model-b ,model-c";
+    const models = resolveFallbackModels();
+    assert.deepEqual(models, ["model-a", "model-b", "model-c"]);
+    if (previous) process.env["OPENCODE_FALLBACK_MODELS"] = previous;
+    else delete process.env["OPENCODE_FALLBACK_MODELS"];
   });
 });

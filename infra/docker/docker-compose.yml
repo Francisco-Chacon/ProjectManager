@@ -401,6 +401,7 @@ services:
       - PORT=7070
       - DOCKER_HOST=tcp://docker-socket-proxy:2375
       - OPENCODE_SANDBOX_IMAGE=inverai/opencode-sandbox:dev
+      - OPENCODE_FALLBACK_MODELS=${OPENCODE_FALLBACK_MODELS:-openai/gpt-oss-20b:free,google/gemma-4-26b-a4b-it:free,cohere/north-mini-code:free,z-ai/glm-5.2:free}
     depends_on:
       api-orchestrator:
         condition: service_started
