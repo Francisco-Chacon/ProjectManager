@@ -358,7 +358,7 @@ export class TaskOrchestratorService {
       });
 
       const taskConfig = task.config as Record<string, unknown> | undefined;
-      const runtimeName = (taskConfig?.["agentRuntime"] as string | undefined) ?? "hermes";
+      const runtimeName = (taskConfig?.["agentRuntime"] as string | undefined) ?? "opencode";
       const maxBudgetInCents = (taskConfig?.["maxBudgetInCents"] as number | undefined) ?? budgetCheck.remaining;
 
       const runtime = this.injectedRuntime ?? createRuntimeAdapter(runtimeName);
