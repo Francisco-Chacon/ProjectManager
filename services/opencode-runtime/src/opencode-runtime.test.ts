@@ -87,8 +87,8 @@ void describe("routeModelByProvider", () => {
     assert.equal(routeModelByProvider("openai/gpt-4o", "openrouter"), "openrouter/openai/gpt-4o");
   });
 
-  void it("routes ollama models with ollama/ prefix", () => {
-    assert.equal(routeModelByProvider("deepseek-v4-flash:0731", "ollama"), "ollama/deepseek-v4-flash:0731");
+  void it("routes ollama models with ollama-cloud/ prefix", () => {
+    assert.equal(routeModelByProvider("deepseek-v4-flash:0731", "ollama"), "ollama-cloud/deepseek-v4-flash:0731");
   });
 
   void it("routes openai models with openai/ prefix", () => {
@@ -96,7 +96,7 @@ void describe("routeModelByProvider", () => {
   });
 
   void it("does not double-prefix when already correct", () => {
-    assert.equal(routeModelByProvider("ollama/deepseek-v4-flash:0731", "ollama"), "ollama/deepseek-v4-flash:0731");
+    assert.equal(routeModelByProvider("ollama-cloud/deepseek-v4-flash:0731", "ollama"), "ollama-cloud/deepseek-v4-flash:0731");
     assert.equal(routeModelByProvider("openai/gpt-5", "openai"), "openai/gpt-5");
   });
 
