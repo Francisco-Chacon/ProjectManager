@@ -45,9 +45,9 @@ void describe("toOpenRouterModel", () => {
 });
 
 void describe("buildImplementationPrompt", () => {
-  void it("wraps the task with a directive to implement without questions", () => {
+  void it("wraps the task with a directive to implement exactly without deviating", () => {
     const prompt = buildImplementationPrompt("Construir un sistema de facturación");
-    assert.ok(prompt.includes("NO hagas preguntas aclaratorias"));
+    assert.ok(prompt.includes("EXACTAMENTE"));
     assert.ok(prompt.includes("Construir un sistema de facturación"));
   });
 
