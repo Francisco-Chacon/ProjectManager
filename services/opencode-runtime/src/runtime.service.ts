@@ -58,7 +58,7 @@ export function routeModelByProvider(model: string, provider?: string): string {
   if (p === "openrouter") return toOpenRouterModel(model);
 
   const prefixMap: Record<string, string> = {
-    ollama: "ollama",
+    ollama: "ollama-cloud",
     openai: "openai",
     anthropic: "anthropic",
     google: "google",
