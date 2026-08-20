@@ -39,17 +39,23 @@ export class ProviderController {
     @Query("provider") provider: string,
   ) {
     const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", `${provider}_key`);
+
+    const registered = await this.providerService.findByName(orgId, provider);
+    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
+
+    if (provider.toLowerCase() === "ollama") {
+      return this.discoverOllamaModels(baseUrl, apiKey);
+    }
+
     if (!apiKey) {
       return { error: "API key no configurada. Agregala en Ajustes → API Keys." };
     }
 
-    const registered = await this.providerService.findByName(orgId, provider);
-    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
     const url = `${baseUrl.replace(/\/$/, "")}/models`;
 
     const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
     if (!response.ok) {
-      return { error: `Proveedor respondió con status ${response.status}. Verificá la baseUrl (debe incluir /v1).` };
+      return { error: `Proveedor respondió con status ${response.status}. Verificá la baseUrl.` };
     }
 
     const data = (await response.json()) as { data?: any[] };
@@ -61,6 +67,26 @@ export class ProviderController {
       name: m.name || m.id,
       contextLength: m.context_length,
       pricing: m.pricing,
+    }));
+  }
+
+  private async discoverOllamaModels(baseUrl: string, apiKey: string | null): Promise<unknown> {
+    const root = baseUrl.trim().replace(/\/v1\/?$/, "").replace(/\/$/, "");
+    const url = `${root}/api/tags`;
+    const headers: Record<string, string> = {};
+    if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      return { error: `Ollama respondió con status ${response.status}. Verificá la baseUrl (debe apuntar a https://ollama.com, sin /v1) y la API key.` };
+    }
+
+    const data = (await response.json()) as { models?: Array<{ name: string; model: string }> };
+    return (data.models || []).map((m) => ({
+      id: m.model || m.name,
+      name: m.name || m.model,
+      contextLength: undefined,
+      pricing: undefined,
     }));
   }
 
