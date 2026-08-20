@@ -110,17 +110,16 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
   ): Promise<Result<TaskResult>> {
     try {
       const command = buildOpenCodeCommand(context, config);
-      const opencodeUrl = this.getExecUrl("/execute");
+      const execUrl = this.getExecUrl("/execute");
+      const resultUrl = this.getExecUrl(`/result/${context.taskId}/${context.runId}`);
 
+      // Dispara el trabajo en el runtime; el POST responde rápido.
       const controller = new AbortController();
-      const timeout = setTimeout(
-        () => controller.abort(),
-        (context.timeoutSeconds + 30) * 1000,
-      );
+      const dispatchTimeout = setTimeout(() => controller.abort(), 30_000);
 
       let response: Response;
       try {
-        response = await fetch(opencodeUrl, {
+        response = await fetch(execUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -150,7 +149,7 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
           signal: controller.signal,
         });
       } finally {
-        clearTimeout(timeout);
+        clearTimeout(dispatchTimeout);
       }
 
       if (!response.ok) {
@@ -163,7 +162,6 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
             ),
           };
         }
-
         const errorText = await response.text().catch(() => "unknown error");
         return {
           ok: false,
@@ -174,16 +172,51 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
         };
       }
 
-      const output = await response.text();
-      let result: TaskResult;
-      try {
-        result = parseOpenCodeOutput(output, context);
-      } catch (e) {
-        console.error(`[OpenCode] parseOpenCodeOutput threw: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-        throw e;
+      // El POST disparó el trabajo y respondió. Hacer polling del resultado.
+      const deadline = Date.now() + (context.timeoutSeconds + 60) * 1000;
+      let lastErr: unknown;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const pollController = new AbortController();
+        const pollTimeout = setTimeout(() => pollController.abort(), 10_000);
+        let pollRes: Response;
+        try {
+          pollRes = await fetch(resultUrl, { signal: pollController.signal });
+        } catch (e) {
+          lastErr = e;
+          clearTimeout(pollTimeout);
+          continue;
+        } finally {
+          clearTimeout(pollTimeout);
+        }
+        if (!pollRes.ok) {
+          lastErr = new Error(`result status ${pollRes.status}`);
+          continue;
+        }
+        const data = (await pollRes.json()) as {
+          status?: string;
+          result?: TaskResult | null;
+          error?: string | null;
+        };
+        if (data.status === "completed" && data.result) {
+          return { ok: true, value: data.result };
+        }
+        if (data.status === "failed") {
+          return {
+            ok: false,
+            error: toAppError("OPENCODE_EXECUTE_FAILED", data.error ?? "OpenCode run reported failure"),
+          };
+        }
       }
 
-      return { ok: true, value: result };
+      return {
+        ok: false,
+        error: toAppError(
+          "OPENCODE_EXECUTE_TIMEOUT",
+          "OpenCode execution timed out while waiting for the result",
+          lastErr,
+        ),
+      };
     } catch (err) {
       console.error(`[OpenCode] executeTask threw: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
       return {

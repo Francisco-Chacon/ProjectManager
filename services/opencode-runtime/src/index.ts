@@ -59,6 +59,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && path.startsWith("/result/")) {
+      const parts = path.split("/");
+      const taskId = parts[2] ?? "";
+      const runId = parts[3] ?? "";
+      const result = await runtime.getResult(taskId, runId);
+      json(res, 200, result);
+      return;
+    }
+
     if (req.method === "POST" && path.startsWith("/cancel/")) {
       const parts = path.split("/");
       const taskId = parts[2] ?? "";
