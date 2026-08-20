@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel } from "./runtime.service";
+import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel, buildImplementationPrompt } from "./runtime.service";
 
 void describe("OpenCodeRuntime exports", () => {
   void it("runtime service module can be imported", async () => {
@@ -41,6 +41,19 @@ void describe("toOpenRouterModel", () => {
 
   void it("handles empty string", () => {
     assert.equal(toOpenRouterModel(""), "");
+  });
+});
+
+void describe("buildImplementationPrompt", () => {
+  void it("wraps the task with a directive to implement without questions", () => {
+    const prompt = buildImplementationPrompt("Construir un sistema de facturación");
+    assert.ok(prompt.includes("NO hagas preguntas aclaratorias"));
+    assert.ok(prompt.includes("Construir un sistema de facturación"));
+  });
+
+  void it("has a fallback when description is empty", () => {
+    const prompt = buildImplementationPrompt("");
+    assert.ok(prompt.includes("Implementar la tarea descrita en este repositorio"));
   });
 });
 
