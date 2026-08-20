@@ -426,7 +426,7 @@ async execute(
       const durationMs = Date.now() - startedAt;
       logger("sandbox_exec_complete", { files: fileOperations.length, durationMs, model: usedModel });
 
-      return {
+      const result = {
         ok: true,
         taskId, runId,
         status: "completed",
@@ -441,16 +441,22 @@ async execute(
         startedAt: new Date(startedAt).toISOString(),
         completedAt: new Date().toISOString(),
       };
+      const doneTask = this.tasks.get(key);
+      if (doneTask) doneTask.result = result;
+      return result;
     } catch (err) {
       const durationMs = Date.now() - startedAt;
       logger("sandbox_exec_failed", { error: (err as Error).message, durationMs });
-      return {
+      const errResult = {
         ok: false,
         taskId, runId,
         status: "failed",
         error: (err as Error).message,
         durationMs,
       };
+      const failedTask = this.tasks.get(key);
+      if (failedTask) failedTask.result = errResult;
+      return errResult;
     } finally {
       if (sandboxId) {
         await this.sandboxManager.destroySandbox(sandboxId, correlationId as CorrelationId).catch(() => {});
@@ -462,6 +468,24 @@ async execute(
         task.completedAt = Date.now();
       }
     }
+  }
+
+  async getResult(taskId: string, runId: string): Promise<Record<string, unknown>> {
+    const key = `${taskId}:${runId}`;
+    const task = this.tasks.get(key);
+    if (!task) {
+      return { status: "unknown", taskId, runId };
+    }
+    return {
+      status: task.status,
+      taskId,
+      runId,
+      result: task.result ?? null,
+      error: task.error ?? null,
+      totalTokens: task.totalTokens ?? 0,
+      costInCents: task.costInCents ?? 0,
+      model: task.model,
+    };
   }
 
   private parseOpenCodeOutput(raw: string): {
