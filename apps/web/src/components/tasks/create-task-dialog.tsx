@@ -128,7 +128,7 @@ export function CreateTaskDialog({
       type: taskType,
       sourceBranch,
       targetBranch,
-      config: { description: plan || selectedReq?.title, model: selectedModel },
+      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider },
     });
   };
 

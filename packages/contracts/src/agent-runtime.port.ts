@@ -114,6 +114,8 @@ export interface TaskContext {
   readonly environmentVariables?: Record<string, string>;
   /** Modelo de IA a utilizar (ej: openai/gpt-4o, poolside/laguna-s-2.1:free) */
   readonly model?: string;
+  /** Proveedor del modelo (ej: openrouter, openai, anthropic, ollama) */
+  readonly provider?: string;
   /** URL de clonado del repositorio con credenciales de corta duración */
   readonly repositoryUrl?: string;
 }

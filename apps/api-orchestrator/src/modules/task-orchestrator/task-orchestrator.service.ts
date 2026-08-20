@@ -186,6 +186,7 @@ export class TaskOrchestratorService {
       "mistral_key",
       "groq_key",
       "deepseek_key",
+      "Ollama_key",
     ];
 
     const providerEnvVar: Record<string, string> = {
@@ -196,6 +197,7 @@ export class TaskOrchestratorService {
       mistral_key: "MISTRAL_API_KEY",
       groq_key: "GROQ_API_KEY",
       deepseek_key: "DEEPSEEK_API_KEY",
+      Ollama_key: "OLLAMA_API_KEY",
     };
 
     const env: Record<string, string> = {};
@@ -273,6 +275,7 @@ export class TaskOrchestratorService {
 
     const taskConfig = task.config as Record<string, unknown> | undefined;
     const modelOverride = taskConfig?.["model"] as string | undefined;
+    const taskProvider = (taskConfig?.["provider"] as string | undefined) ?? "openrouter";
 
     const agentRun = await this.prisma.agentRun.create({
       data: {
@@ -424,6 +427,7 @@ export class TaskOrchestratorService {
         timeoutSeconds: sandboxLimits.maxTimeoutSeconds,
         maxBudgetInCents: maxBudgetInCents as any,
         model: modelOverride || AI_DEFAULTS.chat,
+        provider: taskProvider,
         repositoryUrl: cloneResult.value.cloneUrl,
         environmentVariables: providerEnv,
       };
