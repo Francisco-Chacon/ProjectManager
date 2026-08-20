@@ -2,8 +2,8 @@ import { Controller, Post, Get, Param, Body, ForbiddenException, UploadedFile, U
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
 import type { Response } from "express";
-import { OpenRouterAdapter } from "@inverai/provider-adapters";
-import type { ChatMessage, ChatRole, CorrelationId } from "@inverai/contracts";
+import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
+import type { ChatMessage, ChatRole, ChatOptions, ChatResponse, CorrelationId, Result } from "@inverai/contracts";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
@@ -13,9 +13,19 @@ import { FileUploadService } from "./file-upload.service";
 import { buildSystemPrompt } from "../ai/prompt-templates";
 import { AI_DEFAULTS, getModelCostCents } from "../../common/ai-config";
 
+interface ChatAdapter {
+  chat(
+    messages: ChatMessage[],
+    options: ChatOptions,
+    correlationId: CorrelationId,
+  ): Promise<Result<ChatResponse>>;
+}
+
 function estimateMaxCostCents(model: string): number {
   return getModelCostCents(model);
 }
+
+const OLLAMA_DEFAULT_BASE = "https://ollama.com/v1";
 
 @ApiTags("Chat")
 @Controller("conversations")
@@ -27,6 +37,13 @@ export class ChatAIController {
     private readonly fileUploadService: FileUploadService,
   ) {}
 
+  private async ollamaBaseUrl(orgId: string): Promise<string> {
+    const provider = await this.prisma.provider.findFirst({
+      where: { organizationId: orgId, name: { equals: "Ollama", mode: "insensitive" } },
+      select: { baseUrl: true },
+    });
+    return provider?.baseUrl?.trim() || OLLAMA_DEFAULT_BASE;
+  }
   @Post(":id/upload")
   @UseInterceptors(FileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
@@ -93,7 +110,7 @@ export class ChatAIController {
   @Post(":id/chat")
   async chatWithAI(
     @Param("id") id: string,
-    @Body() dto: { model: string; message: string },
+    @Body() dto: { model: string; message: string; provider?: string },
     @CurrentUser("organizationId") orgId: string,
   ) {
     const conversation = await this.prisma.conversation.findUnique({ where: { id } });
@@ -202,10 +219,33 @@ export class ChatAIController {
       data: { conversationId: id, role: "user", content: dto.message },
     });
 
-    // Get API key
-    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", "openrouter_key");
+    const provider = (dto.provider ?? "openrouter").toLowerCase();
+    const ollamaBase = provider === "ollama" ? await this.ollamaBaseUrl(orgId) : "";
+
+    // Resolve adapter + key for the selected provider
+    const providerConfig: Record<string, { keyId: string; makeAdapter: (key: string) => ChatAdapter }> = {
+      openrouter: {
+        keyId: "openrouter_key",
+        makeAdapter: (apiKey) => new OpenRouterAdapter({ apiKey }),
+      },
+      openai: {
+        keyId: "openai_key",
+        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey }),
+      },
+      ollama: {
+        keyId: "Ollama_key",
+        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey, baseUrl: ollamaBase }),
+      },
+    };
+
+    const cfg = providerConfig[provider];
+    if (!cfg) {
+      return { error: `Proveedor "${dto.provider}" no soportado.`, userMessage: userMsg };
+    }
+
+    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", cfg.keyId);
     if (!apiKey) {
-      return { error: "API key de OpenRouter no configurada.", userMessage: userMsg };
+      return { error: `API key del proveedor ${dto.provider ?? "openrouter"} no configurada.`, userMessage: userMsg };
     }
 
     // Get last 5 messages for context only
@@ -229,13 +269,13 @@ export class ChatAIController {
     ];
 
     try {
-      const adapter = new OpenRouterAdapter({ apiKey });
+      const adapter = cfg.makeAdapter(apiKey);
       const result = await adapter.chat(
         chatMessages,
         { model: activeModel, maxTokens: 4096, temperature: 0.7 },
         id as CorrelationId,
       );
-      if (!result.ok) return { error: `OpenRouter: ${result.error.message}`, userMessage: userMsg };
+      if (!result.ok) return { error: `${provider}: ${result.error.message}`, userMessage: userMsg };
 
       const usage = result.value.usage;
       if (usage?.totalTokens) {
