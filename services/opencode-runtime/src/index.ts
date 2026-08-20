@@ -11,6 +11,7 @@ const dockerOptions = dockerHost
 const runtime = new OpenCodeRuntimeService(dockerOptions);
 
 function json(res: http.ServerResponse, status: number, data: unknown): void {
+  if (res.headersSent) return;
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(data));
 }
@@ -39,7 +40,7 @@ const server = http.createServer(async (req, res) => {
 
       // Disparar en background y responder rápido (202). El orquestador
       // consulta /result/:taskId/:runId para obtener el resultado al final.
-      void runtime.execute(
+      runtime.execute(
         String(body["taskId"] ?? ""),
         String(body["runId"] ?? ""),
         String(body["correlationId"] ?? ""),
@@ -48,7 +49,9 @@ const server = http.createServer(async (req, res) => {
         (body["environmentVariables"] as Record<string, string>) ?? {},
         Number(body["timeoutSeconds"] ?? 300),
         context,
-      );
+      ).catch((err) => {
+        console.error(JSON.stringify({ service: "opencode-runtime", event: "execute_background_error", error: err instanceof Error ? err.message : String(err) }));
+      });
 
       json(res, 202, { ok: true, started: true, taskId: body["taskId"] ?? "", runId: body["runId"] ?? "" });
       return;

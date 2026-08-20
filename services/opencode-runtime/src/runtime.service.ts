@@ -555,9 +555,19 @@ async execute(
 
     // Escaneamos el filesystem directamente (find) en vez de depender de git,
     // porque .gitignore y los commits del agente hacen que git status/diff
-    // queden vacíos. Excluimos .git y node_modules.
+    // queden vacíos. Excluimos .git, node_modules, .next, dist y artefactos de build.
     const findResult = await this.sandboxManager.executeCommand(
-      sandboxId, "find", [workspacePath, "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/node_modules/*"], workspacePath, 30_000, correlationId,
+      sandboxId, "find", [
+        workspacePath,
+        "-type", "f",
+        "-not", "-path", "*/.git/*",
+        "-not", "-path", "*/node_modules/*",
+        "-not", "-path", "*/.next/*",
+        "-not", "-path", "*/dist/*",
+        "-not", "-name", "*.tsbuildinfo",
+        "-not", "-name", "package-lock.json",
+        "-not", "-name", "*.map",
+      ], workspacePath, 30_000, correlationId,
     );
     process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_find_diag", ok: findResult.ok, stdout: findResult.ok ? findResult.value.stdout.slice(0, 3000) : findResult.error?.message }) + "\n");
     if (!findResult.ok) return [];
