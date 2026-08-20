@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { isTransientProviderError, resolveFallbackModels } from "./runtime.service";
+import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel } from "./runtime.service";
 
 void describe("OpenCodeRuntime exports", () => {
   void it("runtime service module can be imported", async () => {
@@ -26,6 +26,21 @@ void describe("isTransientProviderError", () => {
     assert.equal(isTransientProviderError("Invalid API key"), false);
     assert.equal(isTransientProviderError(undefined), false);
     assert.equal(isTransientProviderError(""), false);
+  });
+});
+
+void describe("toOpenRouterModel", () => {
+  void it("adds openrouter/ prefix to bare model ids", () => {
+    assert.equal(toOpenRouterModel("poolside/laguna-s-2.1:free"), "openrouter/poolside/laguna-s-2.1:free");
+    assert.equal(toOpenRouterModel("openai/gpt-oss-20b:free"), "openrouter/openai/gpt-oss-20b:free");
+  });
+
+  void it("does not double-prefix", () => {
+    assert.equal(toOpenRouterModel("openrouter/openai/gpt-oss-20b:free"), "openrouter/openai/gpt-oss-20b:free");
+  });
+
+  void it("handles empty string", () => {
+    assert.equal(toOpenRouterModel(""), "");
   });
 });
 

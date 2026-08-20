@@ -182,7 +182,7 @@ export class TaskOrchestratorService {
     ];
 
     const providerEnvVar: Record<string, string> = {
-      openrouter_key: "OPENROUTER_KEY",
+      openrouter_key: "OPENROUTER_API_KEY",
       openai_key: "OPENAI_API_KEY",
       anthropic_key: "ANTHROPIC_API_KEY",
       google_key: "GOOGLE_GENERATIVE_AI_API_KEY",
@@ -199,9 +199,9 @@ export class TaskOrchestratorService {
       if (envVar) env[envVar] = raw;
     }
 
-    const openRouterGlobal = process.env["OPENROUTER_KEY"];
-    if (openRouterGlobal && !env["OPENROUTER_KEY"]) {
-      env["OPENROUTER_KEY"] = openRouterGlobal;
+    const openRouterGlobal = process.env["OPENROUTER_API_KEY"];
+    if (openRouterGlobal && !env["OPENROUTER_API_KEY"]) {
+      env["OPENROUTER_API_KEY"] = openRouterGlobal;
     }
 
     return env;

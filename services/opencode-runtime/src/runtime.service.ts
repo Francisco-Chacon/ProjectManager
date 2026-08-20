@@ -43,6 +43,11 @@ export function resolveFallbackModels(): string[] {
   return DEFAULT_FALLBACK_MODELS;
 }
 
+export function toOpenRouterModel(model: string): string {
+  if (!model || model.startsWith("openrouter/")) return model;
+  return `openrouter/${model}`;
+}
+
 interface TaskState {
   taskId: string;
   runId: string;
@@ -264,7 +269,8 @@ async execute(
       let succeeded = false;
 
       for (const candidate of modelCandidates) {
-        const modelArgs = [...opencodeArgs.slice(0, 4), "--model", candidate, ...opencodeArgs.slice(4)];
+        const routedModel = toOpenRouterModel(candidate);
+        const modelArgs = [...opencodeArgs.slice(0, 4), "--model", routedModel, ...opencodeArgs.slice(4)];
 
         for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
           logger("opencode_start", { model: candidate, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
