@@ -48,6 +48,17 @@ export function toOpenRouterModel(model: string): string {
   return `openrouter/${model}`;
 }
 
+export function buildImplementationPrompt(description: string): string {
+  return [
+    "Eres un agente de desarrollo. Implementá la siguiente tarea de forma completa y autónoma.",
+    "NO hagas preguntas aclaratorias. Si falta información, tomá decisiones razonables y documentalas en el código.",
+    "Escribí los archivos necesarios, modificá el repositorio y verificá que todo compile.",
+    "",
+    "Tarea:",
+    description || "Implementar la tarea descrita en este repositorio",
+  ].join("\n");
+}
+
 interface TaskState {
   taskId: string;
   runId: string;
@@ -207,9 +218,9 @@ async execute(
         workspacePath,
         limits: {
           maxCpuCores: 1,
-          maxMemoryMb: 512,
-          maxDiskMb: 1024,
-          maxProcesses: 32,
+          maxMemoryMb: 1024,
+          maxDiskMb: 2048,
+          maxProcesses: 64,
           maxTimeoutSeconds: Math.min(timeoutSeconds, 600),
           maxFilesToModify: 50,
           maxLinesToModify: 2000,
@@ -249,7 +260,7 @@ async execute(
         "--format", "json",
         "--auto",
         "--dir", workspacePath,
-        description,
+        buildImplementationPrompt(description),
       ];
 
       const modelCandidates = [
