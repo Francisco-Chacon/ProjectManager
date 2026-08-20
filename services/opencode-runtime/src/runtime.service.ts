@@ -555,21 +555,23 @@ async execute(
 
     // Escaneamos el filesystem directamente (find) en vez de depender de git,
     // porque .gitignore y los commits del agente hacen que git status/diff
-    // queden vacíos. Excluimos .git, node_modules, .next, dist y artefactos de build.
+    // queden vacíos. Solo miramos las carpetas del proyecto (frontend/, backend/)
+    // y excluimos node_modules, .next, dist, .npm, .git y artefactos de build.
     const findResult = await this.sandboxManager.executeCommand(
       sandboxId, "find", [
-        workspacePath,
+        `${workspacePath}/frontend`,
+        `${workspacePath}/backend`,
         "-type", "f",
-        "-not", "-path", "*/.git/*",
         "-not", "-path", "*/node_modules/*",
         "-not", "-path", "*/.next/*",
         "-not", "-path", "*/dist/*",
+        "-not", "-path", "*/.npm/*",
         "-not", "-name", "*.tsbuildinfo",
         "-not", "-name", "package-lock.json",
         "-not", "-name", "*.map",
       ], workspacePath, 30_000, correlationId,
     );
-    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_find_diag", ok: findResult.ok, stdout: findResult.ok ? findResult.value.stdout.slice(0, 3000) : findResult.error?.message }) + "\n");
+    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_find_diag", ok: findResult.ok, stdout: findResult.ok ? findResult.value.stdout.slice(0, 2000) : findResult.error?.message }) + "\n");
     if (!findResult.ok) return [];
 
     const operations: FileOperation[] = [];
@@ -581,7 +583,9 @@ async execute(
       const catResult = await this.sandboxManager.executeCommand(
         sandboxId, "cat", [fullPath], workspacePath, 15_000, correlationId,
       );
-      const content = catResult.ok ? catResult.value.stdout : "";
+      // Limitar el contenido por archivo para que el JSON del resultado no sea
+      // gigante y el polling /result no se corte.
+      const content = catResult.ok ? catResult.value.stdout.slice(0, 200_000) : "";
       operations.push({
         path: relPath,
         operation: content ? "created" : "deleted",
