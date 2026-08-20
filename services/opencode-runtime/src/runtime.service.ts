@@ -553,36 +553,23 @@ async execute(
   ): Promise<FileOperation[]> {
     const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
 
-    // git status y git diff pueden quedar vacíos si los archivos generados están
-    // ignorados por .gitignore del repo destino. Forzamos a git a incluir todo
-    // (ignorando .gitignore) y luego listamos staged con --cached.
-    await this.sandboxManager.executeCommand(
-      sandboxId, "git", ["add", "-A", "-f"], workspacePath, 30_000, correlationId,
+    // Escaneamos el filesystem directamente (find) en vez de depender de git,
+    // porque .gitignore y los commits del agente hacen que git status/diff
+    // queden vacíos. Excluimos .git y node_modules.
+    const findResult = await this.sandboxManager.executeCommand(
+      sandboxId, "find", [workspacePath, "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/node_modules/*"], workspacePath, 30_000, correlationId,
     );
-
-    const fileSet = new Set<string>();
-
-    // Archivos staged (incluye los ignorados forzados) contra el index/HEAD.
-    const diffResult = await this.sandboxManager.executeCommand(
-      sandboxId, "git", ["diff", "--cached", "--name-status"], workspacePath, 30_000, correlationId,
-    );
-    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_diff_diag", ok: diffResult.ok, stdout: diffResult.ok ? diffResult.value.stdout : diffResult.error?.message }) + "\n");
-    if (diffResult.ok) {
-      for (const line of diffResult.value.stdout.split("\n")) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        const file = trimmed.split(/\t/)[1];
-        if (file) fileSet.add(shortPath(`${workspacePath}/${file}`));
-      }
-    }
+    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_find_diag", ok: findResult.ok, stdout: findResult.ok ? findResult.value.stdout.slice(0, 3000) : findResult.error?.message }) + "\n");
+    if (!findResult.ok) return [];
 
     const operations: FileOperation[] = [];
-    for (const relPath of fileSet) {
+    const lines = findResult.value.stdout.split("\n").filter(Boolean);
+    for (const fullPath of lines) {
+      const relPath = shortPath(fullPath);
       if (!relPath || relPath === "." || relPath === "..") continue;
       if (relPath.startsWith(".git/")) continue;
-      const fullPath = `${workspacePath}/${relPath}`;
       const catResult = await this.sandboxManager.executeCommand(
-        sandboxId, "cat", [fullPath], workspacePath, 10_000, correlationId,
+        sandboxId, "cat", [fullPath], workspacePath, 15_000, correlationId,
       );
       const content = catResult.ok ? catResult.value.stdout : "";
       operations.push({
