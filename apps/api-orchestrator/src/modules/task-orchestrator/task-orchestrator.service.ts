@@ -165,14 +165,14 @@ export class TaskOrchestratorService {
 
     const networkAllowlist = raw.allowlist
       ? raw.allowlist.split(",").map((d) => d.trim()).filter(Boolean)
-      : ["github.com", "api.github.com"];
+      : ["github.com", "api.github.com", "npmjs.org", "registry.npmjs.org", "ollama.com"];
 
     return {
-      maxCpuCores: Number(raw.cpu ?? "2"),
-      maxMemoryMb: Number(raw.memory ?? "2048"),
-      maxDiskMb: Number(raw.disk ?? "4096"),
-      maxProcesses: Number(raw.processes ?? "50"),
-      maxTimeoutSeconds: Number(raw.timeout ?? "600"),
+      maxCpuCores: Number(raw.cpu ?? "4"),
+      maxMemoryMb: Number(raw.memory ?? "8192"),
+      maxDiskMb: Number(raw.disk ?? "8192"),
+      maxProcesses: Number(raw.processes ?? "100"),
+      maxTimeoutSeconds: Number(raw.timeout ?? "1800"),
       networkAllowlist,
     };
   }
