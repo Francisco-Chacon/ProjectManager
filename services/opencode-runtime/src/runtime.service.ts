@@ -555,21 +555,28 @@ async execute(
 
     // Escaneamos el filesystem directamente (find) en vez de depender de git,
     // porque .gitignore y los commits del agente hacen que git status/diff
-    // queden vacíos. Escaneamos la raíz del workspace (el agente puede generar
-    // el proyecto en frontend/, backend/, o en la raíz misma) y excluimos
-    // node_modules, .next, dist, .npm, .git, y artefactos de build.
+    // queden vacíos. Escaneamos la raíz del workspace excluyendo directorios
+    // ocultos y archivos internos/binarios (opencode, npm, git, node_modules,
+    // .next, dist) que contienen \u0000 y rompen el guardado en PostgreSQL.
     const findResult = await this.sandboxManager.executeCommand(
       sandboxId, "find", [
         workspacePath,
         "-type", "f",
         "-not", "-path", "*/.git/*",
+        "-not", "-path", "*/.cache/*",
+        "-not", "-path", "*/.config/*",
+        "-not", "-path", "*/.local/*",
         "-not", "-path", "*/node_modules/*",
         "-not", "-path", "*/.next/*",
         "-not", "-path", "*/dist/*",
         "-not", "-path", "*/.npm/*",
-        "-not", "-path", "*/.git",
         "-not", "-name", ".gitconfig",
         "-not", "-name", ".npmrc",
+        "-not", "-name", ".*.so",
+        "-not", "-name", "*.db",
+        "-not", "-name", "*.db-shm",
+        "-not", "-name", "*.db-wal",
+        "-not", "-name", "*.log",
         "-not", "-name", "*.tsbuildinfo",
         "-not", "-name", "package-lock.json",
         "-not", "-name", "*.map",
@@ -584,6 +591,9 @@ async execute(
       const relPath = shortPath(fullPath);
       if (!relPath || relPath === "." || relPath === "..") continue;
       if (relPath.startsWith(".git/")) continue;
+      // Saltar archivos ocultos en la raíz (ej. .bcddd...so) y binarios.
+      const basename = relPath.split("/").pop() ?? "";
+      if (basename.startsWith(".")) continue;
       const catResult = await this.sandboxManager.executeCommand(
         sandboxId, "cat", [fullPath], workspacePath, 15_000, correlationId,
       );
