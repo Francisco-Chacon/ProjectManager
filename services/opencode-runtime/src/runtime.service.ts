@@ -5,6 +5,29 @@ import { SandboxManagerService } from "@inverai/sandbox-manager";
 const OPENCODE_INSTALL_CMD = "true"; // skip npm install, use git directly
 const DEFAULT_IMAGE = process.env["OPENCODE_SANDBOX_IMAGE"] ?? "inverai/opencode-sandbox:dev";
 const TASK_TTL_MS = 3_600_000;
+const MAX_OPENCODE_ATTEMPTS = 3;
+const OPENCODE_RETRY_BASE_DELAY_MS = 2_000;
+
+const TRANSIENT_ERROR_PATTERNS = [
+  /unexpected server error/i,
+  /server error/i,
+  /rate limit/i,
+  /too many requests/i,
+  /service unavailable/i,
+  /503/i,
+  /500/i,
+  /upstream/i,
+  /timed? ?out/i,
+];
+
+function isTransientProviderError(message: string | undefined): boolean {
+  if (!message) return false;
+  return TRANSIENT_ERROR_PATTERNS.some((pattern) => pattern.test(message));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 interface TaskState {
   taskId: string;
@@ -211,26 +234,52 @@ async execute(
         description,
       ];
 
-      logger("opencode_start", { model, workspacePath });
-      const execResult = await this.sandboxManager.executeCommand(
-        sandboxId, "opencode", opencodeArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
-      );
-      logger("opencode_done", {
-        exitCode: execResult.ok ? execResult.value.exitCode : -1,
-        stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0,
-        stderrBytes: execResult.ok ? execResult.value.stderr.length : 0,
-        stdoutTail: execResult.ok ? execResult.value.stdout.slice(-2000) : undefined,
-        stderrTail: execResult.ok ? execResult.value.stderr.slice(-1000) : undefined,
-      });
+      let raw = "";
+      let parsed: ReturnType<OpenCodeRuntimeService["parseOpenCodeOutput"]> = {
+        status: "completed",
+        summary: "",
+        totalTokensUsed: 0,
+        totalCostInCents: 0,
+      };
 
-      if (!execResult.ok) {
-        throw new Error(`OpenCode execution failed: ${execResult.error.message}`);
-      }
+      for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
+        logger("opencode_start", { model, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
+        const execResult = await this.sandboxManager.executeCommand(
+          sandboxId, "opencode", opencodeArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
+        );
+        logger("opencode_done", {
+          attempt,
+          exitCode: execResult.ok ? execResult.value.exitCode : -1,
+          stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0,
+          stderrBytes: execResult.ok ? execResult.value.stderr.length : 0,
+          stdoutTail: execResult.ok ? execResult.value.stdout.slice(-2000) : undefined,
+          stderrTail: execResult.ok ? execResult.value.stderr.slice(-1000) : undefined,
+        });
 
-      const raw = execResult.value.stdout;
-      const parsed = this.parseOpenCodeOutput(raw);
-      if (parsed.status === "failed") {
-        throw new Error(parsed.error ?? "OpenCode run reported failure");
+        if (!execResult.ok) {
+          const msg = `OpenCode execution failed: ${execResult.error.message}`;
+          if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(execResult.error.message)) {
+            const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+            logger("opencode_retry", { attempt, nextAttempt: attempt + 1, delayMs: delay, reason: msg });
+            await sleep(delay);
+            continue;
+          }
+          throw new Error(msg);
+        }
+
+        raw = execResult.value.stdout;
+        parsed = this.parseOpenCodeOutput(raw);
+        if (parsed.status === "failed") {
+          if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(parsed.error)) {
+            const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+            logger("opencode_retry", { attempt, nextAttempt: attempt + 1, delayMs: delay, reason: parsed.error });
+            await sleep(delay);
+            continue;
+          }
+          throw new Error(parsed.error ?? "OpenCode run reported failure");
+        }
+
+        break;
       }
 
       const fileOperations = await this.detectChangedFiles(
