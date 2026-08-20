@@ -36,7 +36,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && path === "/execute") {
       const body = (await readBody(req)) as Record<string, unknown>;
       const context = (body["context"] as Record<string, unknown> | undefined) ?? {};
-      const result = await runtime.execute(
+
+      // Disparar en background y responder rápido (202). El orquestador
+      // consulta /result/:taskId/:runId para obtener el resultado al final.
+      void runtime.execute(
         String(body["taskId"] ?? ""),
         String(body["runId"] ?? ""),
         String(body["correlationId"] ?? ""),
@@ -46,7 +49,8 @@ const server = http.createServer(async (req, res) => {
         Number(body["timeoutSeconds"] ?? 300),
         context,
       );
-      json(res, result["ok"] ? 200 : 500, result);
+
+      json(res, 202, { ok: true, started: true, taskId: body["taskId"] ?? "", runId: body["runId"] ?? "" });
       return;
     }
 
