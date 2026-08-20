@@ -197,6 +197,11 @@ describe("TaskOrchestratorService", () => {
       name: "agent/task-1", sha: "def456", baseRef: "abc123",
       isDefault: false, isProtected: false,
     }));
+    github.cloneRepository.mockResolvedValue(okResult({
+      token: "short-lived-token",
+      cloneUrl: "https://x-access-token:short-lived-token@github.com/owner-1/repo-1.git",
+      expiresAt: new Date(Date.now() + 55 * 60 * 1000).toISOString() as any,
+    }));
     runtime.executeTask.mockResolvedValue(okResult(makeTaskResult()));
     github.createCommit.mockResolvedValue(okResult({
       sha: "ghi789", message: "feat: test", author: { name: "Agent", email: "a@b.com" },

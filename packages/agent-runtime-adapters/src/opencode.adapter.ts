@@ -18,40 +18,15 @@ function toAppError(code: string, message: string, error?: unknown): AppError {
 function buildOpenCodeCommand(context: TaskContext, config: AgentRuntimeConfig): string {
   const args = [
     "opencode",
-    "execute",
-    "--task-id", context.taskId,
-    "--run-id", context.runId,
-    "--correlation-id", context.correlationId,
-    "--org-id", context.organizationId,
-    "--project-id", context.projectId,
-    "--repo-id", context.repositoryId,
-    "--branch", context.branch,
-    "--base-commit", context.baseCommit,
-    "--timeout", String(context.timeoutSeconds),
+    "run",
+    "--format", "json",
+    "--auto",
+    "--model", context.model ?? "openai/gpt-4o",
+    "--dir", config.permissions.allowedPaths[0] ?? "/workspace",
   ];
 
-  if (context.maxFilesToModify !== undefined) {
-    args.push("--max-files", String(context.maxFilesToModify));
-  }
-
-  if (context.maxLinesToModify !== undefined) {
-    args.push("--max-lines", String(context.maxLinesToModify));
-  }
-
-  const allowedCommands = config.permissions.allowedCommands.join(",");
-  const allowedPaths = config.permissions.allowedPaths.join(",");
-  const allowedDestinations = config.permissions.allowedNetworkDestinations.join(",");
-
-  args.push("--allowed-commands", allowedCommands);
-  args.push("--allowed-paths", allowedPaths);
-  args.push("--allowed-destinations", allowedDestinations);
-
-  if (config.permissions.canAccessNetwork) {
-    args.push("--network-enabled");
-  }
-
-  const quotedDescription = JSON.stringify(context.description);
-  args.push("--description", quotedDescription);
+  const description = context.description || "Implement the task described in this repository";
+  args.push(JSON.stringify(description));
 
   return args.join(" ");
 }
@@ -167,6 +142,8 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
               repositoryId: context.repositoryId,
               worktreeId: context.worktreeId,
               requirementId: context.requirementId,
+              model: context.model,
+              repositoryUrl: context.repositoryUrl,
             },
           }),
           signal: controller.signal,
