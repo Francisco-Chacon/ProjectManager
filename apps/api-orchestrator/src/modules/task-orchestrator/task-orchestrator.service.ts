@@ -534,7 +534,7 @@ export class TaskOrchestratorService {
           title: prResult.value.title,
           body: prResult.value.body,
           branch,
-          baseBranch: task.targetBranch ?? defaultBranch,
+          baseBranch: task.sourceBranch ?? defaultBranch,
           files: result.fileOperations.map((f) => f.path) as unknown as Prisma.InputJsonValue,
           status: "open",
           url: prResult.value.htmlUrl,
