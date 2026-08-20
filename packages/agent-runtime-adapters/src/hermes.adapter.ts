@@ -177,6 +177,44 @@ export class HermesAdapter extends BaseRuntimeAdapter {
     }
   }
 
+  async getUsage(
+    taskId: TaskId,
+    runId: RunId,
+    _correlationId: CorrelationId,
+  ): Promise<Result<{ totalTokens: number; costInCents: number }>> {
+    try {
+      const url = `${hermesBaseUrl()}/status/${taskId}/${runId}`;
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+
+      let response: Response;
+      try {
+        response = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!response.ok) {
+        return { ok: true, value: { totalTokens: 0, costInCents: 0 } };
+      }
+
+      const data = (await response.json()) as { totalTokens?: number; costInCents?: number };
+      return {
+        ok: true,
+        value: {
+          totalTokens: typeof data.totalTokens === "number" ? data.totalTokens : 0,
+          costInCents: typeof data.costInCents === "number" ? data.costInCents : 0,
+        },
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: toAppError("HERMES_USAGE_FAILED", "Hermes getUsage failed", err),
+      };
+    }
+  }
+
   async cancelTask(
     taskId: TaskId,
     runId: RunId,

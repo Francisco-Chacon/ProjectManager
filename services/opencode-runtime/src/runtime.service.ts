@@ -60,6 +60,28 @@ export function buildImplementationPrompt(description: string): string {
   ].join("\n");
 }
 
+export function extractUsageFromLine(line: string): { tokens: number; costInCents: number } | null {
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(line);
+  } catch {
+    return null;
+  }
+
+  if (event.type !== "step_finish" && event.type !== "message.updated") return null;
+
+  const part = (event.part ?? {}) as Record<string, unknown>;
+  const tokens = (part.tokens as Record<string, unknown> | undefined)?.total;
+  const cost = part.cost ?? event.cost;
+
+  if (typeof tokens !== "number" && typeof cost !== "number") return null;
+
+  return {
+    tokens: typeof tokens === "number" ? tokens : 0,
+    costInCents: typeof cost === "number" ? Math.round(cost * 100) : 0,
+  };
+}
+
 interface TaskState {
   taskId: string;
   runId: string;
@@ -69,6 +91,9 @@ interface TaskState {
   error?: string;
   startedAt: number;
   completedAt?: number;
+  totalTokens?: number;
+  costInCents?: number;
+  model?: string;
 }
 
 function isoNow(): string {
@@ -90,6 +115,7 @@ async function containerExecCmd(
   args: string[],
   workdir: string,
   timeoutMs: number,
+  onChunk?: (chunk: string) => void,
 ): Promise<CommandResult> {
   const startedAt = isoNow() as ISODateTime;
   const exec = await container.exec({
@@ -107,7 +133,7 @@ async function containerExecCmd(
   const stream = await exec.start({ Detach: false, Tty: false });
   container.modem.demuxStream(
     stream,
-    { write: (chunk: Buffer) => { stdout += chunk.toString("utf-8"); } },
+    { write: (chunk: Buffer) => { const s = chunk.toString("utf-8"); stdout += s; onChunk?.(s); } },
     { write: (chunk: Buffer) => { stderr += chunk.toString("utf-8"); } },
   );
 
@@ -286,8 +312,27 @@ async execute(
 
         for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
           logger("opencode_start", { model: candidate, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
+          const taskState = this.tasks.get(key);
+          let buffer = "";
           const execResult = await this.sandboxManager.executeCommand(
             sandboxId, "opencode", modelArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
+            (chunk) => {
+              buffer += chunk;
+              let idx = buffer.indexOf("\n");
+              while (idx >= 0) {
+                const line = buffer.slice(0, idx).trim();
+                buffer = buffer.slice(idx + 1);
+                if (line) {
+                  const usage = extractUsageFromLine(line);
+                  if (usage && taskState) {
+                    taskState.totalTokens = usage.tokens;
+                    taskState.costInCents = usage.costInCents;
+                    taskState.model = candidate;
+                  }
+                }
+                idx = buffer.indexOf("\n");
+              }
+            },
           );
           logger("opencode_done", {
             model: candidate,
@@ -428,20 +473,19 @@ async execute(
       }
 
       if (event.type === "message.updated") {
-        const info = event.info ?? {};
-        if (typeof info.tokens?.total === "number") totalTokensUsed = info.tokens.total;
-        if (typeof info.cost === "number") totalCostInCents = Math.round(info.cost * 100);
-
         const part = event.part ?? {};
+        if (typeof part.tokens?.total === "number") totalTokensUsed = part.tokens.total;
+        if (typeof (part.cost ?? event.cost) === "number") totalCostInCents = Math.round((part.cost ?? event.cost) * 100);
+
         if (part.type === "text" && typeof part.text === "string") {
           summary = part.text;
         }
       }
 
       if (event.type === "step_finish") {
-        const info = event.info ?? {};
-        if (typeof info.tokens?.total === "number") totalTokensUsed = info.tokens.total;
-        if (typeof info.cost === "number") totalCostInCents = Math.round(info.cost * 100);
+        const part = event.part ?? {};
+        if (typeof part.tokens?.total === "number") totalTokensUsed = part.tokens.total;
+        if (typeof (part.cost ?? event.cost) === "number") totalCostInCents = Math.round((part.cost ?? event.cost) * 100);
       }
     }
 
@@ -560,6 +604,9 @@ async execute(
           sandboxStatus: info.State.Status,
           startedAt: task.startedAt,
           completedAt: task.completedAt,
+          totalTokens: task.totalTokens ?? 0,
+          costInCents: task.costInCents ?? 0,
+          model: task.model,
         };
       } catch {
         return {
@@ -567,6 +614,9 @@ async execute(
           taskId,
           runId,
           sandboxDestroyed: true,
+          totalTokens: task.totalTokens ?? 0,
+          costInCents: task.costInCents ?? 0,
+          model: task.model,
         };
       }
     }
@@ -575,6 +625,9 @@ async execute(
       status: task.status,
       taskId,
       runId,
+      totalTokens: task.totalTokens ?? 0,
+      costInCents: task.costInCents ?? 0,
+      model: task.model,
     };
   }
 

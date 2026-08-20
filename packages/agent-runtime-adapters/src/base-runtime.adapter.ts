@@ -28,6 +28,12 @@ export abstract class BaseRuntimeAdapter implements AgentRuntimePort {
     correlationId: CorrelationId,
   ): Promise<Result<AgentStatus>>;
 
+  abstract getUsage(
+    taskId: TaskId,
+    runId: RunId,
+    correlationId: CorrelationId,
+  ): Promise<Result<{ totalTokens: number; costInCents: number }>>;
+
   abstract cancelTask(
     taskId: TaskId,
     runId: RunId,

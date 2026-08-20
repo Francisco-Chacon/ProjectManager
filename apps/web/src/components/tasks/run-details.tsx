@@ -100,7 +100,7 @@ function RunCard({ run }: { run: AgentRun }) {
               <div>
                 <p className="text-xs text-muted-foreground">Tokens</p>
                 <p className="text-sm font-medium">
-                  {((run.promptTokens ?? 0) + (run.completionTokens ?? 0)).toLocaleString()}
+                  {(run.totalTokens ?? (run.promptTokens ?? 0) + (run.completionTokens ?? 0)).toLocaleString()}
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,13 +42,17 @@ const typeLabel: Record<string, string> = {
 
 export default function TaskDetailPage() {
   const params = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
   const { data: task, isLoading, isError, refetch } = useTask(params.id);
   const { data: runs } = useTaskRuns(params.id);
   const cancelTask = useCancelTask();
   const retryTask = useRetryTask();
 
-  useTaskSSE(params.id, () => {
+  useTaskSSE(params.id, (event) => {
     refetch();
+    if (event?.data && (typeof event.data.totalTokens === "number" || typeof event.data.costInCents === "number")) {
+      queryClient.invalidateQueries({ queryKey: ["tasks", params.id, "runs"] });
+    }
   });
 
   const liveStatus = task?.status ?? "queued";

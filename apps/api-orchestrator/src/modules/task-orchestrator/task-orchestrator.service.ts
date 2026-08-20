@@ -27,11 +27,18 @@ import type {
   AgentPermissions,
   FileOperation,
   GitHostingProvider,
+  TaskId,
+  RunId,
+  CorrelationId,
 } from "@inverai/contracts";
 import { DataClassification } from "@inverai/contracts";
 import type { Prisma } from "@prisma/client";
 import type { FileChange, TestResult } from "@inverai/github-adapter";
 import { checkBudget } from "./stop-conditions";
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export const GIT_HOSTING_PORT_TOKEN = "GitHostingPort";
 /** @deprecated Use GIT_HOSTING_PORT_TOKEN */
@@ -461,7 +468,37 @@ export class TaskOrchestratorService {
         runtimeName, branch, baseSha: baseSha, maxBudgetInCents, timeoutSeconds: sandboxLimits.maxTimeoutSeconds,
       });
 
-      const execResult = await runtime.executeTask(taskContext, runtimeConfig);
+      const execPromise = runtime.executeTask(taskContext, runtimeConfig);
+
+      const polling = (async () => {
+        let lastTokens = -1;
+        let lastCost = -1;
+        const deadline = Date.now() + sandboxLimits.maxTimeoutSeconds * 1000 + 30_000;
+        while (Date.now() < deadline) {
+          await sleep(2000);
+          const usageResult = await runtime.getUsage(taskId as TaskId, runId as RunId, correlationId as CorrelationId)
+            .catch(() => ({ ok: false, error: undefined } as never));
+          if (usageResult && usageResult.ok) {
+            const { totalTokens, costInCents } = usageResult.value;
+            if (totalTokens !== lastTokens || costInCents !== lastCost) {
+              lastTokens = totalTokens;
+              lastCost = costInCents;
+              await this.prisma.agentRun.updateMany({
+                where: { taskId, runId },
+                data: { totalTokens, cost: costInCents as unknown as Prisma.Decimal },
+              }).catch(() => {});
+              this.eventService.emit({
+                taskId,
+                runId,
+                status: "running",
+                data: { totalTokens, costInCents },
+              });
+            }
+          }
+        }
+      })();
+
+      const execResult = await execPromise;
 
       if (!execResult.ok) {
         throw new Error(

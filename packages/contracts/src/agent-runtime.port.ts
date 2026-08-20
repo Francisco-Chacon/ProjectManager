@@ -248,6 +248,20 @@ export interface AgentRuntimePort {
   ): Promise<Result<AgentStatus>>;
 
   /**
+   * Obtiene el uso acumulado (tokens y costo) de una ejecución en curso.
+   *
+   * @param taskId - ID de la tarea.
+   * @param runId - ID de la ejecución.
+   * @param correlationId - ID de correlación.
+   * @returns Uso acumulado en vivo (tokens y costo en centavos).
+   */
+  getUsage(
+    taskId: TaskId,
+    runId: RunId,
+    correlationId: CorrelationId,
+  ): Promise<Result<{ totalTokens: number; costInCents: number }>>;
+
+  /**
    * Cancela una ejecución en curso.
    *
    * @param taskId - ID de la tarea.
