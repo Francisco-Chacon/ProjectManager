@@ -74,11 +74,17 @@ export function routeModelByProvider(model: string, provider?: string): string {
 
 export function buildImplementationPrompt(description: string): string {
   return [
-    "Eres un agente de desarrollo. Implementá la siguiente tarea de forma completa y autónoma.",
-    "NO hagas preguntas aclaratorias. Si falta información, tomá decisiones razonables y documentalas en el código.",
-    "Escribí los archivos necesarios, modificá el repositorio y verificá que todo compile.",
+    "Eres un agente de desarrollo senior. Implementá EXACTAMENTE la tarea descrita abajo, sin desviarte.",
     "",
-    "Tarea:",
+    "## REGLAS OBLIGATORIAS",
+    "1. Implementá SOLO lo que pide el requerimiento. NO inventes funciones, módulos ni alcance nuevo.",
+    "2. NO preguntes aclaraciones ni pidas confirmación. Tomá decisiones razonables y avanzá.",
+    "3. NO te detengas a explicar que el repo está vacío o que la tarea es grande. Simplemente construí el proyecto.",
+    "4. Escribí TODOS los archivos completos y funcionales. Prohibido dejar placeholders, TODOs vacíos o respuestas en texto plano.",
+    "5. La salida debe ser código y archivos en el repositorio. Un resumen corto al final es opcional.",
+    "6. Seguí las decisiones y arquitectura YA planteadas en la descripción. No las cambies.",
+    "",
+    "REQUERIMIENTO (implementalo completo, tal cual):",
     description || "Implementar la tarea descrita en este repositorio",
   ].join("\n");
 }
