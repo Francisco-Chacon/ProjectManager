@@ -555,17 +555,21 @@ async execute(
 
     // Escaneamos el filesystem directamente (find) en vez de depender de git,
     // porque .gitignore y los commits del agente hacen que git status/diff
-    // queden vacíos. Solo miramos las carpetas del proyecto (frontend/, backend/)
-    // y excluimos node_modules, .next, dist, .npm, .git y artefactos de build.
+    // queden vacíos. Escaneamos la raíz del workspace (el agente puede generar
+    // el proyecto en frontend/, backend/, o en la raíz misma) y excluimos
+    // node_modules, .next, dist, .npm, .git, y artefactos de build.
     const findResult = await this.sandboxManager.executeCommand(
       sandboxId, "find", [
-        `${workspacePath}/frontend`,
-        `${workspacePath}/backend`,
+        workspacePath,
         "-type", "f",
+        "-not", "-path", "*/.git/*",
         "-not", "-path", "*/node_modules/*",
         "-not", "-path", "*/.next/*",
         "-not", "-path", "*/dist/*",
         "-not", "-path", "*/.npm/*",
+        "-not", "-path", "*/.git",
+        "-not", "-name", ".gitconfig",
+        "-not", "-name", ".npmrc",
         "-not", "-name", "*.tsbuildinfo",
         "-not", "-name", "package-lock.json",
         "-not", "-name", "*.map",
