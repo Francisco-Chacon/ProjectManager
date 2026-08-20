@@ -173,12 +173,12 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
       }
 
       // El POST disparó el trabajo y respondió. Hacer polling del resultado.
-      const deadline = Date.now() + (context.timeoutSeconds + 60) * 1000;
+      const deadline = Date.now() + (context.timeoutSeconds + 120) * 1000;
       let lastErr: unknown;
       while (Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 3000));
         const pollController = new AbortController();
-        const pollTimeout = setTimeout(() => pollController.abort(), 10_000);
+        const pollTimeout = setTimeout(() => pollController.abort(), 60_000);
         let pollRes: Response;
         try {
           pollRes = await fetch(resultUrl, { signal: pollController.signal });
