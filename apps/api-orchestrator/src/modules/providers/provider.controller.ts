@@ -38,14 +38,20 @@ export class ProviderController {
     @CurrentUser("organizationId") orgId: string,
     @Query("provider") provider: string,
   ) {
+    const isOllama = provider.toLowerCase() === "ollama";
     const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", `${provider}_key`);
+
+    const registered = await this.providerService.findByName(orgId, provider);
+    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
+
+    if (isOllama) {
+      return this.discoverOllamaModels(baseUrl, apiKey);
+    }
+
     if (!apiKey) {
       return { error: "API key no configurada. Agregala en Ajustes → API Keys." };
     }
 
-    // Resolver URL del proveedor: registrado en DB → su baseUrl, sino OpenRouter como gateway
-    const registered = await this.providerService.findByName(orgId, provider);
-    const baseUrl = registered?.baseUrl || "https://openrouter.ai/api/v1";
     const url = `${baseUrl}/models`;
 
     const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
@@ -58,6 +64,26 @@ export class ProviderController {
       name: m.name || m.id,
       contextLength: m.context_length,
       pricing: m.pricing,
+    }));
+  }
+
+  private async discoverOllamaModels(baseUrl: string, apiKey: string | null): Promise<unknown> {
+    const root = baseUrl.trim().replace(/\/v1\/?$/, "").replace(/\/$/, "");
+    const url = `${root}/api/tags`;
+    const headers: Record<string, string> = {};
+    if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      return { error: `Ollama respondió con status ${response.status}. Verificá la URL y que el servicio esté corriendo.` };
+    }
+
+    const data = (await response.json()) as { models?: Array<{ name: string; model: string }> };
+    return (data.models || []).map((m) => ({
+      id: m.model || m.name,
+      name: m.name || m.model,
+      contextLength: undefined,
+      pricing: undefined,
     }));
   }
 

@@ -54,9 +54,11 @@ export class ProviderService {
   }
 
   async findByName(orgId: string, name: string) {
-    return this.prisma.provider.findFirst({
-      where: { organizationId: orgId, name },
+    const providers = await this.prisma.provider.findMany({
+      where: { organizationId: orgId },
     });
+    const normalized = name.trim().toLowerCase();
+    return providers.find((p) => p.name.trim().toLowerCase() === normalized) ?? null;
   }
 
   async findOneWithKey(id: string, orgId: string) {

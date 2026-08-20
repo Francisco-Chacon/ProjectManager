@@ -396,6 +396,7 @@ export class TaskOrchestratorService {
       }
 
       const providerEnv = await this.loadProviderEnv(task.organizationId);
+      const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
 
       const taskContext: TaskContext = {
         taskId: taskId as any,
@@ -413,14 +414,12 @@ export class TaskOrchestratorService {
         dataClassification: DataClassification.Internal,
         branch,
         baseCommit: baseSha,
-        timeoutSeconds: 600,
+        timeoutSeconds: sandboxLimits.maxTimeoutSeconds,
         maxBudgetInCents: maxBudgetInCents as any,
         model: modelOverride || AI_DEFAULTS.chat,
         repositoryUrl: cloneResult.value.cloneUrl,
         environmentVariables: providerEnv,
       };
-
-      const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
 
       const permissions: AgentPermissions = {
         allowedPaths: ["/workspace"],
@@ -459,7 +458,7 @@ export class TaskOrchestratorService {
       };
 
       await this.checkpointService.save(agentRun.id, "runtime.start", {
-        runtimeName, branch, baseSha: baseSha, maxBudgetInCents, timeoutSeconds: 600,
+        runtimeName, branch, baseSha: baseSha, maxBudgetInCents, timeoutSeconds: sandboxLimits.maxTimeoutSeconds,
       });
 
       const execResult = await runtime.executeTask(taskContext, runtimeConfig);
