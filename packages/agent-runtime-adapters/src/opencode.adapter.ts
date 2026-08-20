@@ -175,10 +175,17 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
       }
 
       const output = await response.text();
-      const result = parseOpenCodeOutput(output, context);
+      let result: TaskResult;
+      try {
+        result = parseOpenCodeOutput(output, context);
+      } catch (e) {
+        console.error(`[OpenCode] parseOpenCodeOutput threw: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+        throw e;
+      }
 
       return { ok: true, value: result };
     } catch (err) {
+      console.error(`[OpenCode] executeTask threw: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
       return {
         ok: false,
         error: toAppError("OPENCODE_EXECUTE_FAILED", "OpenCode executeTask failed", err),
