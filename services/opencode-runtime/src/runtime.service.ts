@@ -49,6 +49,29 @@ export function toOpenRouterModel(model: string): string {
   return `openrouter/${model}`;
 }
 
+export function routeModelByProvider(model: string, provider?: string): string {
+  if (!model) return model;
+  const p = (provider ?? "openrouter").toLowerCase();
+
+  // OpenRouter SIEMPRE lleva prefijo openrouter/ (aunque el modelo traiga
+  // vendor/, ej poolside/laguna-s-2.1:free) para que opencode no caiga a su cloud.
+  if (p === "openrouter") return toOpenRouterModel(model);
+
+  const prefixMap: Record<string, string> = {
+    ollama: "ollama",
+    openai: "openai",
+    anthropic: "anthropic",
+    google: "google",
+    deepseek: "deepseek",
+  };
+  const prefix = prefixMap[p];
+  if (!prefix) return toOpenRouterModel(model);
+
+  // Si ya trae el prefijo correcto, no duplicar.
+  if (model.startsWith(`${prefix}/`)) return model;
+  return `${prefix}/${model}`;
+}
+
 export function buildImplementationPrompt(description: string): string {
   return [
     "Eres un agente de desarrollo. Implementá la siguiente tarea de forma completa y autónoma.",
@@ -223,6 +246,7 @@ async execute(
       const projectId = (context?.["projectId"] as string) ?? "";
       const worktreeId = (context?.["worktreeId"] as string) ?? taskId;
       const primaryModel = (context?.["model"] as string) ?? "openai/gpt-4o";
+      const modelProvider = (context?.["provider"] as string | undefined) ?? "openrouter";
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
 
@@ -290,10 +314,9 @@ async execute(
         buildImplementationPrompt(description),
       ];
 
-      const modelCandidates = [
-        primaryModel,
-        ...resolveFallbackModels().filter((m) => m !== primaryModel),
-      ];
+      const modelCandidates = modelProvider === "openrouter"
+        ? [primaryModel, ...resolveFallbackModels().filter((m) => m !== primaryModel)]
+        : [primaryModel];
 
       let raw = "";
       let parsed: ReturnType<OpenCodeRuntimeService["parseOpenCodeOutput"]> = {
@@ -307,7 +330,7 @@ async execute(
       let succeeded = false;
 
       for (const candidate of modelCandidates) {
-        const routedModel = toOpenRouterModel(candidate);
+        const routedModel = routeModelByProvider(candidate, modelProvider);
         const modelArgs = [...opencodeArgs.slice(0, 4), "--model", routedModel, ...opencodeArgs.slice(4)];
 
         for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {

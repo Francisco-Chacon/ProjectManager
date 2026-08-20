@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel, buildImplementationPrompt, extractUsageFromLine } from "./runtime.service";
+import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel, buildImplementationPrompt, extractUsageFromLine, routeModelByProvider } from "./runtime.service";
 
 void describe("OpenCodeRuntime exports", () => {
   void it("runtime service module can be imported", async () => {
@@ -78,6 +78,31 @@ void describe("extractUsageFromLine", () => {
     assert.equal(extractUsageFromLine("no-json"), null);
     assert.equal(extractUsageFromLine('{"type":"text","text":"hola"}'), null);
     assert.equal(extractUsageFromLine(""), null);
+  });
+});
+
+void describe("routeModelByProvider", () => {
+  void it("routes openrouter models with openrouter/ prefix", () => {
+    assert.equal(routeModelByProvider("poolside/laguna-s-2.1:free", "openrouter"), "openrouter/poolside/laguna-s-2.1:free");
+    assert.equal(routeModelByProvider("openai/gpt-4o", "openrouter"), "openrouter/openai/gpt-4o");
+  });
+
+  void it("routes ollama models with ollama/ prefix", () => {
+    assert.equal(routeModelByProvider("deepseek-v4-flash:0731", "ollama"), "ollama/deepseek-v4-flash:0731");
+  });
+
+  void it("routes openai models with openai/ prefix", () => {
+    assert.equal(routeModelByProvider("gpt-5", "openai"), "openai/gpt-5");
+  });
+
+  void it("does not double-prefix when already correct", () => {
+    assert.equal(routeModelByProvider("ollama/deepseek-v4-flash:0731", "ollama"), "ollama/deepseek-v4-flash:0731");
+    assert.equal(routeModelByProvider("openai/gpt-5", "openai"), "openai/gpt-5");
+  });
+
+  void it("defaults to openrouter when provider unknown", () => {
+    assert.equal(routeModelByProvider("some/model", "unknown"), "openrouter/some/model");
+    assert.equal(routeModelByProvider("gpt-4o", undefined), "openrouter/gpt-4o");
   });
 });
 
