@@ -7,6 +7,12 @@ const DEFAULT_IMAGE = process.env["OPENCODE_SANDBOX_IMAGE"] ?? "inverai/opencode
 const TASK_TTL_MS = 3_600_000;
 const MAX_OPENCODE_ATTEMPTS = 3;
 const OPENCODE_RETRY_BASE_DELAY_MS = 2_000;
+const DEFAULT_FALLBACK_MODELS = [
+  "openai/gpt-oss-20b:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "cohere/north-mini-code:free",
+  "z-ai/glm-5.2:free",
+];
 
 const TRANSIENT_ERROR_PATTERNS = [
   /unexpected server error/i,
@@ -20,13 +26,21 @@ const TRANSIENT_ERROR_PATTERNS = [
   /timed? ?out/i,
 ];
 
-function isTransientProviderError(message: string | undefined): boolean {
+export function isTransientProviderError(message: string | undefined): boolean {
   if (!message) return false;
   return TRANSIENT_ERROR_PATTERNS.some((pattern) => pattern.test(message));
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function resolveFallbackModels(): string[] {
+  const configured = process.env["OPENCODE_FALLBACK_MODELS"];
+  if (configured) {
+    return configured.split(",").map((m) => m.trim()).filter(Boolean);
+  }
+  return DEFAULT_FALLBACK_MODELS;
 }
 
 interface TaskState {
@@ -165,7 +179,7 @@ async execute(
       const orgId = (context?.["organizationId"] as string) ?? "";
       const projectId = (context?.["projectId"] as string) ?? "";
       const worktreeId = (context?.["worktreeId"] as string) ?? taskId;
-      const model = (context?.["model"] as string) ?? "openai/gpt-4o";
+      const primaryModel = (context?.["model"] as string) ?? "openai/gpt-4o";
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
 
@@ -205,7 +219,7 @@ async execute(
       }
 
       sandboxId = sandboxResult.value.id;
-      logger("sandbox_created", { sandboxId, image: DEFAULT_IMAGE, model });
+      logger("sandbox_created", { sandboxId, image: DEFAULT_IMAGE, model: primaryModel });
 
       const existing = this.tasks.get(key);
       if (existing) { existing.sandboxId = sandboxId; existing.status = "running"; }
@@ -229,9 +243,13 @@ async execute(
         "run",
         "--format", "json",
         "--auto",
-        "--model", model,
         "--dir", workspacePath,
         description,
+      ];
+
+      const modelCandidates = [
+        primaryModel,
+        ...resolveFallbackModels().filter((m) => m !== primaryModel),
       ];
 
       let raw = "";
@@ -241,45 +259,67 @@ async execute(
         totalTokensUsed: 0,
         totalCostInCents: 0,
       };
+      let usedModel = primaryModel;
+      let lastError = "";
+      let succeeded = false;
 
-      for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
-        logger("opencode_start", { model, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
-        const execResult = await this.sandboxManager.executeCommand(
-          sandboxId, "opencode", opencodeArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
-        );
-        logger("opencode_done", {
-          attempt,
-          exitCode: execResult.ok ? execResult.value.exitCode : -1,
-          stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0,
-          stderrBytes: execResult.ok ? execResult.value.stderr.length : 0,
-          stdoutTail: execResult.ok ? execResult.value.stdout.slice(-2000) : undefined,
-          stderrTail: execResult.ok ? execResult.value.stderr.slice(-1000) : undefined,
-        });
+      for (const candidate of modelCandidates) {
+        const modelArgs = [...opencodeArgs.slice(0, 4), candidate, ...opencodeArgs.slice(4)];
 
-        if (!execResult.ok) {
-          const msg = `OpenCode execution failed: ${execResult.error.message}`;
-          if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(execResult.error.message)) {
-            const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
-            logger("opencode_retry", { attempt, nextAttempt: attempt + 1, delayMs: delay, reason: msg });
-            await sleep(delay);
-            continue;
+        for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
+          logger("opencode_start", { model: candidate, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
+          const execResult = await this.sandboxManager.executeCommand(
+            sandboxId, "opencode", modelArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
+          );
+          logger("opencode_done", {
+            model: candidate,
+            attempt,
+            exitCode: execResult.ok ? execResult.value.exitCode : -1,
+            stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0,
+            stderrBytes: execResult.ok ? execResult.value.stderr.length : 0,
+            stdoutTail: execResult.ok ? execResult.value.stdout.slice(-2000) : undefined,
+            stderrTail: execResult.ok ? execResult.value.stderr.slice(-1000) : undefined,
+          });
+
+          if (!execResult.ok) {
+            lastError = `OpenCode execution failed: ${execResult.error.message}`;
+            if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(execResult.error.message)) {
+              const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+              logger("opencode_retry", { model: candidate, attempt, nextAttempt: attempt + 1, delayMs: delay, reason: lastError });
+              await sleep(delay);
+              continue;
+            }
+            break;
           }
-          throw new Error(msg);
+
+          raw = execResult.value.stdout;
+          parsed = this.parseOpenCodeOutput(raw);
+          if (parsed.status === "failed") {
+            lastError = parsed.error ?? "OpenCode run reported failure";
+            if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(parsed.error)) {
+              const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+              logger("opencode_retry", { model: candidate, attempt, nextAttempt: attempt + 1, delayMs: delay, reason: lastError });
+              await sleep(delay);
+              continue;
+            }
+            break;
+          }
+
+          succeeded = true;
+          usedModel = candidate;
+          break;
         }
 
-        raw = execResult.value.stdout;
-        parsed = this.parseOpenCodeOutput(raw);
-        if (parsed.status === "failed") {
-          if (attempt < MAX_OPENCODE_ATTEMPTS && isTransientProviderError(parsed.error)) {
-            const delay = OPENCODE_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
-            logger("opencode_retry", { attempt, nextAttempt: attempt + 1, delayMs: delay, reason: parsed.error });
-            await sleep(delay);
-            continue;
-          }
-          throw new Error(parsed.error ?? "OpenCode run reported failure");
-        }
+        if (succeeded) break;
 
-        break;
+        const idx = modelCandidates.indexOf(candidate);
+        if (idx < modelCandidates.length - 1) {
+          logger("opencode_fallback", { fromModel: candidate, toModel: modelCandidates[idx + 1], reason: lastError });
+        }
+      }
+
+      if (!succeeded) {
+        throw new Error(lastError || "All model candidates failed");
       }
 
       const fileOperations = await this.detectChangedFiles(
@@ -287,7 +327,7 @@ async execute(
       );
 
       const durationMs = Date.now() - startedAt;
-      logger("sandbox_exec_complete", { files: fileOperations.length, durationMs });
+      logger("sandbox_exec_complete", { files: fileOperations.length, durationMs, model: usedModel });
 
       return {
         ok: true,
@@ -299,6 +339,7 @@ async execute(
         commitSha: undefined,
         totalTokensUsed: parsed.totalTokensUsed,
         totalCostInCents: parsed.totalCostInCents,
+        model: usedModel,
         durationMs,
         startedAt: new Date(startedAt).toISOString(),
         completedAt: new Date().toISOString(),
