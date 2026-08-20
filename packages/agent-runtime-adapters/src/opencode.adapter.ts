@@ -223,6 +223,50 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
     }
   }
 
+  async getUsage(
+    taskId: TaskId,
+    runId: RunId,
+    _correlationId: CorrelationId,
+  ): Promise<Result<{ totalTokens: number; costInCents: number }>> {
+    try {
+      const url = this.getExecUrl(`/status/${taskId}/${runId}`);
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+
+      let response: Response;
+      try {
+        response = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          return { ok: true, value: { totalTokens: 0, costInCents: 0 } };
+        }
+        return {
+          ok: false,
+          error: toAppError("OPENCODE_USAGE_FAILED", `OpenCode usage failed: ${response.status}`),
+        };
+      }
+
+      const data = (await response.json()) as { totalTokens?: number; costInCents?: number };
+      return {
+        ok: true,
+        value: {
+          totalTokens: typeof data.totalTokens === "number" ? data.totalTokens : 0,
+          costInCents: typeof data.costInCents === "number" ? data.costInCents : 0,
+        },
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: toAppError("OPENCODE_USAGE_FAILED", "OpenCode getUsage failed", err),
+      };
+    }
+  }
+
   async cancelTask(
     taskId: TaskId,
     runId: RunId,

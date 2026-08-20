@@ -103,6 +103,7 @@ describe("compareRuntimes", () => {
         return callCount === 1 ? mockFailResult : mockSuccessResult;
       },
       getStatus: async () => ({ ok: true, value: "completed" as never }),
+      getUsage: async () => ({ ok: true, value: { totalTokens: 0, costInCents: 0 } }),
       cancelTask: async () => ({ ok: true, value: undefined }),
       registerRuntime: async () => ({ ok: true, value: undefined }),
       verifyRuntime: async () => ({ ok: true, value: true }),

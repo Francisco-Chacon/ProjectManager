@@ -80,6 +80,7 @@ function mockRuntime(): jest.Mocked<AgentRuntimePort> {
   return {
     executeTask: jest.fn(),
     getStatus: jest.fn(),
+    getUsage: jest.fn(),
     cancelTask: jest.fn(),
     registerRuntime: jest.fn(),
     verifyRuntime: jest.fn(),

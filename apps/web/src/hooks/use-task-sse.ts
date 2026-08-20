@@ -5,9 +5,14 @@ import { useEffect, useRef } from "react";
 interface TaskStatusUpdate {
   taskId: string;
   status: string;
+  data?: {
+    totalTokens?: number;
+    costInCents?: number;
+    [key: string]: unknown;
+  };
 }
 
-export function useTaskSSE(taskId: string | null, onEvent?: () => void) {
+export function useTaskSSE(taskId: string | null, onEvent?: (event: TaskStatusUpdate) => void) {
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
 
@@ -18,11 +23,11 @@ export function useTaskSSE(taskId: string | null, onEvent?: () => void) {
 
     eventSource.onmessage = (event) => {
       try {
-        JSON.parse(event.data) as TaskStatusUpdate;
+        const data = JSON.parse(event.data) as TaskStatusUpdate;
+        onEventRef.current?.(data);
       } catch {
         return;
       }
-      onEventRef.current?.();
     };
 
     eventSource.onerror = () => {

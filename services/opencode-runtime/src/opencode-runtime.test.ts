@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel, buildImplementationPrompt } from "./runtime.service";
+import { isTransientProviderError, resolveFallbackModels, toOpenRouterModel, buildImplementationPrompt, extractUsageFromLine } from "./runtime.service";
 
 void describe("OpenCodeRuntime exports", () => {
   void it("runtime service module can be imported", async () => {
@@ -54,6 +54,30 @@ void describe("buildImplementationPrompt", () => {
   void it("has a fallback when description is empty", () => {
     const prompt = buildImplementationPrompt("");
     assert.ok(prompt.includes("Implementar la tarea descrita en este repositorio"));
+  });
+});
+
+void describe("extractUsageFromLine", () => {
+  void it("extracts tokens and cost from step_finish event", () => {
+    const line = '{"type":"step_finish","part":{"id":"prt_1","tokens":{"total":7517,"input":6991,"output":382}},"cost":0}';
+    const usage = extractUsageFromLine(line);
+    assert.ok(usage);
+    assert.equal(usage!.tokens, 7517);
+    assert.equal(usage!.costInCents, 0);
+  });
+
+  void it("converts cost dollars to cents", () => {
+    const line = '{"type":"step_finish","part":{"id":"prt_1","tokens":{"total":1000}},"cost":0.0123}';
+    const usage = extractUsageFromLine(line);
+    assert.ok(usage);
+    assert.equal(usage!.tokens, 1000);
+    assert.equal(usage!.costInCents, 1);
+  });
+
+  void it("returns null for non-usage lines", () => {
+    assert.equal(extractUsageFromLine("no-json"), null);
+    assert.equal(extractUsageFromLine('{"type":"text","text":"hola"}'), null);
+    assert.equal(extractUsageFromLine(""), null);
   });
 });
 

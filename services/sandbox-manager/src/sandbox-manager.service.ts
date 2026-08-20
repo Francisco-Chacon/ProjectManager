@@ -129,6 +129,7 @@ export class SandboxManagerService implements SandboxPort {
     workdir: string,
     timeoutMs: number,
     _correlationId: CorrelationId,
+    onChunk?: (chunk: string) => void,
   ): Promise<Result<CommandResult>> {
     const instance = this.limitTrackers.get(sandboxId);
     if (!instance) {
@@ -179,7 +180,7 @@ export class SandboxManagerService implements SandboxPort {
 
       container.modem.demuxStream(
         stream,
-        { write: (chunk: Buffer) => { stdout += chunk.toString("utf-8"); } },
+        { write: (chunk: Buffer) => { const s = chunk.toString("utf-8"); stdout += s; onChunk?.(s); } },
         { write: (chunk: Buffer) => { stderr += chunk.toString("utf-8"); } },
       );
 
