@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useTask, useTaskRuns, useCancelTask, useRetryTask } from "@/hooks/use-tasks";
+import { useTaskSSE } from "@/hooks/use-task-sse";
 import { TaskProgress } from "@/components/tasks/task-progress";
 import { RunDetails } from "@/components/tasks/run-details";
 
@@ -44,6 +46,19 @@ export default function TaskDetailPage() {
   const { data: runs } = useTaskRuns(params.id);
   const cancelTask = useCancelTask();
   const retryTask = useRetryTask();
+
+  const sseStatus = useTaskSSE(params.id);
+  const liveStatus = sseStatus ?? task?.status;
+
+  const terminalStatuses = ["success", "failed", "cancelled"];
+  const terminal = liveStatus && terminalStatuses.includes(liveStatus);
+  const wasLive = sseStatus !== null;
+
+  useEffect(() => {
+    if (terminal && wasLive) {
+      refetch();
+    }
+  }, [terminal, wasLive, refetch]);
 
   if (isLoading) {
     return (
@@ -83,7 +98,7 @@ export default function TaskDetailPage() {
   }
 
   const isRunning = ["queued", "preparing", "running", "validating", "delivering"].includes(
-    task.status
+    liveStatus ?? ""
   );
 
   return (
@@ -112,7 +127,7 @@ export default function TaskDetailPage() {
               {cancelTask.isPending ? "Cancelando..." : "Cancelar tarea"}
             </Button>
           )}
-          {task.status === "failed" && (
+          {liveStatus === "failed" && (
             <Button
               variant="outline"
               size="sm"
@@ -125,16 +140,16 @@ export default function TaskDetailPage() {
           )}
           <Badge
             variant={
-              task.status === "success"
+              liveStatus === "success"
                 ? "secondary"
-                : task.status === "failed"
+                : liveStatus === "failed"
                   ? "destructive"
-                  : task.status === "cancelled"
+                  : liveStatus === "cancelled"
                     ? "outline"
                     : "default"
             }
           >
-            {statusLabel[task.status] ?? task.status}
+            {statusLabel[liveStatus ?? ""] ?? liveStatus}
           </Badge>
         </div>
       </div>
@@ -146,7 +161,7 @@ export default function TaskDetailPage() {
               <CardTitle>Progreso</CardTitle>
             </CardHeader>
             <CardContent>
-              <TaskProgress status={task.status} />
+              <TaskProgress status={liveStatus ?? task.status} />
               {task.progress !== undefined && (
                 <div className="mt-6 flex items-center gap-4">
                   <div className="flex-1 h-2 rounded-full bg-muted">
@@ -183,7 +198,7 @@ export default function TaskDetailPage() {
             </Card>
           ) : null}
 
-          {task.status === "failed" && (
+          {liveStatus === "failed" && (
             <Card className="border-red-200 dark:border-red-800">
               <CardHeader>
                 <CardTitle className="text-red-600 dark:text-red-400 flex items-center gap-2">
