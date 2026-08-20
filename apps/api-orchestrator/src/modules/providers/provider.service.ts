@@ -76,10 +76,13 @@ export class ProviderService {
 
   async update(id: string, orgId: string, data: Record<string, unknown>) {
     const updateData: Record<string, unknown> = { ...data };
-    if (updateData.apiKey) {
+    if (typeof updateData.apiKey === "string" && (updateData.apiKey as string).length > 0) {
       updateData.apiKeyEncrypted = this.crypto.encrypt(updateData.apiKey as string);
-      delete updateData.apiKey;
     }
+    delete updateData.apiKey;
+    delete updateData.config;
+    delete updateData.status;
+    delete updateData.locked;
     const result = await this.prisma.provider.updateMany({
       where: { id, organizationId: orgId },
       data: updateData as Prisma.ProviderUpdateInput,
