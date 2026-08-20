@@ -229,14 +229,36 @@ export default function ChatPage() {
         const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: selectedModel || "openai/gpt-4o", message: content }),
+          body: JSON.stringify({ provider: selectedProvider, model: selectedModel || "openai/gpt-4o", message: content }),
         });
         const result = await response.json();
-        if (result.error && !result.userMessage) {
+        if (result.error) {
           console.error("AI Error:", result.error);
+          const errorMsg: ConversationMessage = {
+            id: `err-${Date.now()}`,
+            role: "assistant",
+            content: `No pude responder: ${result.error}`,
+            type: "text",
+            createdAt: new Date().toISOString(),
+          };
+          queryClient.setQueryData<ConversationMessage[]>(
+            ["conversations", conversationId, "messages"],
+            (old) => [...(old ?? []), errorMsg],
+          );
         }
       } catch (err) {
         console.error("Chat error:", err);
+        const errorMsg: ConversationMessage = {
+          id: `err-${Date.now()}`,
+          role: "assistant",
+          content: "Ocurrió un error de conexión al intentar contactar la IA. Intentalo de nuevo.",
+          type: "text",
+          createdAt: new Date().toISOString(),
+        };
+        queryClient.setQueryData<ConversationMessage[]>(
+          ["conversations", conversationId, "messages"],
+          (old) => [...(old ?? []), errorMsg],
+        );
       } finally {
         setIsSending(false);
       }
