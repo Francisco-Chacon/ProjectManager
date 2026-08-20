@@ -120,28 +120,6 @@ interface ForgejoCombinedStatus {
   statuses: ForgejoStatus[];
 }
 
-interface ForgejoBlobResponse {
-  sha: string;
-}
-
-interface ForgejoTreeResponse {
-  sha: string;
-}
-
-interface ForgejoCommitResponse {
-  sha: string;
-  author: { name: string; email: string; date: string };
-  committer: { name: string; email: string; date: string };
-  message: string;
-  html_url: string;
-  files?: Array<{
-    filename: string;
-    additions: number;
-    deletions: number;
-  }>;
-  stats?: { additions: number; deletions: number };
-}
-
 // ---------------------------------------------------------------------------
 // ForgejoAdapter
 // ---------------------------------------------------------------------------
@@ -213,10 +191,6 @@ export class ForgejoAdapter implements GitHostingPort {
 
   private async post<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>("POST", path, body);
-  }
-
-  private async patch<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>("PATCH", path, body);
   }
 
   private success<T>(value: T): Result<T> {
@@ -303,11 +277,10 @@ export class ForgejoAdapter implements GitHostingPort {
   ): Promise<Result<BranchInfo>> {
     try {
       const branchName = branch.replace(/^refs\/heads\//, "");
-      const ref = `refs/heads/${branchName}`;
 
-      const created = await this.post<ForgejoRef>(
-        `/repos/${owner}/${repo}/git/refs`,
-        { ref, sha: baseSha },
+      const created = await this.post<{ name: string; commit: { id: string } }>(
+        `/repos/${owner}/${repo}/branches`,
+        { new_branch_name: branchName, old_ref_name: baseSha },
       );
 
       const repoData = await this.get<ForgejoRepository>(
@@ -316,7 +289,7 @@ export class ForgejoAdapter implements GitHostingPort {
 
       return this.success<BranchInfo>({
         name: branchName,
-        sha: created.object.sha,
+        sha: created.commit.id,
         baseRef: baseSha,
         isDefault: repoData.default_branch === branchName,
         isProtected: false,
@@ -342,89 +315,86 @@ export class ForgejoAdapter implements GitHostingPort {
     try {
       const branchName = branch.replace(/^refs\/heads\//, "");
 
-      const currentRef = await this.get<ForgejoRef>(
-        `/repos/${owner}/${repo}/git/refs/heads/${branchName}`,
+      const currentBranch = await this.get<{ name: string; commit: { id: string } }>(
+        `/repos/${owner}/${repo}/branches/${encodeURIComponent(branchName)}`,
       );
-      const parentSha = currentRef.object.sha;
+      const parentSha = currentBranch.commit.id;
 
-      const treeItems: Array<{
-        path: string;
-        mode: string;
-        type: string;
-        sha: string;
-      }> = [];
+      const ops = await this.buildChangeFileOps(owner, repo, branchName, files);
 
-      for (const [path, content] of files) {
-        const blob = await this.post<ForgejoBlobResponse>(
-          `/repos/${owner}/${repo}/git/blobs`,
-          { content: Buffer.from(content, "utf-8").toString("base64"), encoding: "base64" },
-        );
-        treeItems.push({
-          path,
-          mode: "100644",
-          type: "blob",
-          sha: blob.sha,
-        });
-      }
-
-      const tree = await this.post<ForgejoTreeResponse>(
-        `/repos/${owner}/${repo}/git/trees`,
-        { base_tree: parentSha, tree: treeItems },
-      );
-
-      const commit = await this.post<ForgejoCommitResponse>(
-        `/repos/${owner}/${repo}/git/commits`,
+      const changeResponse = await this.post<{
+        commit: { sha: string };
+        files?: Array<{
+          filename?: string;
+          additions?: number;
+          deletions?: number;
+        }>;
+      }>(
+        `/repos/${owner}/${repo}/contents`,
         {
+          branch: branchName,
           message,
-          author: {
-            name: author.name,
-            email: author.email,
-            date: new Date().toISOString(),
-          },
-          parents: [parentSha],
-          tree: tree.sha,
-          signoff: false,
+          author: { name: author.name, email: author.email },
+          files: ops,
         },
       );
 
-      await this.patch(
-        `/repos/${owner}/${repo}/git/refs/heads/${branchName}`,
-        { sha: commit.sha, force: false },
-      );
+      const commitSha = changeResponse.commit?.sha ?? "";
+      if (!commitSha) {
+        throw new Error(
+          `Forgejo contents API did not return a commit SHA after creating files on ${owner}/${repo}.`,
+        );
+      }
 
-      const createdCommit = await this.get<ForgejoCommitResponse>(
-        `/repos/${owner}/${repo}/git/commits/${commit.sha}`,
-      );
-
-      const changedFiles: string[] = [];
+      const changedFiles = (changeResponse.files ?? []).map((f) => f.filename ?? "");
       let additions = 0;
       let deletions = 0;
-
-      if (createdCommit.files) {
-        for (const f of createdCommit.files) {
-          changedFiles.push(f.filename ?? "");
-          additions += f.additions ?? 0;
-          deletions += f.deletions ?? 0;
-        }
-      }
-      if (createdCommit.stats) {
-        additions = createdCommit.stats.additions ?? additions;
-        deletions = createdCommit.stats.deletions ?? deletions;
+      for (const f of changeResponse.files ?? []) {
+        additions += f.additions ?? 0;
+        deletions += f.deletions ?? 0;
       }
 
       return this.success<CommitInfo>({
-        sha: commit.sha,
+        sha: commitSha,
         message,
         author,
         branch: branchName,
-        createdAt: asIso(createdCommit.author?.date ?? new Date().toISOString()),
-        files: changedFiles,
+        createdAt: asIso(new Date().toISOString()),
+        files: changedFiles.length > 0 ? changedFiles : Array.from(files.keys()),
         additions,
         deletions,
       });
     } catch (error) {
       return this.failure(error);
     }
+  }
+
+  private async buildChangeFileOps(
+    owner: string,
+    repo: string,
+    branch: string,
+    files: ReadonlyMap<string, string>,
+  ): Promise<
+    Array<{
+      operation: string;
+      path: string;
+      content: string;
+      sha?: string;
+    }>
+  > {
+    const ops: Array<{ operation: string; path: string; content: string; sha?: string }> = [];
+    for (const [path, content] of files) {
+      const existing = await this.get<{ sha?: string }>(
+        `/repos/${owner}/${repo}/contents/${encodeURIComponent(path)}?ref=${encodeURIComponent(branch)}`,
+      ).catch(() => null);
+      ops.push({
+        operation: existing?.sha ? "update" : "create",
+        path,
+        content: Buffer.from(content, "utf-8").toString("base64"),
+        ...(existing?.sha ? { sha: existing.sha } : {}),
+      });
+    }
+    return ops;
   }
 
   // -----------------------------------------------------------------------
