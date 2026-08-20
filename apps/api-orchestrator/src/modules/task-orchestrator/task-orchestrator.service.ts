@@ -588,7 +588,7 @@ export class TaskOrchestratorService {
         files: fileChanges,
         testResults,
         risks: [],
-        warnings: result.warnings,
+        warnings: result.warnings ?? [],
         validationSteps: [
           "Review changed files for correctness",
           "Run tests locally if applicable",
@@ -596,7 +596,7 @@ export class TaskOrchestratorService {
         ],
         model: modelOverride || AI_DEFAULTS.chat,
         skills: [],
-        tools: result.toolExecutions.map((t) => t.toolName),
+        tools: (result.toolExecutions ?? []).map((t) => t.toolName),
         evidence: [],
         incomplete: [],
       });
