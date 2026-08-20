@@ -20,7 +20,7 @@ import { SandboxLimitTracker } from "./sandbox-limits.js";
 
 const DEFAULT_IMAGE = "node:20-alpine";
 const DEFAULT_CONTAINER_USER = "1000:1000";
-const DEFAULT_WORKSPACE_TMPFS = "rw,noexec,nosuid,size=512M,mode=1777";
+const DEFAULT_WORKSPACE_TMPFS = "rw,noexec,nosuid,size=4096M,mode=1777";
 const DOCKER_SOCKET_PATH = "/var/run/docker.sock";
 
 function isoNow(): ISODateTime {

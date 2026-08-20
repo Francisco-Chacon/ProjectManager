@@ -218,8 +218,8 @@ async execute(
         workspacePath,
         limits: {
           maxCpuCores: 1,
-          maxMemoryMb: 1024,
-          maxDiskMb: 2048,
+          maxMemoryMb: 2048,
+          maxDiskMb: 4096,
           maxProcesses: 64,
           maxTimeoutSeconds: Math.min(timeoutSeconds, 600),
           maxFilesToModify: 50,
@@ -336,6 +336,13 @@ async execute(
         const idx = modelCandidates.indexOf(candidate);
         if (idx < modelCandidates.length - 1) {
           logger("opencode_fallback", { fromModel: candidate, toModel: modelCandidates[idx + 1], reason: lastError });
+
+          const reset = await this.resetWorkspace(
+            sandboxId, workspacePath, repositoryUrl, branch, timeoutMs, correlationId as CorrelationId, logger,
+          );
+          if (!reset) {
+            throw new Error(`Failed to reset workspace before fallback: ${lastError}`);
+          }
         }
       }
 
@@ -497,6 +504,41 @@ async execute(
     }
 
     return command.slice(0, 500);
+  }
+
+  private async resetWorkspace(
+    sandboxId: string,
+    workspacePath: string,
+    repositoryUrl: string,
+    branch: string,
+    timeoutMs: number,
+    correlationId: CorrelationId,
+    logger: (msg: string, data?: Record<string, unknown>) => void,
+  ): Promise<boolean> {
+    const clean = await this.sandboxManager.executeCommand(
+      sandboxId, "sh", ["-c", `rm -rf "${workspacePath}"/* "${workspacePath}"/.[!.]* 2>/dev/null || true`],
+      "/tmp", Math.floor(timeoutMs / 3), correlationId,
+    );
+    if (!clean.ok) {
+      logger("workspace_reset_failed", { reason: clean.error.message });
+      return false;
+    }
+
+    if (repositoryUrl) {
+      const cloneResult = await this.sandboxManager.executeCommand(
+        sandboxId, "git", ["clone", "--depth=1", "--branch", branch, repositoryUrl, workspacePath],
+        "/tmp", Math.floor(timeoutMs / 3), correlationId,
+      );
+      if (!cloneResult.ok || cloneResult.value.exitCode !== 0) {
+        logger("workspace_reclone_failed", {
+          reason: cloneResult.ok ? cloneResult.value.stderr : cloneResult.error.message,
+        });
+        return false;
+      }
+    }
+
+    logger("workspace_reset", { branch });
+    return true;
   }
 
   async getStatus(taskId: string, runId: string): Promise<Record<string, unknown>> {
