@@ -215,7 +215,13 @@ async execute(
       const execResult = await this.sandboxManager.executeCommand(
         sandboxId, "opencode", opencodeArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
       );
-      logger("opencode_done", { exitCode: execResult.ok ? execResult.value.exitCode : -1, stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0 });
+      logger("opencode_done", {
+        exitCode: execResult.ok ? execResult.value.exitCode : -1,
+        stdoutBytes: execResult.ok ? execResult.value.stdout.length : 0,
+        stderrBytes: execResult.ok ? execResult.value.stderr.length : 0,
+        stdoutTail: execResult.ok ? execResult.value.stdout.slice(-2000) : undefined,
+        stderrTail: execResult.ok ? execResult.value.stderr.slice(-1000) : undefined,
+      });
 
       if (!execResult.ok) {
         throw new Error(`OpenCode execution failed: ${execResult.error.message}`);
@@ -296,6 +302,10 @@ async execute(
 
       if (event.type === "session.error") {
         error = event.error?.message ?? event.error ?? "OpenCode session error";
+      }
+
+      if (event.type === "error") {
+        error = event.error?.data?.message ?? event.error?.message ?? event.error ?? "OpenCode error";
       }
 
       if (event.type === "message.updated") {
