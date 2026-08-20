@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -47,18 +46,11 @@ export default function TaskDetailPage() {
   const cancelTask = useCancelTask();
   const retryTask = useRetryTask();
 
-  const sseStatus = useTaskSSE(params.id);
-  const liveStatus = sseStatus ?? task?.status;
+  useTaskSSE(params.id, () => {
+    refetch();
+  });
 
-  const terminalStatuses = ["success", "failed", "cancelled"];
-  const terminal = liveStatus && terminalStatuses.includes(liveStatus);
-  const wasLive = sseStatus !== null;
-
-  useEffect(() => {
-    if (terminal && wasLive) {
-      refetch();
-    }
-  }, [terminal, wasLive, refetch]);
+  const liveStatus = task?.status ?? "queued";
 
   if (isLoading) {
     return (
