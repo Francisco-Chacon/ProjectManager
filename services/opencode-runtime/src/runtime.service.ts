@@ -553,29 +553,20 @@ async execute(
   ): Promise<FileOperation[]> {
     const shortPath = (f: string) => f.replace(new RegExp(`^${workspacePath}/?`), "");
 
-    // Lista de archivos: combina archivos modificados/no-trackeados (git status)
-    // con los que opencode haya commiteado contra el commit base.
-    const fileSet = new Set<string>();
-    const statusResult = await this.sandboxManager.executeCommand(
-      sandboxId, "git", ["status", "--porcelain"], workspacePath, 30_000, correlationId,
+    // git status y git diff pueden quedar vacíos si los archivos generados están
+    // ignorados por .gitignore del repo destino. Forzamos a git a incluir todo
+    // (ignorando .gitignore) y luego listamos staged con --cached.
+    await this.sandboxManager.executeCommand(
+      sandboxId, "git", ["add", "-A", "-f"], workspacePath, 30_000, correlationId,
     );
-    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "git_status_diag", ok: statusResult.ok, stdout: statusResult.ok ? statusResult.value.stdout : statusResult.error?.message }) + "\n");
-    if (statusResult.ok) {
-      for (const line of statusResult.value.stdout.split("\n")) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        // Formato: XY path (XY puede ser "??" para untracked)
-        const file = line.slice(3).trim();
-        if (file) fileSet.add(shortPath(`${workspacePath}/${file}`));
-      }
-    }
 
-    // Si opencode commiteó, los archivos ya no aparecen en git status.
-    // Detectamos archivos nuevos/modificados respecto al base commit (o al parent de HEAD).
+    const fileSet = new Set<string>();
+
+    // Archivos staged (incluye los ignorados forzados) contra el index/HEAD.
     const diffResult = await this.sandboxManager.executeCommand(
-      sandboxId, "git", ["diff", "--name-status", baseCommit || "HEAD^", "HEAD"], workspacePath, 30_000, correlationId,
+      sandboxId, "git", ["diff", "--cached", "--name-status"], workspacePath, 30_000, correlationId,
     );
-    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_diff_diag", ok: diffResult.ok, stdout: diffResult.ok ? diffResult.value.stdout : diffResult.error?.message, baseCommit }) + "\n");
+    process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_diff_diag", ok: diffResult.ok, stdout: diffResult.ok ? diffResult.value.stdout : diffResult.error?.message }) + "\n");
     if (diffResult.ok) {
       for (const line of diffResult.value.stdout.split("\n")) {
         const trimmed = line.trim();
@@ -588,6 +579,7 @@ async execute(
     const operations: FileOperation[] = [];
     for (const relPath of fileSet) {
       if (!relPath || relPath === "." || relPath === "..") continue;
+      if (relPath.startsWith(".git/")) continue;
       const fullPath = `${workspacePath}/${relPath}`;
       const catResult = await this.sandboxManager.executeCommand(
         sandboxId, "cat", [fullPath], workspacePath, 10_000, correlationId,
