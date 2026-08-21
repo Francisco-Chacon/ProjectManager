@@ -41,6 +41,7 @@ export class AudioController {
       file.mimetype,
       {
         model: dto.model,
+        provider: dto.provider,
         language: dto.language,
         responseFormat: dto.responseFormat,
         temperature: dto.temperature,

@@ -44,6 +44,37 @@ export class ChatAIController {
     });
     return provider?.baseUrl?.trim() || OLLAMA_DEFAULT_BASE;
   }
+
+  private async resolveChatAdapter(
+    orgId: string,
+    providerName: string,
+  ): Promise<{ adapter: ChatAdapter; keyId: string } | null> {
+    const provider = providerName.toLowerCase();
+    const ollamaBase = provider === "ollama" ? await this.ollamaBaseUrl(orgId) : "";
+
+    const configs: Record<string, { keyId: string; makeAdapter: (key: string) => ChatAdapter }> = {
+      openrouter: {
+        keyId: "openrouter_key",
+        makeAdapter: (apiKey) => new OpenRouterAdapter({ apiKey }),
+      },
+      openai: {
+        keyId: "openai_key",
+        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey }),
+      },
+      ollama: {
+        keyId: "Ollama_key",
+        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey, baseUrl: ollamaBase }),
+      },
+    };
+
+    const cfg = configs[provider];
+    if (!cfg) return null;
+
+    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", cfg.keyId);
+    if (!apiKey) return null;
+
+    return { adapter: cfg.makeAdapter(apiKey), keyId: cfg.keyId };
+  }
   @Post(":id/upload")
   @UseInterceptors(FileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
@@ -166,9 +197,10 @@ export class ChatAIController {
 
         // Try to generate a draft requirement
         try {
-          const apiKey = await this.settingsService.getRawValue(conversation.organizationId, "api_keys", "openrouter_key");
-          if (apiKey) {
-            const adapter = new OpenRouterAdapter({ apiKey });
+          const reqProvider = (conversation.model?.split("/")[0] ?? "openrouter").toLowerCase();
+          const resolved = await this.resolveChatAdapter(conversation.organizationId, reqProvider);
+          if (resolved) {
+            const { adapter } = resolved;
             const result = await adapter.chat(
               [
                 { role: "system", content: `Eres un analista de requerimientos. Convierte solicitudes informales en requerimientos formales. Responde SOLO con JSON válido:\n{\n  "title": "título corto",\n  "description": "descripción detallada",\n  "scope": "alcance incluido y excluido",\n  "acceptanceCriteria": ["criterio 1", "criterio 2"],\n  "priority": "low|medium|high|critical",\n  "pendingQuestions": ["pregunta si falta info"],\n  "confidence": "high|medium|low"\n}` },
@@ -220,33 +252,12 @@ export class ChatAIController {
     });
 
     const provider = (dto.provider ?? "openrouter").toLowerCase();
-    const ollamaBase = provider === "ollama" ? await this.ollamaBaseUrl(orgId) : "";
 
-    // Resolve adapter + key for the selected provider
-    const providerConfig: Record<string, { keyId: string; makeAdapter: (key: string) => ChatAdapter }> = {
-      openrouter: {
-        keyId: "openrouter_key",
-        makeAdapter: (apiKey) => new OpenRouterAdapter({ apiKey }),
-      },
-      openai: {
-        keyId: "openai_key",
-        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey }),
-      },
-      ollama: {
-        keyId: "Ollama_key",
-        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey, baseUrl: ollamaBase }),
-      },
-    };
-
-    const cfg = providerConfig[provider];
-    if (!cfg) {
-      return { error: `Proveedor "${dto.provider}" no soportado.`, userMessage: userMsg };
+    const resolved = await this.resolveChatAdapter(orgId, provider);
+    if (!resolved) {
+      return { error: `Proveedor "${dto.provider}" no soportado o key no configurada.`, userMessage: userMsg };
     }
-
-    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", cfg.keyId);
-    if (!apiKey) {
-      return { error: `API key del proveedor ${dto.provider ?? "openrouter"} no configurada.`, userMessage: userMsg };
-    }
+    const { adapter, keyId } = resolved;
 
     // Get last 5 messages for context only
     const history = await this.prisma.message.findMany({
@@ -269,7 +280,6 @@ export class ChatAIController {
     ];
 
     try {
-      const adapter = cfg.makeAdapter(apiKey);
       const result = await adapter.chat(
         chatMessages,
         { model: activeModel, maxTokens: 4096, temperature: 0.7 },
