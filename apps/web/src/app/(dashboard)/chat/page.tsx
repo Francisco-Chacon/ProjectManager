@@ -43,6 +43,7 @@ import { apiClient, api } from "@/lib/api-client";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/shared/rich-text-editor";
+import { useRepositories } from "@/hooks/use-repositories";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 function ConversationListSkeleton() {
@@ -321,9 +322,11 @@ export default function ChatPage() {
   const [reqDesc, setReqDesc] = useState("");
   const [reqPriority, setReqPriority] = useState("medium");
   const [reqCriteria, setReqCriteria] = useState("");
+  const [reqRepoId, setReqRepoId] = useState("");
+  const { data: repositories } = useRepositories();
 
   const createReq = useMutation({
-    mutationFn: (data: { conversationId: string; title: string; description: string; priority: string; acceptanceCriteria: string[] }) =>
+    mutationFn: (data: { conversationId: string; title: string; description: string; priority: string; acceptanceCriteria: string[]; repositoryId?: string }) =>
       api.post("/requirements", data),
     onSuccess: (data: any) => {
       toast({ title: "Requerimiento creado", description: `ID: ${data.id.slice(0, 8)}...` });
@@ -349,6 +352,7 @@ export default function ChatPage() {
     }
     setReqPriority("medium");
     setReqCriteria("");
+    setReqRepoId("");
     setReqOpen(true);
   };
 
@@ -365,6 +369,7 @@ export default function ChatPage() {
       description: reqDesc,
       priority: reqPriority,
       acceptanceCriteria: criteria.length > 0 ? criteria : [],
+      repositoryId: reqRepoId || undefined,
     });
   };
 
@@ -617,6 +622,22 @@ export default function ChatPage() {
                   <SelectItem value="critical">Crítica</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="req-repo">Repositorio destino</Label>
+              <Select value={reqRepoId} onValueChange={setReqRepoId}>
+                <SelectTrigger id="req-repo">
+                  <SelectValue placeholder="Seleccioná un repositorio" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(repositories ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Se creará un issue automáticamente al aprobar el requerimiento.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="req-criteria">Criterios de aceptación (uno por línea)</Label>

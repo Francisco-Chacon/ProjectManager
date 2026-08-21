@@ -15,6 +15,11 @@ export class CreateRequirementDto {
   @IsOptional()
   projectId?: string;
 
+  @ApiProperty({ required: false })
+  @IsUUID()
+  @IsOptional()
+  repositoryId?: string;
+
   @ApiProperty()
   @IsUUID()
   conversationId: string;
@@ -57,9 +62,14 @@ export class UpdateRequirementDto {
   priority?: string;
 
   @ApiProperty({ required: false })
-  @IsString()
+  @IsUUID()
   @IsOptional()
-  impact?: string;
+  projectId?: string;
+
+  @ApiProperty({ required: false })
+  @IsUUID()
+  @IsOptional()
+  repositoryId?: string;
 
   @ApiProperty({ required: false })
   @IsString()

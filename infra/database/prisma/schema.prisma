@@ -112,6 +112,7 @@ model Repository {
   organization    Organization       @relation(fields: [organizationId], references: [id])
   project         Project            @relation(fields: [projectId], references: [id])
   tasks           Task[]
+  requirements    Requirement[]
   pullRequests    PullRequest[]
   userRepositories UserRepository[]
   graphs          Graph[]
@@ -203,6 +204,7 @@ model Requirement {
   id                 String    @id @default(uuid())
   organizationId     String    @map("organization_id")
   projectId          String?   @map("project_id")
+  repositoryId       String?   @map("repository_id")
   conversationId     String    @map("conversation_id")
   title              String
   description        String    @db.Text
@@ -222,12 +224,14 @@ model Requirement {
 
   organization Organization @relation(fields: [organizationId], references: [id])
   project      Project?     @relation(fields: [projectId], references: [id])
+  repository   Repository?  @relation(fields: [repositoryId], references: [id])
   conversation   Conversation  @relation(fields: [conversationId], references: [id])
   createdByUser  User          @relation(fields: [createdBy], references: [id])
   tasks          Task[]
 
   @@index([organizationId, status])
   @@index([organizationId, createdBy])
+  @@index([repositoryId])
   @@map("requirements")
 }
 
