@@ -611,9 +611,27 @@ async execute(
       buildDir, Math.min(timeoutMs, 300_000), correlationId,
     );
 
-    const ok = npmBuild.ok && npmBuild.value.exitCode === 0;
-    const output = (npmBuild.ok ? npmBuild.value.stdout : "") + "\n" + (npmBuild.ok ? npmBuild.value.stderr : "");
-    logger("build_validate", { ok, exitCode: npmBuild.ok ? npmBuild.value.exitCode : -1, buildDir });
+    let ok = npmBuild.ok && npmBuild.value.exitCode === 0;
+    let output = (npmBuild.ok ? npmBuild.value.stdout : "") + "\n" + (npmBuild.ok ? npmBuild.value.stderr : "");
+
+    // El workspace es un tmpfs con montaje noexec, así que los binarios de
+    // node_modules/.bin (nest, next, etc.) no se pueden ejecutar directamente
+    // y npm run build falla con "Permission denied". Reintentamos ejecutando
+    // el primer comando del script build vía `node ./node_modules/.bin/<cmd>`
+    // para sortear el noexec (node vive en /usr/bin, no en el tmpfs).
+    if (!ok && /permission denied|exec format|EACCES/i.test(output)) {
+      const nodeBuild = await this.sandboxManager.executeCommand(
+        sandboxId, "sh", ["-c",
+          `cd "${buildDir}" && node -e "const s=require('./package.json').scripts||{}; const b=s.build||''; if(!b.trim()){process.exit(0)} const parts=b.trim().split(/\\s+/); const cmd=parts[0]; const rest=parts.slice(1).join(' '); require('child_process').execFileSync(process.execPath,['./node_modules/.bin/'+cmd].concat(rest?[rest]:[]),{stdio:'inherit'})"`,
+        ],
+        buildDir, Math.min(timeoutMs, 300_000), correlationId,
+      );
+      ok = nodeBuild.ok && nodeBuild.value.exitCode === 0;
+      output = (nodeBuild.ok ? nodeBuild.value.stdout : "") + "\n" + (nodeBuild.ok ? nodeBuild.value.stderr : "");
+      logger("build_validate_noexec_retry", { ok, exitCode: nodeBuild.ok ? nodeBuild.value.exitCode : -1, buildDir });
+    }
+
+    logger("build_validate", { ok, exitCode: ok ? 0 : 1, buildDir });
 
     return { ok, output: output.slice(-4000) };
   }
