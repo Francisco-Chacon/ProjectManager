@@ -553,56 +553,67 @@ async execute(
     correlationId: CorrelationId,
     logger: (msg: string, data?: Record<string, unknown>) => void,
   ): Promise<{ ok: boolean; output: string } | null> {
-    // Detecta si el proyecto usa package.json (JS/TS/Next/Nest). Si no hay,
-    // no se puede validar build de forma genérica y se omite.
-    const pkgCheck = await this.sandboxManager.executeCommand(
-      sandboxId, "sh", ["-c", `test -f "${workspacePath}/package.json" && echo yes || echo no`],
+    // Busca package.json con script "build" en la raíz o en subdirectorios
+    // (monorepos tipo survey-system/frontend, survey-system/backend).
+    const findPkg = await this.sandboxManager.executeCommand(
+      sandboxId, "sh", ["-c",
+        `find "${workspacePath}" -name package.json -not -path "*/node_modules/*" -not -path "*/.*/*" -print 2>/dev/null | head -5`,
+      ],
       workspacePath, 15_000, correlationId,
     );
-    if (!pkgCheck.ok || !pkgCheck.value.stdout.trim().startsWith("yes")) {
-      logger("build_validate_skipped", { reason: "no package.json" });
+    if (!findPkg.ok) {
+      logger("build_validate_skipped", { reason: "find package.json failed" });
       return null;
     }
 
-    // Solo exigimos build si el package.json declara un script "build".
-    const hasBuild = await this.sandboxManager.executeCommand(
-      sandboxId, "sh", ["-c", `node -e "const p=require('${workspacePath}/package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"`],
-      workspacePath, 15_000, correlationId,
-    );
-    if (!hasBuild.ok) {
-      logger("build_validate_skipped", { reason: "no build script" });
+    const candidates = (findPkg.value.stdout ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+    let buildDir: string | null = null;
+    for (const pkgPath of candidates) {
+      const dir = pkgPath.replace(/\/package\.json$/, "");
+      const hasBuild = await this.sandboxManager.executeCommand(
+        sandboxId, "sh", ["-c", `node -e "const p=require('${pkgPath}'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"`],
+        dir, 15_000, correlationId,
+      );
+      if (hasBuild.ok) {
+        buildDir = dir;
+        break;
+      }
+    }
+
+    if (!buildDir) {
+      logger("build_validate_skipped", { reason: "no build script found" });
       return null;
     }
 
     // Asegurar dependencias instaladas: si no hay node_modules, correr npm install.
     // Evita falsos positivos (build que falla por deps ausentes, no por el código).
     const nmCheck = await this.sandboxManager.executeCommand(
-      sandboxId, "sh", ["-c", `test -d "${workspacePath}/node_modules" && echo yes || echo no`],
-      workspacePath, 15_000, correlationId,
+      sandboxId, "sh", ["-c", `test -d "${buildDir}/node_modules" && echo yes || echo no`],
+      buildDir, 15_000, correlationId,
     );
     const hasModules = nmCheck.ok && nmCheck.value.stdout.trim().startsWith("yes");
     if (!hasModules) {
       const installResult = await this.sandboxManager.executeCommand(
         sandboxId, "npm", ["install", "--no-audit", "--no-fund", "--no-update-notifier"],
-        workspacePath, Math.min(timeoutMs, 600_000), correlationId,
+        buildDir, Math.min(timeoutMs, 600_000), correlationId,
       );
       if (!installResult.ok || installResult.value.exitCode !== 0) {
         logger("build_validate_install_failed", { exitCode: installResult.ok ? installResult.value.exitCode : -1 });
         return {
           ok: false,
-          output: `npm install falló:\n${(installResult.ok ? installResult.value.stderr : installResult.error?.message ?? "")}`.slice(-4000),
+          output: `npm install falló en ${buildDir}:\n${(installResult.ok ? installResult.value.stderr : installResult.error?.message ?? "")}`.slice(-4000),
         };
       }
     }
 
     const npmBuild = await this.sandboxManager.executeCommand(
       sandboxId, "npm", ["run", "build", "--no-update-notifier"],
-      workspacePath, Math.min(timeoutMs, 300_000), correlationId,
+      buildDir, Math.min(timeoutMs, 300_000), correlationId,
     );
 
     const ok = npmBuild.ok && npmBuild.value.exitCode === 0;
     const output = (npmBuild.ok ? npmBuild.value.stdout : "") + "\n" + (npmBuild.ok ? npmBuild.value.stderr : "");
-    logger("build_validate", { ok, exitCode: npmBuild.ok ? npmBuild.value.exitCode : -1 });
+    logger("build_validate", { ok, exitCode: npmBuild.ok ? npmBuild.value.exitCode : -1, buildDir });
 
     return { ok, output: output.slice(-4000) };
   }
@@ -684,6 +695,8 @@ async execute(
         "-not", "-path", "*/.config/*",
         "-not", "-path", "*/.local/*",
         "-not", "-path", "*/node_modules/*",
+        "-not", "-path", "*/node-jiti/*",
+        "-not", "-path", "*/v8-compile-cache*/*",
         "-not", "-path", "*/.next/*",
         "-not", "-path", "*/dist/*",
         "-not", "-path", "*/.npm/*",
@@ -697,6 +710,8 @@ async execute(
         "-not", "-name", "*.tsbuildinfo",
         "-not", "-name", "package-lock.json",
         "-not", "-name", "*.map",
+        "-not", "-name", "*.BLOB",
+        "-not", "-name", "*.js.MAP",
       ], workspacePath, 30_000, correlationId,
     );
     process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "detect_find_diag", ok: findResult.ok, stdout: findResult.ok ? findResult.value.stdout.slice(0, 2000) : findResult.error?.message }) + "\n");
@@ -716,7 +731,13 @@ async execute(
       );
       // Limitar el contenido por archivo para que el JSON del resultado no sea
       // gigante y el polling /result no se corte.
-      const content = catResult.ok ? catResult.value.stdout.slice(0, 200_000) : "";
+      let content = catResult.ok ? catResult.value.stdout.slice(0, 200_000) : "";
+      // Descartar archivos binarios: si contienen \u0000 no se pueden guardar
+      // en PostgreSQL (error 22P05). Se omiten del resultado.
+      if (content.includes("\u0000")) {
+        process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "file_binary_skipped", path: relPath }) + "\n");
+        continue;
+      }
       operations.push({
         path: relPath,
         operation: content ? "created" : "deleted",
