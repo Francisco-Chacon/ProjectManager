@@ -574,7 +574,7 @@ async execute(
         sandboxId, "sh", ["-c", `node -e "const p=require('${pkgPath}'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"`],
         dir, 15_000, correlationId,
       );
-      if (hasBuild.ok) {
+      if (hasBuild.ok && hasBuild.value.exitCode === 0) {
         buildDir = dir;
         break;
       }
