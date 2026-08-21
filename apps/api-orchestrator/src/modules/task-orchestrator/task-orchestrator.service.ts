@@ -214,6 +214,29 @@ export class TaskOrchestratorService {
     return parts.join("\n\n");
   }
 
+  private buildTaskTitle(
+    task: { requirement?: { title?: string | null } | null },
+    fallback: string,
+  ): string {
+    const reqTitle = task.requirement?.title?.trim();
+    if (reqTitle) {
+      // Quita prefijos tipo "feat:", "## Título" y el markdown sobrante.
+      return reqTitle
+        .replace(/^feat:\s*/i, "")
+        .replace(/^##?\s*Título\s*:?\s*/i, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 72);
+    }
+    return fallback
+      .replace(/^feat:\s*/i, "")
+      .replace(/^##?\s*Título\s*:?\s*/i, "")
+      .replace(/[#*_`]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 72) || "Task";
+  }
+
   private async loadSandboxLimits(orgId: string) {
     const raw = {
       cpu: await this.settingsService.getRawValue(orgId, "sandbox", "cpu_limit"),
@@ -608,7 +631,7 @@ export class TaskOrchestratorService {
           owner,
           repoName,
           branch,
-          `feat: ${result.summary.slice(0, 100)}`,
+          `feat: ${this.buildTaskTitle(task, result.summary)}`,
           files,
           { name: "InverAI Agent", email: "agent@inverai.io" },
           correlationId as any,
@@ -669,7 +692,7 @@ export class TaskOrchestratorService {
         owner,
         repoName,
         {
-          title: `[InverAI] ${result.summary.slice(0, 72)}`,
+          title: `[InverAI] ${this.buildTaskTitle(task, result.summary)}`,
           body: prBody,
           sourceBranch: branch,
           targetBranch: task.sourceBranch ?? defaultBranch,
