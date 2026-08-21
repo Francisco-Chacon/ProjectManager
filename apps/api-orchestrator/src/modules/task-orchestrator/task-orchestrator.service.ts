@@ -25,6 +25,8 @@ import type {
   TaskContext,
   AgentRuntimeConfig,
   AgentPermissions,
+  AgentSkill,
+  AgentTool,
   FileOperation,
   GitHostingProvider,
   TaskId,
@@ -151,6 +153,41 @@ export class TaskOrchestratorService {
   /** @deprecated Use getGitHosting() */
   private async getGitHub(userId?: string): Promise<GitHostingPort> {
     return this.getGitHosting(undefined, userId);
+  }
+
+  private async loadTaskSkills(
+    orgId: string,
+    selectedSkillIds: string[] | undefined,
+  ): Promise<AgentSkill[]> {
+    if (!selectedSkillIds || selectedSkillIds.length === 0) return [];
+
+    const skills = await this.prisma.skill.findMany({
+      where: {
+        organizationId: orgId,
+        id: { in: selectedSkillIds },
+        status: "approved",
+      },
+    });
+
+    return skills.map((s) => ({
+      id: s.id,
+      name: s.name,
+      version: String(s.version),
+      description: s.description,
+      contentHash: "",
+      tools: ((s.tools ?? []) as unknown[]).map((t) => t as AgentTool),
+      permissions: {
+        actions: [],
+        allowedCommands: [],
+        allowedPaths: [],
+        allowedNetworkDestinations: [],
+        canModifyFiles: false,
+        canExecuteCommands: false,
+        canAccessNetwork: false,
+        readResources: [],
+        writeResources: [],
+      },
+    }));
   }
 
   private buildRequirementPrompt(task: {
@@ -300,6 +337,7 @@ export class TaskOrchestratorService {
     const taskConfig = task.config as Record<string, unknown> | undefined;
     const modelOverride = taskConfig?.["model"] as string | undefined;
     const taskProvider = (taskConfig?.["provider"] as string | undefined) ?? "openrouter";
+    const taskSkillIds = (taskConfig?.["skillIds"] as string[] | undefined) ?? [];
 
     const agentRun = await this.prisma.agentRun.create({
       data: {
@@ -431,6 +469,7 @@ export class TaskOrchestratorService {
 
       const providerEnv = await this.loadProviderEnv(task.organizationId);
       const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
+      const taskSkills = await this.loadTaskSkills(task.organizationId, taskSkillIds);
 
       const taskContext: TaskContext = {
         taskId: taskId as any,
@@ -444,7 +483,7 @@ export class TaskOrchestratorService {
         userId: "agent" as any,
         description,
         requirementId: task.requirementId ?? undefined,
-        skills: [],
+        skills: taskSkills,
         dataClassification: DataClassification.Internal,
         branch,
         baseCommit: baseSha,
