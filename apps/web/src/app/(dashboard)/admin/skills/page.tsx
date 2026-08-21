@@ -104,6 +104,11 @@ export default function AdminSkillsPage() {
             <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Acciones"><MoreHorizontal className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {s.status === "draft" && (
+              <DropdownMenuItem onClick={() => updateStatus.mutate({ id: s.id, status: "review" })}>
+                <CheckCircle2 className="mr-2 h-4 w-4 text-blue-500" />Enviar a revisión
+              </DropdownMenuItem>
+            )}
             {s.status === "review" && (
               <DropdownMenuItem onClick={() => updateStatus.mutate({ id: s.id, status: "approved" })}>
                 <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" />Aprobar

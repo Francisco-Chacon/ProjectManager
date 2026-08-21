@@ -65,6 +65,30 @@ export class SkillController {
     return this.prisma.skill.update({ where: { id }, data: dto });
   }
 
+  @Patch(":id/status")
+  async updateStatus(@Param("id") id: string, @CurrentUser("organizationId") orgId: string, @Body() dto: { status: string }) {
+    const skill = await this.prisma.skill.findFirst({ where: { id, organizationId: orgId } });
+    if (!skill) throw new Error("Skill not found");
+
+    const validTransitions: Record<string, string[]> = {
+      draft: ["review", "disabled", "archived"],
+      review: ["approved", "draft", "disabled"],
+      approved: ["disabled", "archived"],
+      disabled: ["draft", "archived"],
+      archived: [],
+    };
+
+    const allowed = validTransitions[skill.status] ?? [];
+    if (!allowed.includes(dto.status)) {
+      throw new Error(`Invalid transition from ${skill.status} to ${dto.status}`);
+    }
+
+    return this.prisma.skill.update({
+      where: { id },
+      data: { status: dto.status, ...(dto.status === "approved" ? { approvedBy: skill.createdBy } : {}) },
+    });
+  }
+
   @Post(":id/review")
   async submitReview(@Param("id") id: string, @CurrentUser("organizationId") _orgId: string) {
     return this.prisma.skill.update({ where: { id }, data: { status: "review" } });
