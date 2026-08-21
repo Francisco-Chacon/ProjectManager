@@ -153,6 +153,30 @@ export class TaskOrchestratorService {
     return this.getGitHosting(undefined, userId);
   }
 
+  private buildRequirementPrompt(task: {
+    requirement?: { title?: string; description?: string; scope?: string | null; acceptanceCriteria?: unknown; priority?: string | null; impact?: string | null } | null;
+  }): string {
+    const req = task.requirement;
+    if (!req) return "";
+
+    const parts: string[] = [];
+    if (req.title) parts.push(`## Título\n${req.title}`);
+    if (req.description) parts.push(`## Descripción\n${req.description}`);
+    if (req.scope) parts.push(`## Alcance\n${req.scope}`);
+    if (req.priority) parts.push(`## Prioridad\n${req.priority}`);
+    if (req.impact) parts.push(`## Impacto\n${req.impact}`);
+
+    const criteria = req.acceptanceCriteria;
+    if (criteria) {
+      const arr = Array.isArray(criteria) ? criteria : [];
+      if (arr.length > 0) {
+        parts.push(`## Criterios de aceptación\n${arr.map((c, i) => `${i + 1}. ${String(c)}`).join("\n")}`);
+      }
+    }
+
+    return parts.join("\n\n");
+  }
+
   private async loadSandboxLimits(orgId: string) {
     const raw = {
       cpu: await this.settingsService.getRawValue(orgId, "sandbox", "cpu_limit"),
@@ -393,7 +417,7 @@ export class TaskOrchestratorService {
         throw new Error(`Runtime ${runtimeName} not registered`);
       }
 
-      const description = task.requirement?.description ?? "";
+      const description = this.buildRequirementPrompt(task);
 
       const cloneResult = await gh.cloneRepository(
         owner,
