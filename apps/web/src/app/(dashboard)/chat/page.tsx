@@ -35,6 +35,7 @@ import {
   useSendMessage,
   type ConversationAttachment,
   type ConversationMessage,
+  type Conversation,
 } from "@/hooks/use-conversations";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -232,6 +233,12 @@ export default function ChatPage() {
           body: JSON.stringify({ provider: selectedProvider, model: selectedModel || "openai/gpt-4o", message: content }),
         });
         const result = await response.json();
+        if (result.generatedTitle) {
+          queryClient.setQueryData<Conversation[]>(
+            ["conversations"],
+            (old) => (old ?? []).map((c) => c.id === conversationId ? { ...c, title: result.generatedTitle } : c),
+          );
+        }
         if (result.error) {
           console.error("AI Error:", result.error);
           const errorMsg: ConversationMessage = {
