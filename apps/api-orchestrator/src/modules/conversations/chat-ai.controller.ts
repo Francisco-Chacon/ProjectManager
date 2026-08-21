@@ -148,6 +148,8 @@ export class ChatAIController {
     if (!conversation) return { error: "Conversación no encontrada" };
     if (conversation.organizationId !== orgId) throw new ForbiddenException("No tienes acceso a esta conversación");
 
+    const existingMessageCount = await this.prisma.message.count({ where: { conversationId: id } });
+
     if (dto.model && dto.model !== conversation.model) {
       await this.prisma.conversation.update({ where: { id }, data: { model: dto.model } });
     }
@@ -258,6 +260,30 @@ export class ChatAIController {
       return { error: `Proveedor "${dto.provider}" no soportado o key no configurada.`, userMessage: userMsg };
     }
     const { adapter, keyId } = resolved;
+
+    if (existingMessageCount === 0) {
+      try {
+        const titleResult = await adapter.chat(
+          [
+            { role: "system", content: "Eres un experto en nombrar conversaciones. Genera un título corto y descriptivo (máximo 6 palabras, sin puntuación final, en el idioma del usuario) para esta conversación. Responde SOLO con el título, sin comillas ni texto extra." },
+            { role: "user", content: dto.message },
+          ],
+          { model: dto.model || AI_DEFAULTS.chat, maxTokens: 20, temperature: 0.3 },
+          id as CorrelationId,
+        );
+        if (titleResult.ok) {
+          const generatedTitle = titleResult.value.choices[0]?.message?.content?.trim().replace(/^["']|["']$/g, "");
+          if (generatedTitle && generatedTitle.length > 0) {
+            await this.prisma.conversation.update({
+              where: { id },
+              data: { title: generatedTitle.slice(0, 60) },
+            });
+          }
+        }
+      } catch {
+        // Title generation is best-effort; keep default title on failure
+      }
+    }
 
     // Get last 5 messages for context only
     const history = await this.prisma.message.findMany({
