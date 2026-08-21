@@ -72,7 +72,19 @@ export function routeModelByProvider(model: string, provider?: string): string {
   return `${prefix}/${model}`;
 }
 
-export function buildImplementationPrompt(description: string): string {
+export function buildImplementationPrompt(
+  description: string,
+  skills?: Array<{ name?: string; description?: string }>,
+): string {
+  const skillSection = skills && skills.length > 0
+    ? [
+        "",
+        "## SKILLS DISPONIBLES",
+        "Usá estas skills cuando el requerimiento las requiera. Aplicá las buenas prácticas y patrones que describen:",
+        ...skills.map((s) => `- ${s.name ?? "skill"}: ${s.description ?? ""}`),
+      ].join("\n")
+    : "";
+
   return [
     "Eres un agente de desarrollo senior. Implementá EXACTAMENTE la tarea descrita abajo, sin desviarte.",
     "",
@@ -83,6 +95,7 @@ export function buildImplementationPrompt(description: string): string {
     "4. Escribí TODOS los archivos completos y funcionales. Prohibido dejar placeholders, TODOs vacíos o respuestas en texto plano.",
     "5. La salida debe ser código y archivos en el repositorio. Un resumen corto al final es opcional.",
     "6. Seguí las decisiones y arquitectura YA planteadas en la descripción. No las cambies.",
+    skillSection,
     "",
     "REQUERIMIENTO (implementalo completo, tal cual):",
     description || "Implementar la tarea descrita en este repositorio",
@@ -255,6 +268,7 @@ async execute(
       const modelProvider = (context?.["provider"] as string | undefined) ?? "openrouter";
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
+      const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],
@@ -317,7 +331,7 @@ async execute(
         "--format", "json",
         "--auto",
         "--dir", workspacePath,
-        buildImplementationPrompt(description),
+        buildImplementationPrompt(description, taskSkills),
       ];
 
       const modelCandidates = modelProvider === "openrouter"

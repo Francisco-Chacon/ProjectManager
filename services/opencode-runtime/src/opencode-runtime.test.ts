@@ -55,6 +55,21 @@ void describe("buildImplementationPrompt", () => {
     const prompt = buildImplementationPrompt("");
     assert.ok(prompt.includes("Implementar la tarea descrita en este repositorio"));
   });
+
+  void it("injects skills into the prompt when provided", () => {
+    const prompt = buildImplementationPrompt("Tarea", [
+      { name: "nestjs-crud", description: "Patrones de CRUD en NestJS" },
+      { name: "nextjs-app", description: "Convenciones de Next.js App Router" },
+    ]);
+    assert.ok(prompt.includes("## SKILLS DISPONIBLES"));
+    assert.ok(prompt.includes("nestjs-crud"));
+    assert.ok(prompt.includes("nextjs-app"));
+  });
+
+  void it("does not add skills section when none provided", () => {
+    const prompt = buildImplementationPrompt("Tarea");
+    assert.ok(!prompt.includes("SKILLS DISPONIBLES"));
+  });
 });
 
 void describe("extractUsageFromLine", () => {

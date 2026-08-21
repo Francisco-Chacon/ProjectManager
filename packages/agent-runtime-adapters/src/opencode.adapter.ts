@@ -143,6 +143,7 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
               requirementId: context.requirementId,
               model: context.model,
               provider: context.provider,
+              skills: context.skills ?? [],
               repositoryUrl: context.repositoryUrl,
             },
           }),
