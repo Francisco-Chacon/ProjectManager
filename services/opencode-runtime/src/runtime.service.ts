@@ -91,13 +91,14 @@ export function buildImplementationPrompt(
   const typeRules = isMaintenance
     ? [
         "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE (lo más importante de esta tarea)",
-        "1. PRIMERO explorá el repositorio: listá los archivos (ls -la, find) y leé el código existente ANTES de escribir nada.",
-        "2. Trabajá SIEMPRE sobre los archivos que ya existen. MODIFICÁ los archivos actuales, NO crees una estructura nueva en paralelo.",
-        "3. Está PROHIBIDO crear un proyecto/framework distinto al existente. Si el repo usa HTML estático, seguí con HTML estático; si usa Vite, seguí con Vite; etc. NO cambies el sistema de build a menos que el requerimiento lo ordene explícitamente.",
-        "4. NO dejes código viejo sin uso: si agregás una estructura nueva, eliminá la anterior o integrá ambas. Nunca termines con dos implementaciones que se pisan.",
-        "5. Respetá la estructura, convenciones, dependencias y estilos del proyecto actual.",
-        "6. Modificá SOLO lo que pide el requerimiento. No reescribas lo que ya funciona.",
-        "7. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
+        "1. PRIMERO explorá el repositorio: listá los archivos (ls -la, find) y leé el código existente ANTES de escribir nada. Hacé una lista mental de EXACTAMENTE qué archivos necesitás tocar para cumplir el requerimiento.",
+        "2. MODIFICÁ SOLO los archivos necesarios para cumplir la tarea. NO toques ni reescribas archivos que no están directamente relacionados con el requerimiento.",
+        "3. NO agregues archivos nuevos a menos que el requerimiento los exija. NO crees scripts, configs ni componentes extra que no se piden.",
+        "4. NO dupliques funcionalidad: si ya existe un archivo que hace lo que necesitás (CSS, JS, config), MODIFICÁ ese, no crees uno paralelo.",
+        "5. Está PROHIBIDO cambiar la estructura del proyecto o el framework (HTML estático, Vite, etc.) a menos que el requerimiento lo ordene explícitamente.",
+        "6. No borres ni dejes archivos huérfanos: si la tarea no requiere un archivo, déjalo como estaba. El PR debe contener SOLO los cambios mínimos para cumplir la tarea.",
+        "7. Al terminar, revisá que tu PR solo incluya archivos relevantes al requerimiento. Si agregaste algo que no se pedía, deshacelo.",
+        "8. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
       ]
     : [
         "## MODO: PROYECTO NUEVO DESDE CERO",
