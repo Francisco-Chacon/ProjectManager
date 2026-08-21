@@ -13,7 +13,7 @@ export class RequirementController {
   async create(
     @CurrentUser("organizationId") orgId: string,
     @CurrentUser("id") userId: string,
-    @Body() dto: { projectId?: string; conversationId: string; title: string; description: string; scope?: string; priority?: string; acceptanceCriteria?: string[] },
+    @Body() dto: { projectId?: string; repositoryId?: string; conversationId: string; title: string; description: string; scope?: string; priority?: string; acceptanceCriteria?: string[] },
   ) {
     return this.service.create(orgId, dto.projectId, dto.conversationId, userId, {
       title: dto.title,
@@ -21,6 +21,7 @@ export class RequirementController {
       scope: dto.scope,
       priority: dto.priority,
       acceptanceCriteria: dto.acceptanceCriteria,
+      repositoryId: dto.repositoryId,
     });
   }
 

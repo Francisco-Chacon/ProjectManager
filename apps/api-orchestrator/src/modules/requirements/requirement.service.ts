@@ -28,12 +28,14 @@ export class RequirementService {
       priority?: string;
       impact?: string;
       acceptanceCriteria?: string[];
+      repositoryId?: string;
     },
   ) {
     return this.prisma.requirement.create({
       data: {
         organizationId: orgId,
         projectId: projectId ?? null,
+        repositoryId: data.repositoryId ?? null,
         conversationId,
         title: data.title,
         description: normalizeToMarkdown(data.description) ?? "",
@@ -98,6 +100,7 @@ export class RequirementService {
       priority?: string;
       status?: string;
       acceptanceCriteria?: string[];
+      repositoryId?: string;
     },
   ) {
     const result = await this.prisma.requirement.updateMany({
@@ -141,11 +144,21 @@ export class RequirementService {
 
     const updated = await this.findOne(id, orgId);
 
-    if (repositoryFullName && this.gitHosting) {
-      await this.linkToGitHubIssue(updated, repositoryFullName, orgId);
+    const effectiveRepo = repositoryFullName ?? updated.repositoryId
+      ? await this.getRepositoryFullName(updated.repositoryId)
+      : undefined;
+
+    if (effectiveRepo && this.gitHosting) {
+      await this.linkToGitHubIssue(updated, effectiveRepo, orgId);
     }
 
     return updated;
+  }
+
+  private async getRepositoryFullName(repositoryId: string | null | undefined) {
+    if (!repositoryId) return undefined;
+    const repo = await this.prisma.repository.findFirst({ where: { id: repositoryId } });
+    return repo?.fullName ?? undefined;
   }
 
   async reject(id: string, orgId: string, rejecterId: string, reason?: string) {
