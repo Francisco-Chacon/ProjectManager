@@ -765,6 +765,20 @@ async execute(
       // Saltar archivos ocultos en la raíz (ej. .bcddd...so) y binarios.
       const basename = relPath.split("/").pop() ?? "";
       if (basename.startsWith(".")) continue;
+      // Nunca subir archivos de entorno (secretos) ni sus variantes.
+      if (basename === ".env" || basename.startsWith(".env.")) {
+        process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "file_env_skipped", path: relPath }) + "\n");
+        continue;
+      }
+      // Excluir archivos .js compilados que tienen su par .ts (basura de build
+      // de tsc/nest). No se excluyen .js puros (proyectos JS reales).
+      if (basename.endsWith(".js") && !basename.endsWith(".config.js")) {
+        const tsPair = relPath.replace(/\.js$/, ".ts");
+        if (lines.some((l) => shortPath(l) === tsPair)) {
+          process.stdout.write(JSON.stringify({ service: "opencode-runtime", event: "file_compiled_js_skipped", path: relPath }) + "\n");
+          continue;
+        }
+      }
       const catResult = await this.sandboxManager.executeCommand(
         sandboxId, "cat", [fullPath], workspacePath, 15_000, correlationId,
       );
