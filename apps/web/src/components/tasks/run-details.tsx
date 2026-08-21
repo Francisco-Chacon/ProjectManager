@@ -33,6 +33,7 @@ function RunCard({ run }: { run: AgentRun }) {
   };
 
   const formatCost = (cost: number) => {
+    if (cost === undefined || cost === null || Number.isNaN(Number(cost))) return "$0.00";
     if (cost === 0) return "$0.00";
     if (cost < 0.01) return "< $0.01";
     return `$${cost.toFixed(4)}`;

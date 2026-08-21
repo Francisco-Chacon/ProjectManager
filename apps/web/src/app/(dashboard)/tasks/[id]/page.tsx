@@ -326,7 +326,7 @@ export default function TaskDetailPage() {
                   <span>Estimado</span>
                 </div>
                 <span className="text-sm font-medium">
-                  ${task.estimatedCost?.toFixed(4) ?? "0.0000"}
+                  ${formatCost(task.estimatedCost)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -335,7 +335,7 @@ export default function TaskDetailPage() {
                   <span>Actual</span>
                 </div>
                 <span className="text-sm font-medium">
-                  ${task.actualCost?.toFixed(4) ?? "0.0000"}
+                  ${formatCost(task.actualCost)}
                 </span>
               </div>
             </CardContent>
@@ -344,4 +344,11 @@ export default function TaskDetailPage() {
       </div>
     </div>
   );
+}
+
+function formatCost(value: number | undefined | null): string {
+  if (value === undefined || value === null) return "0.0000";
+  const n = Number(value);
+  if (Number.isNaN(n)) return "0.0000";
+  return n.toFixed(4);
 }
