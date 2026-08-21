@@ -95,10 +95,11 @@ export function buildImplementationPrompt(
         "2. MODIFICÁ SOLO los archivos necesarios para cumplir la tarea. NO toques ni reescribas archivos que no están directamente relacionados con el requerimiento.",
         "3. NO agregues archivos nuevos a menos que el requerimiento los exija. NO crees scripts, configs ni componentes extra que no se piden.",
         "4. NO dupliques funcionalidad: si ya existe un archivo que hace lo que necesitás (CSS, JS, config), MODIFICÁ ese, no crees uno paralelo.",
-        "5. Está PROHIBIDO cambiar la estructura del proyecto o el framework (HTML estático, Vite, etc.) a menos que el requerimiento lo ordene explícitamente.",
-        "6. No borres ni dejes archivos huérfanos: si la tarea no requiere un archivo, déjalo como estaba. El PR debe contener SOLO los cambios mínimos para cumplir la tarea.",
-        "7. Al terminar, revisá que tu PR solo incluya archivos relevantes al requerimiento. Si agregaste algo que no se pedía, deshacelo.",
-        "8. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
+        "5. REUTILIZÁ el código existente: si ya hay una función, clase, estilo o lógica implementada que hace lo que necesitás, USALA y llamala. NO la reimplementes duplicada. Agregá código nuevo solo si la funcionalidad realmente no existe.",
+        "6. Está PROHIBIDO cambiar la estructura del proyecto o el framework (HTML estático, Vite, etc.) a menos que el requerimiento lo ordene explícitamente.",
+        "7. No borres ni dejes archivos huérfanos: si la tarea no requiere un archivo, déjalo como estaba. El PR debe contener SOLO los cambios mínimos para cumplir la tarea.",
+        "8. Al terminar, revisá que tu PR solo incluya archivos relevantes al requerimiento. Si agregaste algo que no se pedía, deshacelo.",
+        "9. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
       ]
     : [
         "## MODO: PROYECTO NUEVO DESDE CERO",
