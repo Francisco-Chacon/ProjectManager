@@ -615,20 +615,42 @@ async execute(
     let output = (npmBuild.ok ? npmBuild.value.stdout : "") + "\n" + (npmBuild.ok ? npmBuild.value.stderr : "");
 
     // El workspace es un tmpfs con montaje noexec, así que los binarios de
-    // node_modules/.bin (nest, next, etc.) no se pueden ejecutar directamente
-    // y npm run build falla con "Permission denied". Reintentamos ejecutando
-    // el primer comando del script build vía `node ./node_modules/.bin/<cmd>`
-    // para sortear el noexec (node vive en /usr/bin, no en el tmpfs).
-    if (!ok && /permission denied|exec format|EACCES/i.test(output)) {
+    // node_modules/.bin (nest, next, vite, etc.) no se pueden ejecutar
+    // directamente y npm run build puede fallar con "Permission denied" o
+    // "ERR_DLOPEN_FAILED" / "failed to map segment" (binarios nativos).
+    //
+    // Para errores de binarios NATIVOS (esbuild/vite/swc que no cargan en
+    // noexec) NO hay workaround de node: es ambiental, no bloqueamos.
+    if (!ok && /ERR_DLOPEN_FAILED|failed to map segment|invalid ELF header|cannot execute binary/i.test(output)) {
+      logger("build_validate_native_binary_env", { buildDir });
+      return { ok: true, output: output.slice(-2000) };
+    }
+
+    // Solo reintentamos vía `node` si el primer comando del script build es un
+    // binario que SÍ existe en node_modules/.bin (nest, next, tsc, vite).
+    // Si es `npx` u otro binario global, no está ahí y no aplica el retry.
+    if (!ok && /permission denied|exec format|EACCES|spawn .* EAGAIN/i.test(output)) {
       const nodeBuild = await this.sandboxManager.executeCommand(
         sandboxId, "sh", ["-c",
-          `cd "${buildDir}" && node -e "const s=require('./package.json').scripts||{}; const b=s.build||''; if(!b.trim()){process.exit(0)} const parts=b.trim().split(/\\s+/); const cmd=parts[0]; const rest=parts.slice(1).join(' '); require('child_process').execFileSync(process.execPath,['./node_modules/.bin/'+cmd].concat(rest?[rest]:[]),{stdio:'inherit'})"`,
+          `cd "${buildDir}" && node -e "const s=require('./package.json').scripts||{}; const b=s.build||''; if(!b.trim()){process.exit(0)} const parts=b.trim().split(/\\s+/); const cmd=parts[0]; const bin='./node_modules/.bin/'+cmd; const fs=require('fs'); if(!fs.existsSync(bin)){console.error('NO_LOCAL_BIN:'+cmd); process.exit(1)} const rest=parts.slice(1).join(' '); require('child_process').execFileSync(process.execPath,[bin].concat(rest?[rest]:[]),{stdio:'inherit'})"`,
         ],
         buildDir, Math.min(timeoutMs, 300_000), correlationId,
       );
       ok = nodeBuild.ok && nodeBuild.value.exitCode === 0;
       output = (nodeBuild.ok ? nodeBuild.value.stdout : "") + "\n" + (nodeBuild.ok ? nodeBuild.value.stderr : "");
       logger("build_validate_noexec_retry", { ok, exitCode: nodeBuild.ok ? nodeBuild.value.exitCode : -1, buildDir });
+
+      // Si el retry falló porque el binario no existe localmente (ej. npx),
+      // intentar el script original directo vía npm (que resuelve PATH global).
+      if (!ok && /NO_LOCAL_BIN/i.test(output)) {
+        const npmDirect = await this.sandboxManager.executeCommand(
+          sandboxId, "npm", ["run", "build", "--no-update-notifier"],
+          buildDir, Math.min(timeoutMs, 300_000), correlationId,
+        );
+        ok = npmDirect.ok && npmDirect.value.exitCode === 0;
+        output = (npmDirect.ok ? npmDirect.value.stdout : "") + "\n" + (npmDirect.ok ? npmDirect.value.stderr : "");
+        logger("build_validate_npm_direct", { ok, exitCode: npmDirect.ok ? npmDirect.value.exitCode : -1, buildDir });
+      }
     }
 
     // Fallos ambientales del sandbox NO son errores de código: si el compilador
