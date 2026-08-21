@@ -482,6 +482,7 @@ export class TaskOrchestratorService {
         sessionId: runId as any,
         userId: "agent" as any,
         description,
+        taskType: task.type === "scaffolding" ? "scaffolding" : "maintenance",
         requirementId: task.requirementId ?? undefined,
         skills: taskSkills,
         dataClassification: DataClassification.Internal,
