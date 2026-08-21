@@ -3,7 +3,7 @@ import { exec } from "node:child_process";
 import { writeFile, readFile, unlink, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { OpenRouterAdapter } from "@inverai/provider-adapters";
+import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
 import type { TranscriptionResult, CorrelationId, CostInCents } from "@inverai/contracts";
 import { SettingsService } from "../settings/settings.service";
 import { AI_DEFAULTS } from "../../common/ai-config";
@@ -32,7 +32,7 @@ export class AudioService {
   async transcribe(
     audioBuffer: Buffer,
     mimeType: string,
-    options: { model?: string; language?: string; responseFormat?: "json" | "text" | "srt" | "vtt"; temperature?: number },
+    options: { model?: string; provider?: string; language?: string; responseFormat?: "json" | "text" | "srt" | "vtt"; temperature?: number },
     correlationId: CorrelationId,
     orgId?: string,
   ): Promise<TranscriptionResult> {
@@ -41,6 +41,29 @@ export class AudioService {
     // Use local Whisper if available (free, offline)
     if (WHISPER_LOCAL_URL) {
       return this.transcribeLocal(audioBuffer, mimeType, options);
+    }
+
+    const provider = (options.provider ?? "openrouter").toLowerCase();
+
+    if (provider === "openai") {
+      const apiKey = orgId
+        ? await this.settings.getRawValue(orgId, "api_keys", "openai_key")
+        : process.env.OPENAI_API_KEY;
+      const adapter = new OpenAIDirectAdapter({ apiKey: apiKey ?? undefined });
+      const result = await adapter.transcribeAudio(
+        audioBuffer,
+        {
+          model: options.model ?? AI_DEFAULTS.transcription,
+          language: options.language,
+          responseFormat: options.responseFormat ?? "json",
+          temperature: options.temperature,
+        },
+        correlationId,
+      );
+      if (!result.ok) {
+        throw new BadRequestException(`Transcription failed: ${result.error.message}`);
+      }
+      return result.value;
     }
 
     const apiKey = orgId

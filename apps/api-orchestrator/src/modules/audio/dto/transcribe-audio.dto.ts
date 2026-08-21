@@ -7,6 +7,11 @@ export class TranscribeAudioDto {
   @IsString()
   model?: string;
 
+  @ApiProperty({ description: "Provider (openrouter, openai, ollama)" })
+  @IsOptional()
+  @IsString()
+  provider?: string;
+
   @ApiProperty({ description: "Language code (ISO 639-1)" })
   @IsOptional()
   @IsString()
