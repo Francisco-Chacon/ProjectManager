@@ -152,6 +152,27 @@ export function useLinkIssue() {
   });
 }
 
+export interface SearchableIssue {
+  id: number;
+  number: number;
+  title: string;
+  status: "open" | "closed";
+  htmlUrl?: string;
+}
+
+export function useSearchIssues(requirementId: string, repo: string, query: string) {
+  return useQuery({
+    queryKey: ["requirements", requirementId, "issues", repo, query],
+    queryFn: () => {
+      const params = new URLSearchParams({ repo });
+      if (query) params.set("q", query);
+      return apiClient<SearchableIssue[]>(`/requirements/${requirementId}/issues/search?${params.toString()}`);
+    },
+    enabled: !!requirementId && !!repo,
+    staleTime: 30_000,
+  });
+}
+
 export function useRequestClarification() {
   const queryClient = useQueryClient();
 

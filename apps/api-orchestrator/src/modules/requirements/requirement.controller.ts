@@ -1,5 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, HttpCode, HttpStatus } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, HttpCode, HttpStatus } from "@nestjs/common";import { ApiTags } from "@nestjs/swagger";
 import { CacheInterceptor, CacheTTL } from "@nestjs/cache-manager";
 import { RequirementService } from "./requirement.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -87,5 +86,26 @@ export class RequirementController {
     @CurrentUser("organizationId") orgId: string,
   ) {
     return this.service.remove(id, orgId);
+  }
+
+  @Get(":id/issues/search")
+  @Permissions("requirements:vincular_issue")
+  async searchIssues(
+    @Param("id") _id: string,
+    @CurrentUser("organizationId") orgId: string,
+    @Query("repo") repo: string,
+    @Query("q") q?: string,
+  ) {
+    return this.service.searchIssues(orgId, repo, q);
+  }
+
+  @Post(":id/link-issue")
+  @Permissions("requirements:vincular_issue")
+  async linkIssue(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+    @Body() dto: { issueNumber: number; repoFullPath: string },
+  ) {
+    return this.service.linkExistingIssue(id, orgId, dto.repoFullPath, dto.issueNumber);
   }
 }

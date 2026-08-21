@@ -326,6 +326,22 @@ export interface GitHostingPort {
   ): Promise<Result<IssueInfo>>;
 
   /**
+   * Busca issues en el repositorio (título, número o cuerpo).
+   *
+   * @param owner - Dueño del repositorio.
+   * @param repo - Nombre del repositorio.
+   * @param query - Texto de búsqueda (opcional; si se omite, devuelve los recientes).
+   * @param correlationId - ID de correlación para trazabilidad.
+   * @returns Lista de issues encontrados.
+   */
+  searchIssues(
+    owner: string,
+    repo: string,
+    query: string | undefined,
+    correlationId: CorrelationId,
+  ): Promise<Result<IssueInfo[]>>;
+
+  /**
    * Agrega un comentario en un pull request o issue.
    *
    * @param owner - Dueño del repositorio.

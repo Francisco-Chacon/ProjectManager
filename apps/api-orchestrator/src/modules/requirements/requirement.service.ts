@@ -269,4 +269,80 @@ export class RequirementService {
       );
     }
   }
+
+  async linkExistingIssue(
+    id: string,
+    orgId: string,
+    repositoryFullName: string,
+    issueNumber: number,
+  ) {
+    const requirement = await this.findOne(id, orgId);
+
+    if (!this.gitHosting) {
+      throw new Error("Git hosting no configurado");
+    }
+
+    const [owner, repo] = repositoryFullName.split("/");
+    if (!owner || !repo) {
+      throw new Error(`Repositorio inválido: ${repositoryFullName}`);
+    }
+
+    const issueResult = await this.gitHosting.getIssue(
+      owner,
+      repo,
+      issueNumber,
+      `req-${id}` as unknown as CorrelationId,
+    );
+    if (!issueResult.ok) {
+      throw new Error(`No se pudo obtener el issue #${issueNumber}: ${issueResult.error.message}`);
+    }
+
+    await this.prisma.requirement.update({
+      where: { id, organizationId: orgId },
+      data: {
+        linkedIssue: issueResult.value.number,
+        linkedIssueUrl: issueResult.value.htmlUrl,
+      },
+    });
+
+    return {
+      ...requirement,
+      linkedIssue: issueResult.value.number,
+      linkedIssueUrl: issueResult.value.htmlUrl,
+    };
+  }
+
+  async searchIssues(
+    orgId: string,
+    repositoryFullName: string,
+    query?: string,
+  ) {
+    if (!this.gitHosting) {
+      throw new Error("Git hosting no configurado");
+    }
+
+    const [owner, repo] = repositoryFullName.split("/");
+    if (!owner || !repo) {
+      throw new Error(`Repositorio inválido: ${repositoryFullName}`);
+    }
+
+    const repoExists = await this.prisma.repository.findFirst({
+      where: { organizationId: orgId, fullName: repositoryFullName },
+    });
+    if (!repoExists) {
+      throw new Error(`Repositorio no autorizado: ${repositoryFullName}`);
+    }
+
+    const result = await this.gitHosting.searchIssues(
+      owner,
+      repo,
+      query,
+      `req-issues` as unknown as CorrelationId,
+    );
+    if (!result.ok) {
+      throw new Error(`No se pudieron listar issues: ${result.error.message}`);
+    }
+
+    return result.value;
+  }
 }

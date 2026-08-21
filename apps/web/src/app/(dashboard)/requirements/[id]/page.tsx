@@ -31,6 +31,7 @@ import {
   AlertTriangle,
   RotateCw,
   Play,
+  CircleDot,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import ReactMarkdown from "react-markdown";
@@ -55,6 +56,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRepositories } from "@/hooks/use-repositories";
+import { SearchInput } from "@/components/shared/search-input";
+import { useSearchIssues } from "@/hooks/use-requirements";
+import { useDebounce } from "@/hooks/use-debounce";
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   draft: "secondary",
@@ -99,10 +103,20 @@ export default function RequirementDetailPage() {
   const [showLinkIssueDialog, setShowLinkIssueDialog] = useState(false);
   const [showClarifDialog, setShowClarifDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [issueNumber, setIssueNumber] = useState("");
-  const [issueRepo, setIssueRepo] = useState("");
+  const [issueRepoId, setIssueRepoId] = useState("");
+  const [issueSearch, setIssueSearch] = useState("");
+  const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
   const [clarifQuestion, setClarifQuestion] = useState("");
   const [approveRepoId, setApproveRepoId] = useState("");
+
+  const debouncedIssueSearch = useDebounce(issueSearch, 350);
+  const selectedRepo = (repositories ?? []).find((r) => r.id === issueRepoId);
+  const selectedRepoPath = selectedRepo?.fullPath ?? "";
+  const { data: searchResults, isLoading: issuesLoading } = useSearchIssues(
+    requirement?.id ?? "",
+    selectedRepoPath,
+    debouncedIssueSearch,
+  );
 
   const canEdit =
     requirement &&
@@ -599,58 +613,96 @@ export default function RequirementDetailPage() {
       </Dialog>
 
       {/* Link Issue Dialog */}
-      <Dialog open={showLinkIssueDialog} onOpenChange={setShowLinkIssueDialog}>
+      <Dialog open={showLinkIssueDialog} onOpenChange={(open) => { setShowLinkIssueDialog(open); if (!open) { setSelectedIssue(null); setIssueSearch(""); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Vincular Issue de GitHub</DialogTitle>
+            <DialogTitle>Vincular Issue</DialogTitle>
             <DialogDescription>
-              Asociá este requerimiento con un issue existente en GitHub.
+              Buscá y elegí un issue existente para asociarlo a este requerimiento.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="issue-repo">Repositorio</Label>
-              <Input
-                id="issue-repo"
-                value={issueRepo}
-                onChange={(e) => setIssueRepo(e.target.value)}
-                placeholder="org/repo"
-              />
+              <Label htmlFor="issue-repo-select">Repositorio</Label>
+              <Select value={issueRepoId} onValueChange={(v) => { setIssueRepoId(v); setSelectedIssue(null); setIssueSearch(""); }}>
+                <SelectTrigger id="issue-repo-select">
+                  <SelectValue placeholder="Seleccioná un repositorio" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(repositories ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>{r.fullPath}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="issue-number">Número de issue</Label>
-              <Input
-                id="issue-number"
-                type="number"
-                value={issueNumber}
-                onChange={(e) => setIssueNumber(e.target.value)}
-                placeholder="42"
-              />
-            </div>
+
+            {issueRepoId && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="issue-search">Buscar issue</Label>
+                  <SearchInput
+                    id="issue-search"
+                    placeholder="Buscá por título o número..."
+                    value={issueSearch}
+                    onChange={setIssueSearch}
+                  />
+                </div>
+
+                <div className="max-h-64 overflow-y-auto rounded-md border">
+                  {issuesLoading ? (
+                    <div className="p-4 space-y-2">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <Skeleton key={i} className="h-10 w-full" />
+                      ))}
+                    </div>
+                  ) : (searchResults?.length ?? 0) === 0 ? (
+                    <div className="p-4 text-sm text-muted-foreground text-center">
+                      No se encontraron issues abiertos en este repositorio.
+                    </div>
+                  ) : (
+                    searchResults?.map((issue) => (
+                      <button
+                        key={issue.number}
+                        type="button"
+                        className={`flex w-full items-center gap-3 border-b px-3 py-2.5 text-left text-sm hover:bg-accent/50 last:border-0 ${selectedIssue === issue.number ? "bg-accent" : ""}`}
+                        onClick={() => setSelectedIssue(issue.number)}
+                      >
+                        <CircleDot className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="flex-1 truncate">{issue.title}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">#{issue.number}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
           </div>
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => {
                 setShowLinkIssueDialog(false);
-                setIssueNumber("");
-                setIssueRepo("");
+                setSelectedIssue(null);
+                setIssueSearch("");
+                setIssueRepoId("");
               }}
             >
               Cancelar
             </Button>
             <Button
               onClick={async () => {
+                if (!selectedIssue || !selectedRepoPath) return;
                 await linkIssue.mutateAsync({
                   id: requirement.id,
-                  issueNumber: Number(issueNumber),
-                  repoFullPath: issueRepo,
+                  issueNumber: selectedIssue,
+                  repoFullPath: selectedRepoPath,
                 });
                 setShowLinkIssueDialog(false);
-                setIssueNumber("");
-                setIssueRepo("");
+                setSelectedIssue(null);
+                setIssueSearch("");
+                setIssueRepoId("");
               }}
-              disabled={linkIssue.isPending || !issueNumber || !issueRepo}
+              disabled={linkIssue.isPending || !selectedIssue || !selectedRepoPath}
             >
               {linkIssue.isPending ? "Vinculando..." : "Vincular"}
             </Button>

@@ -546,6 +546,56 @@ export class ForgejoAdapter implements GitHostingPort {
   }
 
   // -----------------------------------------------------------------------
+  // GitHostingPort — searchIssues
+  // -----------------------------------------------------------------------
+
+  async searchIssues(
+    owner: string,
+    repo: string,
+    query: string | undefined,
+    _correlationId: CorrelationId,
+  ): Promise<Result<IssueInfo[]>> {
+    try {
+      const issues = await this.get<ForgejoIssue[]>(
+        `/repos/${owner}/${repo}/issues?state=open&type=issues&limit=20`,
+      );
+
+      const filtered = (issues ?? [])
+        .filter((i) => !i.pull_request) // excluye PRs
+        .filter((i) => {
+          if (!query) return true;
+          const q = query.toLowerCase();
+          return (
+            String(i.number).includes(query) ||
+            (i.title ?? "").toLowerCase().includes(q) ||
+            (i.body ?? "").toLowerCase().includes(q)
+          );
+        })
+        .map((issue) => ({
+          id: issue.id,
+          number: issue.number,
+          title: issue.title,
+          body: issue.body ?? "",
+          status: issue.state === "open" ? ("open" as const) : ("closed" as const),
+          author: {
+            name: issue.user?.login ?? "unknown",
+            email: issue.user?.email ?? `${issue.user?.login ?? "unknown"}@forgejo.local`,
+          },
+          createdAt: asIso(issue.created_at),
+          updatedAt: asIso(issue.updated_at),
+          closedAt: issue.closed_at ? asIso(issue.closed_at) : undefined,
+          labels: issue.labels.map(this.foldLabel),
+          assignees: issue.assignees?.map((a) => a?.login ?? "").filter(Boolean) ?? [],
+          htmlUrl: issue.html_url,
+        }));
+
+      return this.success<IssueInfo[]>(filtered.slice(0, 15));
+    } catch (error) {
+      return this.failure(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // GitHostingPort — createComment
   // -----------------------------------------------------------------------
 
