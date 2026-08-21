@@ -90,13 +90,14 @@ export function buildImplementationPrompt(
 
   const typeRules = isMaintenance
     ? [
-        "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE",
-        "1. El repositorio ya tiene código. Explorá primero la estructura existente (ls, leé archivos clave).",
-        "2. Modificá SOLO lo que pide el requerimiento. NO reescribas archivos que ya funcionan.",
-        "3. Respetá la estructura, convenciones, dependencias y estilos del proyecto actual.",
-        "4. Si el requerimiento pide algo que no existe, créalo, pero integrándolo a lo existente.",
-        "5. No borres funcionalidad existente salvo que el requerimiento lo diga explícitamente.",
-        "6. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
+        "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE (lo más importante de esta tarea)",
+        "1. PRIMERO explorá el repositorio: listá los archivos (ls -la, find) y leé el código existente ANTES de escribir nada.",
+        "2. Trabajá SIEMPRE sobre los archivos que ya existen. MODIFICÁ los archivos actuales, NO crees una estructura nueva en paralelo.",
+        "3. Está PROHIBIDO crear un proyecto/framework distinto al existente. Si el repo usa HTML estático, seguí con HTML estático; si usa Vite, seguí con Vite; etc. NO cambies el sistema de build a menos que el requerimiento lo ordene explícitamente.",
+        "4. NO dejes código viejo sin uso: si agregás una estructura nueva, eliminá la anterior o integrá ambas. Nunca termines con dos implementaciones que se pisan.",
+        "5. Respetá la estructura, convenciones, dependencias y estilos del proyecto actual.",
+        "6. Modificá SOLO lo que pide el requerimiento. No reescribas lo que ya funciona.",
+        "7. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
       ]
     : [
         "## MODO: PROYECTO NUEVO DESDE CERO",
