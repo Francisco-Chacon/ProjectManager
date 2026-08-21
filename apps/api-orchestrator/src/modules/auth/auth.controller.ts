@@ -42,6 +42,11 @@ export class AuthController {
     const tokenData = await this.authService.getResetToken(dto.email);
     if (!tokenData) return { message: "Si el correo existe, recibirás un enlace." };
 
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { organizationId: true },
+    });
+
     const frontendUrl = process.env["FRONTEND_URL"] ?? process.env["WEB_URL"] ?? "";
     const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(tokenData.token)}`;
     const safeEmail = escapeHtml(dto.email);
@@ -65,7 +70,7 @@ export class AuthController {
       </div>
     `;
 
-    await this.mailService.sendHtml("", dto.email, "InverAI — Restablecer contraseña", html).catch((err) => {
+    await this.mailService.sendHtml(user?.organizationId ?? "", dto.email, "InverAI — Restablecer contraseña", html).catch((err) => {
       this.logger.error("Failed to send reset email", err instanceof Error ? err.message : String(err));
     });
 
