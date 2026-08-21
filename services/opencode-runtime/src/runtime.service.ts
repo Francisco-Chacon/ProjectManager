@@ -75,6 +75,7 @@ export function routeModelByProvider(model: string, provider?: string): string {
 export function buildImplementationPrompt(
   description: string,
   skills?: Array<{ name?: string; description?: string }>,
+  taskType?: "maintenance" | "scaffolding",
 ): string {
   const skillSection = skills && skills.length > 0
     ? [
@@ -84,6 +85,26 @@ export function buildImplementationPrompt(
         ...skills.map((s) => `- ${s.name ?? "skill"}: ${s.description ?? ""}`),
       ].join("\n")
     : "";
+
+  const isMaintenance = taskType === "maintenance";
+
+  const typeRules = isMaintenance
+    ? [
+        "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE",
+        "1. El repositorio ya tiene código. Explorá primero la estructura existente (ls, leé archivos clave).",
+        "2. Modificá SOLO lo que pide el requerimiento. NO reescribas archivos que ya funcionan.",
+        "3. Respetá la estructura, convenciones, dependencias y estilos del proyecto actual.",
+        "4. Si el requerimiento pide algo que no existe, créalo, pero integrándolo a lo existente.",
+        "5. No borres funcionalidad existente salvo que el requerimiento lo diga explícitamente.",
+        "6. Después de cambiar, verificá que el proyecto siga compilando/levantando.",
+      ]
+    : [
+        "## MODO: PROYECTO NUEVO DESDE CERO",
+        "1. El repositorio puede estar vacío. Construí la estructura del proyecto desde cero.",
+        "2. Creá todos los archivos necesarios (config, dependencias, código, tests si corresponde).",
+        "3. Seguí la arquitectura y decisiones planteadas en el requerimiento.",
+        "4. Si ya existen archivos, respetalos e integrá tu trabajo, pero completá lo que falte.",
+      ];
 
   return [
     "Eres un agente de desarrollo senior. Implementá EXACTAMENTE la tarea descrita abajo, sin desviarte.",
@@ -96,6 +117,8 @@ export function buildImplementationPrompt(
     "5. La salida debe ser código y archivos en el repositorio. Un resumen corto al final es opcional.",
     "6. Seguí las decisiones y arquitectura YA planteadas en la descripción. No las cambies.",
     skillSection,
+    "",
+    ...typeRules,
     "",
     "REQUERIMIENTO (implementalo completo, tal cual):",
     description || "Implementar la tarea descrita en este repositorio",
@@ -269,6 +292,7 @@ async execute(
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
       const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
+      const taskType = (context?.["taskType"] as "maintenance" | "scaffolding" | undefined);
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],
@@ -331,7 +355,7 @@ async execute(
         "--format", "json",
         "--auto",
         "--dir", workspacePath,
-        buildImplementationPrompt(description, taskSkills),
+        buildImplementationPrompt(description, taskSkills, taskType),
       ];
 
       const modelCandidates = modelProvider === "openrouter"

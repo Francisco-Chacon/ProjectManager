@@ -92,6 +92,8 @@ export interface TaskContext {
   readonly userId: UserId;
   /** Descripción de la tarea en lenguaje natural */
   readonly description: string;
+  /** Tipo de tarea: maintenance (modificación) | scaffolding (nuevo proyecto) */
+  readonly taskType?: "maintenance" | "scaffolding";
   /** Requerimiento formal asociado (si existe) */
   readonly requirementId?: string;
   /** Skills autorizadas para esta tarea */
