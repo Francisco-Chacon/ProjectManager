@@ -4,19 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Plus,
-  Search,
   FileText,
   RotateCw,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { useRequirements } from "@/hooks/use-requirements";
+import { SearchInput } from "@/components/shared/search-input";
+import { Pagination } from "@/components/shared/pagination";
 
 const PAGE_SIZE = 20;
 
@@ -104,13 +102,12 @@ export default function RequirementsPage() {
       </div>
 
       <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <div className="flex-1 max-w-sm">
+          <SearchInput
             placeholder="Buscar requerimientos..."
-            className="pl-9"
             value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onChange={handleSearchChange}
+            className="w-full"
           />
         </div>
       </div>
@@ -235,44 +232,13 @@ export default function RequirementsPage() {
               </div>
 
               {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-4">
-                  <p className="text-xs text-muted-foreground">
-                    Mostrando {(safePage - 1) * PAGE_SIZE + 1}-
-                    {Math.min(safePage * PAGE_SIZE, statusFiltered.length)} de{" "}
-                    {statusFiltered.length}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8"
-                      disabled={safePage <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                      <Button
-                        key={p}
-                        variant={p === safePage ? "default" : "outline"}
-                        size="icon"
-                        className="h-8 w-8 text-xs"
-                        onClick={() => setPage(p)}
-                      >
-                        {p}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8"
-                      disabled={safePage >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
+                <Pagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  totalItems={statusFiltered.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}

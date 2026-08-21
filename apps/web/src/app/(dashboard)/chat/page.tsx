@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { ChatInput } from "@/components/chat/chat-input";
 import { ModelSelector } from "@/components/shared/model-selector";
@@ -39,7 +39,7 @@ import {
 } from "@/hooks/use-conversations";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiClient, api } from "@/lib/api-client";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,7 +105,6 @@ function EmptyState({
 export default function ChatPage() {
   const queryClient = useQueryClient();
   const { user, can } = useAuth();
-  const isAdminOrRoot = can("admin_users:ver");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
@@ -113,18 +112,6 @@ export default function ChatPage() {
   const [selectedProvider, setSelectedProvider] = useState("openrouter");
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const { data: providerKeys } = useQuery({
-    queryKey: ["provider-keys"],
-    queryFn: () => api.get<{ provider: string; hasValue: boolean }[]>("/providers/keys"),
-    enabled: isAdminOrRoot,
-  });
-
-  const configuredProviders = useMemo(() => {
-    if (!providerKeys) return ["openrouter"];
-    const active = providerKeys.filter((k) => k.hasValue).map((k) => k.provider);
-    return active.length > 0 ? active : ["openrouter"];
-  }, [providerKeys]);
 
   const {
     data: conversations,
@@ -494,25 +481,12 @@ export default function ChatPage() {
                 <FileText className="mr-1 h-4 w-4" />
                 Requerimiento
               </Button>
-              {configuredProviders.length > 1 && (
-                <div className="w-36">
-                  <Select value={selectedProvider} onValueChange={setSelectedProvider}>
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Proveedor" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {configuredProviders.map((p) => (
-                        <SelectItem key={p} value={p}>{p}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
               <div className="w-56">
                 <ModelSelector
                   value={selectedModel}
                   onChange={handleModelChange}
                   provider={selectedProvider}
+                  onProviderChange={setSelectedProvider}
                 />
               </div>
             </div>

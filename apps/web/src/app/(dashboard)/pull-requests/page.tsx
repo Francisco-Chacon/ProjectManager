@@ -7,6 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { GitBranch, RotateCw } from "lucide-react";
 import { PrReviewCard } from "@/components/tasks/pr-review-card";
 import { usePullRequests } from "@/hooks/use-pull-requests";
+import { SearchInput } from "@/components/shared/search-input";
+import { Pagination } from "@/components/shared/pagination";
+
+const PAGE_SIZE = 10;
 
 const FILTER_TABS = [
   { value: "all", label: "Todos" },
@@ -17,8 +21,27 @@ const FILTER_TABS = [
 
 export default function PullRequestsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const { data: prs, isLoading, isError, refetch } = usePullRequests(statusFilter);
+
+  const searched = (prs ?? []).filter(
+    (pr) =>
+      !search ||
+      pr.title.toLowerCase().includes(search.toLowerCase()) ||
+      pr.repository.toLowerCase().includes(search.toLowerCase()) ||
+      pr.branch.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalPages = Math.max(1, Math.ceil(searched.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = searched.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const handleStatusChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -27,7 +50,7 @@ export default function PullRequestsPage() {
         <p className="text-sm text-muted-foreground">PRs generados por los agentes de IA</p>
       </div>
 
-      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+      <Tabs value={statusFilter} onValueChange={handleStatusChange}>
         <TabsList>
           {FILTER_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
@@ -36,6 +59,17 @@ export default function PullRequestsPage() {
           ))}
         </TabsList>
       </Tabs>
+
+      <div className="max-w-sm">
+        <SearchInput
+          placeholder="Buscar pull requests..."
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+        />
+      </div>
 
       {isLoading ? (
         <div className="space-y-4">
@@ -52,25 +86,36 @@ export default function PullRequestsPage() {
             Reintentar
           </Button>
         </div>
-      ) : !prs || prs.length === 0 ? (
+      ) : searched.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-12 text-center">
           <GitBranch className="h-12 w-12 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
-            {statusFilter !== "all"
-              ? `No hay PRs en estado "${statusFilter === 'open' ? 'Abierto' : statusFilter === 'merged' ? 'Mergeado' : 'Cerrado'}"`
-              : "No hay Pull Requests generados aún"}
+            {search
+              ? "No se encontraron Pull Requests con ese criterio"
+              : statusFilter !== "all"
+                ? `No hay PRs en estado "${statusFilter === 'open' ? 'Abierto' : statusFilter === 'merged' ? 'Mergeado' : 'Cerrado'}"`
+                : "No hay Pull Requests generados aún"}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {prs.map((pr) => (
-            <PrReviewCard
-              key={pr.id}
-              pr={pr}
-              onRequestCorrections={undefined}
-            />
-          ))}
-        </div>
+        <>
+          <div className="space-y-4">
+            {paginated.map((pr) => (
+              <PrReviewCard
+                key={pr.id}
+                pr={pr}
+                onRequestCorrections={undefined}
+              />
+            ))}
+          </div>
+          <Pagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={searched.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );

@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { useRepositories, type Repository } from "@/hooks/use-repositories";
 import { useAuth } from "@/hooks/use-auth";
+import { SearchInput } from "@/components/shared/search-input";
+import { Pagination } from "@/components/shared/pagination";
+
+const PAGE_SIZE = 12;
 
 const statusConfig: Record<string, { icon: React.ElementType; color: string }> = {
   active: { icon: CheckCircle2, color: "text-green-500" },
@@ -37,6 +41,8 @@ export default function RepositoriesPage() {
   const { user, can } = useAuth();
   const { data: repositories, isLoading, isError, refetch } = useRepositories();
   const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const isAdmin = can("admin_repositories:ver");
 
@@ -44,9 +50,20 @@ export default function RepositoriesPage() {
     ? [...new Set(repositories.map((r) => r.projectName))]
     : [];
 
-  const filtered = repositories?.filter(
+  const byProject = repositories?.filter(
     (r) => projectFilter === "all" || r.projectName === projectFilter
   );
+
+  const filtered = (byProject ?? []).filter(
+    (r) =>
+      !search ||
+      r.name.toLowerCase().includes(search.toLowerCase()) ||
+      r.fullPath.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -64,9 +81,9 @@ export default function RepositoriesPage() {
       </div>
 
       {repositories && projects.length > 0 && (
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <span className="text-sm text-muted-foreground">Filtrar por proyecto:</span>
-          <Select value={projectFilter} onValueChange={setProjectFilter}>
+          <Select value={projectFilter} onValueChange={(v) => { setProjectFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[200px]">
               <SelectValue placeholder="Todos los proyectos" />
             </SelectTrigger>
@@ -79,6 +96,16 @@ export default function RepositoriesPage() {
               ))}
             </SelectContent>
           </Select>
+          <div className="max-w-xs flex-1 min-w-[180px]">
+            <SearchInput
+              placeholder="Buscar repositorios..."
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -97,21 +124,32 @@ export default function RepositoriesPage() {
             Reintentar
           </Button>
         </div>
-      ) : !filtered || filtered.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-12 text-center">
           <FolderGit2 className="h-12 w-12 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
-            {projectFilter !== "all"
-              ? "No hay repositorios en este proyecto"
-              : "No hay repositorios autorizados aún"}
+            {search
+              ? "No se encontraron repositorios con ese criterio"
+              : projectFilter !== "all"
+                ? "No hay repositorios en este proyecto"
+                : "No hay repositorios autorizados aún"}
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((repo) => (
-            <RepositoryCard key={repo.id} repo={repo} />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {paginated.map((repo) => (
+              <RepositoryCard key={repo.id} repo={repo} />
+            ))}
+          </div>
+          <Pagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </div>
   );
