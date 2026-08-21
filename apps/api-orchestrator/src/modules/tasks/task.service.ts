@@ -96,7 +96,13 @@ export class TaskService {
         `Solo se pueden eliminar tareas finalizadas (éxito, fallo o canceladas). Estado actual: ${task.status}`,
       );
     }
-    await this.prisma.task.deleteMany({ where: { id, organizationId: orgId } });
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.pullRequest.deleteMany({ where: { taskId: id } });
+      await tx.agentRun.deleteMany({ where: { taskId: id } });
+      await tx.task.deleteMany({ where: { id, organizationId: orgId } });
+    });
+
     return { deleted: true, id };
   }
 }
