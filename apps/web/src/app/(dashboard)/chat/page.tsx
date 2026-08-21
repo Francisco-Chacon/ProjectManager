@@ -219,6 +219,9 @@ export default function ChatPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ provider: selectedProvider, model: selectedModel || "openai/gpt-4o", message: content }),
         });
+        if (!response.ok) {
+          throw new Error(`El servidor respondió con estado ${response.status}`);
+        }
         const result = await response.json();
         if (result.generatedTitle) {
           queryClient.setQueryData<Conversation[]>(
