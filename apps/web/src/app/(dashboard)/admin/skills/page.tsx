@@ -54,6 +54,7 @@ export default function AdminSkillsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editSkill, setEditSkill] = useState<Skill | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Skill | null>(null);
+  const [repoUrl, setRepoUrl] = useState("");
 
   const { data, isLoading, isError, refetch } = useSkills({ search, status: statusFilter !== "all" ? statusFilter : undefined, page });
   const createSkill = useCreateSkill();
@@ -143,10 +144,18 @@ export default function AdminSkillsPage() {
           <p className="text-sm text-muted-foreground">Catálogo de habilidades del agente</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => importSkills.mutate("https://github.com/addyosmani/agent-skills.git")} disabled={importSkills.isPending}>
-            <Download className="mr-2 h-4 w-4" />
-            {importSkills.isPending ? "Importando..." : "Importar del repo"}
-          </Button>
+          <div className="flex gap-2">
+            <Input
+              value={repoUrl}
+              onChange={(e) => setRepoUrl(e.target.value)}
+              placeholder="https://github.com/org/repo.git"
+              className="w-64 text-xs"
+            />
+            <Button variant="outline" onClick={() => importSkills.mutate(repoUrl || "https://github.com/addyosmani/agent-skills.git")} disabled={importSkills.isPending}>
+              <Download className="mr-2 h-4 w-4" />
+              {importSkills.isPending ? "Importando..." : "Importar"}
+            </Button>
+          </div>
           <Button onClick={() => { form.reset({ name: "", version: "0.1.0", description: "" }); setShowCreate(true); }}>
             <Plus className="mr-2 h-4 w-4" />Nueva skill
           </Button>
