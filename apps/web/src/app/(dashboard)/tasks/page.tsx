@@ -79,7 +79,7 @@ export default function TasksPage() {
   );
   const createTask = useCreateTask();
 
-  const TERMINAL = ["success", "failed", "cancelled"];
+  const DELETABLE = ["pending_approval", "success", "failed", "cancelled"];
 
   const searched = (tasks ?? []).filter(
     (t) =>
@@ -259,10 +259,10 @@ export default function TasksPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            disabled={!TERMINAL.includes(task.status)}
+                            disabled={!DELETABLE.includes(task.status)}
                             onClick={() => setDeleteTarget(task.id)}
                             aria-label={`Eliminar tarea ${task.id}`}
-                            title={TERMINAL.includes(task.status) ? "Eliminar tarea" : "Solo se pueden eliminar tareas finalizadas"}
+                            title={DELETABLE.includes(task.status) ? "Eliminar tarea" : "Solo tareas sin ejecución activa"}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -302,7 +302,7 @@ export default function TasksPage() {
                             {task.progress}%
                           </span>
                         </div>
-                        {canDelete && TERMINAL.includes(task.status) && (
+                        {canDelete && DELETABLE.includes(task.status) && (
                           <Button
                             variant="ghost"
                             size="sm"
