@@ -87,6 +87,18 @@ export class ProxyController {
     return paginate(data, page);
   }
 
+  @Delete("pull-requests/:id")
+  @Permissions("pull_requests:eliminar")
+  async deletePullRequest(@Param("id") id: string, @CurrentUser("organizationId") orgId: string) {
+    const result = await this.prisma.pullRequest.deleteMany({
+      where: { id, repository: { organizationId: orgId } },
+    });
+    if (result.count === 0) {
+      return { deleted: false, id, error: "Pull request no encontrado" };
+    }
+    return { deleted: true, id };
+  }
+
   @Get("skills")
   async skills(@CurrentUser("organizationId") orgId: string, @Query("page") page?: string) {
     const data = await this.prisma.skill.findMany({ where: { organizationId: orgId } });

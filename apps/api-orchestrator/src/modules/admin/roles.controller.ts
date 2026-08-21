@@ -30,10 +30,10 @@ const MODULES = [
 const MODULE_PERMISSIONS: Record<string, string[]> = {
   dashboard: ["ver"],
   chat: ["ver", "enviar_mensajes", "adjuntar_archivos", "usar_ia"],
-  requirements: ["ver", "crear", "editar", "aprobar", "rechazar", "vincular_issue"],
-  tasks: ["ver", "crear", "ejecutar", "cancelar"],
+  requirements: ["ver", "crear", "editar", "aprobar", "rechazar", "vincular_issue", "eliminar"],
+  tasks: ["ver", "crear", "ejecutar", "cancelar", "eliminar"],
   repositories: ["ver"],
-  pull_requests: ["ver", "comentar"],
+  pull_requests: ["ver", "comentar", "eliminar"],
   admin_users: ["ver", "invitar", "editar_roles"],
   admin_organizations: ["ver", "crear", "editar"],
   admin_projects: ["ver", "crear", "editar", "eliminar"],

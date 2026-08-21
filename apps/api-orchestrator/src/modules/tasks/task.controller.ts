@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, HttpCode, HttpStatus, ForbiddenException, Query } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Param, Body, HttpCode, HttpStatus, ForbiddenException, Query } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
@@ -186,5 +186,16 @@ export class TaskController {
     });
 
     return { message: "Tarea reintentada y encolada para ejecución" };
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.OK)
+  @Permissions("tasks:eliminar")
+  @ApiOperation({ summary: "Delete a task (only terminal statuses)" })
+  async remove(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+  ) {
+    return this.taskService.remove(id, orgId);
   }
 }

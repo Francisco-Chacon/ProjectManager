@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 
 export interface PullRequestData {
@@ -31,6 +31,18 @@ export function usePullRequests(statusFilter?: string) {
       if (statusFilter && statusFilter !== "all") params.set("status", statusFilter);
       const qs = params.toString();
       return apiClient<PullRequestData[]>(`/pull-requests${qs ? `?${qs}` : ""}`);
+    },
+  });
+}
+
+export function useDeletePullRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient(`/pull-requests/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["pullRequests"] });
     },
   });
 }

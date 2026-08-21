@@ -195,3 +195,15 @@ export function useAnswerQuestion() {
     },
   });
 }
+
+export function useDeleteRequirement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient<Requirement>(`/requirements/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["requirements"] });
+    },
+  });
+}

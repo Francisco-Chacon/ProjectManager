@@ -178,6 +178,14 @@ export class RequirementService {
     return this.findOne(id, orgId);
   }
 
+  async remove(id: string, orgId: string) {
+    const requirement = await this.findOne(id, orgId);
+    await this.prisma.requirement.deleteMany({
+      where: { id, organizationId: orgId },
+    });
+    return { deleted: true, id };
+  }
+
   private async linkToGitHubIssue(
     requirement: Awaited<ReturnType<RequirementService["findOne"]>>,
     repositoryFullName: string,

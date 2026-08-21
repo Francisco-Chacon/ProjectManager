@@ -57,7 +57,7 @@ export function SearchInput({
         placeholder={placeholder}
         value={localValue}
         onChange={(e) => handleChange(e.target.value)}
-        className={`${className ?? ""} ${hasValue ? "pr-9" : ""}`.trim()}
+        className={`pl-9 ${className ?? ""} ${hasValue ? "pr-9" : ""}`.trim()}
         aria-label={placeholder}
       />
       {hasValue && (

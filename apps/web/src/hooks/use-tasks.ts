@@ -147,3 +147,16 @@ export function useRetryTask() {
     },
   });
 }
+
+export function useDeleteTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (taskId: string) =>
+      apiClient<Task>(`/tasks/${taskId}`, { method: "DELETE" }),
+    onSuccess: (_, taskId) => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["tasks", taskId] });
+    },
+  });
+}
