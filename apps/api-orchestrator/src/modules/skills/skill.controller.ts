@@ -3,13 +3,25 @@ import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permissions } from "../../common/decorators/permissions.decorator";
+import { SkillService } from "./skill.service";
 import type { Prisma } from "@prisma/client";
 
 @ApiTags("Skills")
 @Controller("skills")
 @Permissions("admin_skills:ver")
 export class SkillController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly skillService: SkillService,
+  ) {}
+
+  @Post("import")
+  async importFromRepo(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() dto: { repoUrl: string },
+  ) {
+    return this.skillService.importFromRepo(orgId, dto.repoUrl || "https://github.com/addyosmani/agent-skills.git");
+  }
 
   @Get()
   async findAll(@CurrentUser("organizationId") orgId: string) {

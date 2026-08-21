@@ -15,13 +15,13 @@ import { SearchInput } from "@/components/shared/search-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
-  Plus, Trash2, Pencil, CheckCircle2, Archive, Ban, MoreHorizontal,
+  Plus, Trash2, Pencil, CheckCircle2, Archive, Ban, MoreHorizontal, Download,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  useSkills, useCreateSkill, useUpdateSkill, useUpdateSkillStatus, useDeleteSkill,
+  useSkills, useCreateSkill, useUpdateSkill, useUpdateSkillStatus, useDeleteSkill, useImportSkills,
   type Skill,
 } from "@/hooks/admin/use-skills";
 import { useForm } from "react-hook-form";
@@ -60,6 +60,7 @@ export default function AdminSkillsPage() {
   const updateSkill = useUpdateSkill();
   const updateStatus = useUpdateSkillStatus();
   const deleteSkill = useDeleteSkill();
+  const importSkills = useImportSkills();
 
   const form = useForm<SkillForm>({ resolver: zodResolver(skillSchema), defaultValues: { name: "", version: "0.1.0", description: "" } });
   const editForm = useForm<SkillForm>({ resolver: zodResolver(skillSchema) });
@@ -141,9 +142,15 @@ export default function AdminSkillsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Skills</h1>
           <p className="text-sm text-muted-foreground">Catálogo de habilidades del agente</p>
         </div>
-        <Button onClick={() => { form.reset({ name: "", version: "0.1.0", description: "" }); setShowCreate(true); }}>
-          <Plus className="mr-2 h-4 w-4" />Nueva skill
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => importSkills.mutate("https://github.com/addyosmani/agent-skills.git")} disabled={importSkills.isPending}>
+            <Download className="mr-2 h-4 w-4" />
+            {importSkills.isPending ? "Importando..." : "Importar del repo"}
+          </Button>
+          <Button onClick={() => { form.reset({ name: "", version: "0.1.0", description: "" }); setShowCreate(true); }}>
+            <Plus className="mr-2 h-4 w-4" />Nueva skill
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
