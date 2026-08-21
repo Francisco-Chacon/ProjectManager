@@ -125,12 +125,14 @@ export class RequirementService {
     id: string,
     orgId: string,
     approverId: string,
-    repositoryFullName?: string,
+    options?: { repositoryId?: string; repositoryFullName?: string },
   ) {
     const requirement = await this.findOne(id, orgId);
     if (requirement.status === "approved") {
       return requirement;
     }
+
+    const repositoryId = options?.repositoryId ?? requirement.repositoryId;
 
     const result = await this.prisma.requirement.updateMany({
       where: { id, organizationId: orgId },
@@ -138,15 +140,17 @@ export class RequirementService {
         status: "approved",
         approvedBy: approverId,
         approvedAt: new Date(),
+        repositoryId: repositoryId ?? null,
       },
     });
     if (result.count === 0) throw new NotFoundException("Requirement not found");
 
     const updated = await this.findOne(id, orgId);
 
-    const effectiveRepo = repositoryFullName ?? updated.repositoryId
-      ? await this.getRepositoryFullName(updated.repositoryId)
-      : undefined;
+    let effectiveRepo = options?.repositoryFullName;
+    if (!effectiveRepo && repositoryId) {
+      effectiveRepo = await this.getRepositoryFullName(repositoryId);
+    }
 
     if (effectiveRepo && this.gitHosting) {
       await this.linkToGitHubIssue(updated, effectiveRepo, orgId);

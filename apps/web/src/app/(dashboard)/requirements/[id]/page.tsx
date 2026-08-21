@@ -47,6 +47,14 @@ import {
 } from "@/hooks/use-requirements";
 import { RequirementEditor } from "@/components/requirements/requirement-editor";
 import { CompareView } from "@/components/requirements/compare-view";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useRepositories } from "@/hooks/use-repositories";
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   draft: "secondary",
@@ -82,6 +90,7 @@ export default function RequirementDetailPage() {
   const rejectReq = useRejectRequirement();
   const linkIssue = useLinkIssue();
   const requestClarif = useRequestClarification();
+  const { data: repositories } = useRepositories();
 
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState("detail");
@@ -93,6 +102,7 @@ export default function RequirementDetailPage() {
   const [issueNumber, setIssueNumber] = useState("");
   const [issueRepo, setIssueRepo] = useState("");
   const [clarifQuestion, setClarifQuestion] = useState("");
+  const [approveRepoId, setApproveRepoId] = useState("");
 
   const canEdit =
     requirement &&
@@ -236,7 +246,7 @@ export default function RequirementDetailPage() {
                   impact: data.impact || undefined,
                   dependencies: data.dependencies || undefined,
                 });
-                await approveReq.mutateAsync(requirement.id);
+                await approveReq.mutateAsync({ id: requirement.id });
                 setIsEditing(false);
               }}
               onCancel={() => setIsEditing(false)}
@@ -502,6 +512,22 @@ export default function RequirementDetailPage() {
               Esto permitirá crear tareas basadas en este requerimiento.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="approve-repo">Repositorio destino</Label>
+            <Select value={approveRepoId} onValueChange={setApproveRepoId}>
+              <SelectTrigger id="approve-repo">
+                <SelectValue placeholder="Seleccioná un repositorio" />
+              </SelectTrigger>
+              <SelectContent>
+                {(repositories ?? []).map((r) => (
+                  <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Se creará un issue automáticamente en este repositorio al aprobar.
+            </p>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
@@ -511,7 +537,10 @@ export default function RequirementDetailPage() {
             </Button>
             <Button
               onClick={async () => {
-                await approveReq.mutateAsync(requirement.id);
+                await approveReq.mutateAsync({
+                  id: requirement.id,
+                  repositoryId: approveRepoId || undefined,
+                });
                 setShowApproveDialog(false);
               }}
               disabled={approveReq.isPending}

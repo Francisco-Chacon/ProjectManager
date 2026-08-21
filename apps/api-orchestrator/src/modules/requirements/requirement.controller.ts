@@ -63,9 +63,9 @@ export class RequirementController {
     @Param("id") id: string,
     @CurrentUser("organizationId") orgId: string,
     @CurrentUser("id") userId: string,
-    @Body() dto: { repositoryFullName?: string },
+    @Body() dto: { repositoryFullName?: string; repositoryId?: string },
   ) {
-    return this.service.approve(id, orgId, userId, dto.repositoryFullName);
+    return this.service.approve(id, orgId, userId, { repositoryId: dto.repositoryId, repositoryFullName: dto.repositoryFullName });
   }
 
   @Post(":id/reject")
