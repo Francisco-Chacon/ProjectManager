@@ -1,7 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface SearchInputProps {
@@ -48,6 +48,8 @@ export function SearchInput({
     };
   }, []);
 
+  const hasValue = localValue.length > 0;
+
   return (
     <div className="relative">
       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -55,9 +57,23 @@ export function SearchInput({
         placeholder={placeholder}
         value={localValue}
         onChange={(e) => handleChange(e.target.value)}
-        className={className}
+        className={`${className ?? ""} ${hasValue ? "pr-9" : ""}`.trim()}
         aria-label={placeholder}
       />
+      {hasValue && (
+        <button
+          type="button"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          onClick={() => {
+            setLocalValue("");
+            if (debounceRef.current) clearTimeout(debounceRef.current);
+            onChangeRef.current("");
+          }}
+          aria-label="Limpiar búsqueda"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }

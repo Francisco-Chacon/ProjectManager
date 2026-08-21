@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { useTasks, useCreateTask } from "@/hooks/use-tasks";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
+import { SearchInput } from "@/components/shared/search-input";
+import { Pagination } from "@/components/shared/pagination";
+
+const PAGE_SIZE = 15;
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   queued: "outline",
@@ -59,11 +63,30 @@ const FILTER_TABS = [
 export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const { data: tasks, isLoading, isError, refetch } = useTasks(
     statusFilter !== "all" ? { status: statusFilter } : undefined
   );
   const createTask = useCreateTask();
+
+  const searched = (tasks ?? []).filter(
+    (t) =>
+      !search ||
+      t.id.toLowerCase().includes(search.toLowerCase()) ||
+      (t.requirementTitle ?? "").toLowerCase().includes(search.toLowerCase()) ||
+      (t.repositoryName ?? "").toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalPages = Math.max(1, Math.ceil(searched.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = searched.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const handleStatusChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
 
   const StatusIcon = ({ status }: { status: string }) => {
     switch (status) {
@@ -96,7 +119,7 @@ export default function TasksPage() {
         </Button>
       </div>
 
-      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+      <Tabs value={statusFilter} onValueChange={handleStatusChange}>
         <TabsList className="w-full overflow-x-auto">
           {FILTER_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="text-xs">
@@ -105,6 +128,17 @@ export default function TasksPage() {
           ))}
         </TabsList>
       </Tabs>
+
+      <div className="max-w-sm">
+        <SearchInput
+          placeholder="Buscar tareas..."
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <Card>
         <CardHeader>
@@ -128,6 +162,16 @@ export default function TasksPage() {
                 Reintentar
               </Button>
             </div>
+          ) : searched.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <CheckSquare className="h-12 w-12 text-muted-foreground/50" />
+              <p className="text-sm text-muted-foreground">
+                No se encontraron tareas con ese criterio
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                Limpiar búsqueda
+              </Button>
+            </div>
           ) : !tasks || tasks.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <CheckSquare className="h-12 w-12 text-muted-foreground/50" />
@@ -135,8 +179,7 @@ export default function TasksPage() {
                 {statusFilter !== "all"
                   ? `No hay tareas en estado "${statusLabel[statusFilter] ?? statusFilter}"`
                   : "No hay tareas aún"}
-              </p>
-              <Button variant="outline" size="sm" onClick={() => setShowCreateDialog(true)}>
+              </p>              <Button variant="outline" size="sm" onClick={() => setShowCreateDialog(true)}>
                 <Plus className="mr-2 h-4 w-4" />
                 Crear primera tarea
               </Button>
@@ -157,7 +200,7 @@ export default function TasksPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {tasks.map((task) => (
+                  {paginated.map((task) => (
                     <tr key={task.id} className="border-b last:border-0">
                       <td className="py-3">
                         <Link
@@ -206,7 +249,7 @@ export default function TasksPage() {
 
               {/* Mobile cards */}
               <div className="space-y-3 md:hidden">
-                {tasks.map((task) => (
+                {paginated.map((task) => (
                   <Link key={task.id} href={`/tasks/${task.id}`}>
                     <Card className="hover:bg-accent/50 transition-colors">
                       <CardContent className="pt-4 space-y-3">
@@ -239,6 +282,16 @@ export default function TasksPage() {
                 ))}
               </div>
             </div>
+          )}
+
+          {totalPages > 1 && !isLoading && !isError && (
+            <Pagination
+              page={safePage}
+              totalPages={totalPages}
+              totalItems={searched.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           )}
         </CardContent>
       </Card>
