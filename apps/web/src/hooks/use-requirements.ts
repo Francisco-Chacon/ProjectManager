@@ -100,9 +100,12 @@ export function useApproveRequirement() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) =>
-      apiClient<Requirement>(`/requirements/${id}/approve`, { method: "POST" }),
-    onSuccess: (_, id) => {
+    mutationFn: (params: { id: string; repositoryId?: string }) =>
+      apiClient<Requirement>(`/requirements/${params.id}/approve`, {
+        method: "POST",
+        body: params.repositoryId ? { repositoryId: params.repositoryId } : {},
+      }),
+    onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ["requirements"] });
       queryClient.invalidateQueries({ queryKey: ["requirements", id] });
     },
