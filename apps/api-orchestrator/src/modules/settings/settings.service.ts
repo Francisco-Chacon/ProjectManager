@@ -351,9 +351,9 @@ export class SettingsService {
     const ssl = await this.getRawValue(orgId, "email", "ssl");
     const auth = await this.getRawValue(orgId, "email", "auth");
 
-    if (!host || !port || !user || !pass) {
+    if (!host || !port) {
       throw new Error(
-        "SMTP not configured. Set host, port, username, and password.",
+        "SMTP no configurado. Configurá host y puerto en Ajustes → Email.",
       );
     }
 
@@ -361,12 +361,16 @@ export class SettingsService {
     const transporter = nodemailer.createTransport({
       host,
       port: parseInt(port),
-      secure: ssl === "true",
-      auth: auth === "true" ? { user, pass } : undefined,
+      secure: ssl === "true" || parseInt(port) === 465,
+      // Autentica cuando hay usuario y contraseña configurados, o cuando el
+      // toggle auth está activo. No depende del toggle (que puede no existir).
+      auth: user && pass && (auth === "true" || !auth)
+        ? { user, pass }
+        : undefined,
     });
 
     await transporter.sendMail({
-      from: `"${fromName || "InverAI"}" <${fromEmail || user}>`,
+      from: `"${fromName || "InverAI"}" <${fromEmail || user || "no-reply@invering.com"}>`,
       to,
       subject: "InverAI — Test Email",
       html: "<h1>InverAI Platform</h1><p>Email de prueba enviado correctamente.</p>",

@@ -155,6 +155,10 @@ async function main() {
     { group: "email", key: "host", value: "", label: "Servidor SMTP", type: "string", isSensitive: false },
     { group: "email", key: "port", value: "587", label: "Puerto", type: "string", isSensitive: false },
     { group: "email", key: "from_name", value: "InverAI Platform", label: "Nombre remitente", type: "string", isSensitive: false },
+    { group: "email", key: "from_email", value: "", label: "Email remitente", type: "string", isSensitive: false },
+    { group: "email", key: "ssl", value: "false", label: "SSL", type: "string", isSensitive: false },
+    { group: "email", key: "username", value: "", label: "Usuario SMTP", type: "string", isSensitive: false },
+    { group: "email", key: "password", value: "", label: "Contraseña SMTP", type: "string", isSensitive: true },
     { group: "api_keys", key: "openrouter_key", value: "", label: "OpenRouter API Key", type: "string", isSensitive: true },
     { group: "api_keys", key: "github_app_id", value: "", label: "GitHub App ID", type: "string", isSensitive: false },
   ];
