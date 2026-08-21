@@ -375,10 +375,10 @@ export function CreateTaskDialog({
                 <div className="rounded-lg border p-4 space-y-3">
                   <div>
                     <span className="text-xs text-muted-foreground">Requerimiento</span>
-                    <p className="text-sm font-medium">{selectedReq.title}</p>
+                    <p className="text-sm font-medium">{selectedReq.title ?? "Sin título"}</p>
                     <p className="text-xs text-muted-foreground">
-                      {selectedReq.description.slice(0, 200)}
-                      {selectedReq.description.length > 200 ? "..." : ""}
+                      {selectedReq.description?.slice(0, 200) ?? ""}
+                      {(selectedReq.description?.length ?? 0) > 200 ? "..." : ""}
                     </p>
                   </div>
 
