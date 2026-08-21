@@ -668,7 +668,8 @@ export class TaskOrchestratorService {
 
       const prBody = buildPRBody({
         requirementRef: task.requirementId ?? owner,
-        objective: result.summary || "No summary provided",
+        objective: task.requirement?.title || this.buildTaskTitle(task, result.summary),
+        agentSummary: result.summary || undefined,
         plan: result.summary
           ? `Automated execution via ${runtimeName}`
           : "No plan available",
