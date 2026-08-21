@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Param, Body, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -24,8 +24,13 @@ export class SkillController {
   }
 
   @Get()
-  async findAll(@CurrentUser("organizationId") orgId: string) {
-    return this.prisma.skill.findMany({ where: { organizationId: orgId } });
+  async findAll(
+    @CurrentUser("organizationId") orgId: string,
+    @Query("status") status?: string,
+  ) {
+    return this.prisma.skill.findMany({
+      where: { organizationId: orgId, ...(status ? { status } : {}) },
+    });
   }
 
   @Post()

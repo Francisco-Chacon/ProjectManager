@@ -42,7 +42,7 @@ interface CreateTaskDialogProps {
     type: "maintenance" | "scaffolding";
     sourceBranch: string;
     targetBranch: string;
-    config?: { description?: string; model?: string };
+    config?: { description?: string; model?: string; provider?: string; skillIds?: string[] };
   }) => void;
   isSubmitting: boolean;
 }
@@ -62,9 +62,15 @@ export function CreateTaskDialog({
   const [targetBranch, setTargetBranch] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [selectedProvider, setSelectedProvider] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
+
+  const { data: approvedSkills } = useQuery<Array<{ id: string; name: string; description?: string; status: string }>>({
+    queryKey: ["admin", "skills", "approved"],
+    queryFn: () => api.get("/skills?status=approved"),
+  });
 
   const approvedReqs = requirements?.filter(
     (r) => r.status === "approved"
@@ -102,6 +108,7 @@ export function CreateTaskDialog({
     setTargetBranch("");
     setSelectedProvider("");
     setSelectedModel("");
+    setSelectedSkills([]);
   };
 
   const handleClose = (open: boolean) => {
@@ -128,7 +135,7 @@ export function CreateTaskDialog({
       type: taskType,
       sourceBranch,
       targetBranch,
-      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider },
+      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider, skillIds: selectedSkills },
     });
   };
 
@@ -334,6 +341,29 @@ export function CreateTaskDialog({
                   <p className="text-xs text-muted-foreground mt-1">Genera desde cero</p>
                 </button>
               </div>
+
+              {(approvedSkills?.length ?? 0) > 0 && (
+                <div className="space-y-2">
+                  <Label>Skills (opcional)</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {approvedSkills?.map((s) => {
+                      const active = selectedSkills.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setSelectedSkills((prev) => active ? prev.filter((id) => id !== s.id) : [...prev, s.id])}
+                          className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                            active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent"
+                          }`}
+                        >
+                          {s.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
