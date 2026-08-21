@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Param, Body, ForbiddenException, UploadedFile, UseInterceptors, BadRequestException, Res } from "@nestjs/common";
+import { Controller, Post, Get, Param, Body, ForbiddenException, UploadedFile, UseInterceptors, BadRequestException, Res, Logger } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
 import type { Response } from "express";
@@ -30,6 +30,8 @@ const OLLAMA_DEFAULT_BASE = "https://ollama.com/v1";
 @ApiTags("Chat")
 @Controller("conversations")
 export class ChatAIController {
+  private readonly logger = new Logger(ChatAIController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly settingsService: SettingsService,
@@ -280,10 +282,35 @@ export class ChatAIController {
               where: { id },
               data: { title: generatedTitle },
             });
+          } else {
+            this.logger.warn(`Title generation returned empty for conversation ${id}`);
           }
+        } else {
+          this.logger.warn(
+            `Title generation failed for conversation ${id}: ${titleResult.error?.message ?? titleResult.error}`,
+          );
         }
-      } catch {
+      } catch (err) {
         // Title generation is best-effort; keep default title on failure
+        this.logger.warn(
+          `Title generation error for conversation ${id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+
+      // Fallback determinístico: si la IA no generó título (límite de proveedor,
+      // error, etc.), derivarlo del primer mensaje para no dejar "Nueva conversación".
+      if (!generatedTitle) {
+        const fallback = dto.message
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 60);
+        if (fallback) {
+          generatedTitle = fallback;
+          await this.prisma.conversation.update({
+            where: { id },
+            data: { title: fallback },
+          }).catch((e) => this.logger.warn(`Title fallback save failed: ${String(e)}`));
+        }
       }
     }
 
