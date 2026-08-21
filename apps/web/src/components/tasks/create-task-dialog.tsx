@@ -22,6 +22,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, ChevronRight, Check, AlertTriangle } from "lucide-react";
 import { useRequirements } from "@/hooks/use-requirements";
 import { useRepositories } from "@/hooks/use-repositories";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const STEPS = [
   { key: "requirement", label: "Requerimiento" },
@@ -212,9 +214,9 @@ export function CreateTaskDialog({
                         </Badge>
                       </div>
                       <p className="text-sm font-medium">{req.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-2">
-                        {req.description}
-                      </p>
+                      <div className="text-xs text-muted-foreground line-clamp-2 [&_p]:my-0">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{req.description || ""}</ReactMarkdown>
+                      </div>
                     </button>
                   ))}
                 </div>

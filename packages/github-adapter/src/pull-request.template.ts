@@ -20,6 +20,7 @@ export interface TestResult {
 export interface PRBodyData {
   readonly requirementRef: string;
   readonly objective: string;
+  readonly agentSummary?: string;
   readonly plan: string;
   readonly files: FileChange[];
   readonly testResults: TestResult[];
@@ -67,6 +68,11 @@ export function buildPRBody(data: PRBodyData): string {
   sections.push(`**Ref**: ${escapeMarkdown(data.requirementRef)}`);
   sections.push("");
   sections.push(data.objective);
+
+  if (data.agentSummary) {
+    sections.push("\n## 🤖 Resumen del agente\n");
+    sections.push(data.agentSummary);
+  }
 
   sections.push("\n## 🎯 Plan de implementación\n");
   sections.push(data.plan);
