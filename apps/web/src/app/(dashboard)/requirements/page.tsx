@@ -11,8 +11,12 @@ import {
   Plus,
   FileText,
   RotateCw,
+  Trash2,
 } from "lucide-react";
 import { useRequirements } from "@/hooks/use-requirements";
+import { useDeleteRequirement } from "@/hooks/use-requirements";
+import { useAuth } from "@/hooks/use-auth";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { SearchInput } from "@/components/shared/search-input";
 import { Pagination } from "@/components/shared/pagination";
 
@@ -58,6 +62,11 @@ export default function RequirementsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  const { can } = useAuth();
+  const deleteReq = useDeleteRequirement();
+  const canDelete = can("requirements:eliminar");
 
   const allFiltered =
     requirements?.filter(
@@ -182,6 +191,7 @@ export default function RequirementsPage() {
                       <th className="pb-3 font-medium text-muted-foreground w-28">Estado</th>
                       <th className="pb-3 font-medium text-muted-foreground w-24">Prioridad</th>
                       <th className="pb-3 font-medium text-muted-foreground w-28">Fecha</th>
+                      {canDelete && <th className="pb-3 font-medium text-muted-foreground w-24">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -225,6 +235,19 @@ export default function RequirementsPage() {
                         <td className="py-3 text-muted-foreground">
                           {new Date(req.createdAt).toLocaleDateString("es-AR")}
                         </td>
+                        {canDelete && (
+                          <td className="py-3">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(req.id)}
+                              aria-label={`Eliminar ${req.title}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -244,6 +267,21 @@ export default function RequirementsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="Eliminar requerimiento"
+        description="¿Estás seguro de eliminar este requerimiento? Esta acción no se puede deshacer."
+        variant="destructive"
+        confirmLabel="Eliminar"
+        loading={deleteReq.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteReq.mutateAsync(deleteTarget);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

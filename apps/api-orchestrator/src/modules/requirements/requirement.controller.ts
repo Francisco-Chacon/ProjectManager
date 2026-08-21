@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseInterceptors } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, HttpCode, HttpStatus } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { CacheInterceptor, CacheTTL } from "@nestjs/cache-manager";
 import { RequirementService } from "./requirement.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Requirements")
 @Controller("requirements")
@@ -76,5 +77,15 @@ export class RequirementController {
     @Body() dto: { reason?: string },
   ) {
     return this.service.reject(id, orgId, userId, dto.reason);
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.OK)
+  @Permissions("requirements:eliminar")
+  async remove(
+    @Param("id") id: string,
+    @CurrentUser("organizationId") orgId: string,
+  ) {
+    return this.service.remove(id, orgId);
   }
 }

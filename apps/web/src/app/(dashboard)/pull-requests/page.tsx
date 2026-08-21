@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GitBranch, RotateCw } from "lucide-react";
+import { GitBranch, RotateCw, Trash2 } from "lucide-react";
 import { PrReviewCard } from "@/components/tasks/pr-review-card";
-import { usePullRequests } from "@/hooks/use-pull-requests";
+import { usePullRequests, useDeletePullRequest } from "@/hooks/use-pull-requests";
+import { useAuth } from "@/hooks/use-auth";
 import { SearchInput } from "@/components/shared/search-input";
 import { Pagination } from "@/components/shared/pagination";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -23,6 +25,11 @@ export default function PullRequestsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  const { can } = useAuth();
+  const deletePr = useDeletePullRequest();
+  const canDelete = can("pull_requests:eliminar");
 
   const { data: prs, isLoading, isError, refetch } = usePullRequests(statusFilter);
 
@@ -101,11 +108,26 @@ export default function PullRequestsPage() {
         <>
           <div className="space-y-4">
             {paginated.map((pr) => (
-              <PrReviewCard
-                key={pr.id}
-                pr={pr}
-                onRequestCorrections={undefined}
-              />
+              <div key={pr.id} className="flex items-start gap-2">
+                <div className="flex-1">
+                  <PrReviewCard
+                    pr={pr}
+                    onRequestCorrections={undefined}
+                  />
+                </div>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 mt-2 text-muted-foreground hover:text-destructive"
+                    onClick={() => setDeleteTarget(pr.id)}
+                    aria-label={`Eliminar PR ${pr.prNumber}`}
+                    title="Eliminar registro del PR (el PR en Forgejo no se modifica)"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
             ))}
           </div>
           <Pagination
@@ -117,6 +139,21 @@ export default function PullRequestsPage() {
           />
         </>
       )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="Eliminar pull request"
+        description="¿Estás seguro de eliminar este registro de pull request? El PR real en Forgejo/GitHub no se modifica."
+        variant="destructive"
+        confirmLabel="Eliminar"
+        loading={deletePr.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deletePr.mutateAsync(deleteTarget);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

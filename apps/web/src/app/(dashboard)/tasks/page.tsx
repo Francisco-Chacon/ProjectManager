@@ -16,11 +16,14 @@ import {
   Loader2,
   CheckCircle2,
   XCircle,
+  Trash2,
 } from "lucide-react";
-import { useTasks, useCreateTask } from "@/hooks/use-tasks";
+import { useTasks, useCreateTask, useDeleteTask } from "@/hooks/use-tasks";
+import { useAuth } from "@/hooks/use-auth";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { SearchInput } from "@/components/shared/search-input";
 import { Pagination } from "@/components/shared/pagination";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 
 const PAGE_SIZE = 15;
 
@@ -65,11 +68,18 @@ export default function TasksPage() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  const { can } = useAuth();
+  const deleteTask = useDeleteTask();
+  const canDelete = can("tasks:eliminar");
 
   const { data: tasks, isLoading, isError, refetch } = useTasks(
     statusFilter !== "all" ? { status: statusFilter } : undefined
   );
   const createTask = useCreateTask();
+
+  const TERMINAL = ["success", "failed", "cancelled"];
 
   const searched = (tasks ?? []).filter(
     (t) =>
@@ -197,6 +207,7 @@ export default function TasksPage() {
                     <th className="pb-3 font-medium text-muted-foreground">Estado</th>
                     <th className="pb-3 font-medium text-muted-foreground">Progreso</th>
                     <th className="pb-3 font-medium text-muted-foreground">Fecha</th>
+                    {canDelete && <th className="pb-3 font-medium text-muted-foreground w-24">Acciones</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -242,6 +253,21 @@ export default function TasksPage() {
                       <td className="py-3 text-muted-foreground text-xs">
                         {new Date(task.createdAt).toLocaleDateString("es-AR")}
                       </td>
+                      {canDelete && (
+                        <td className="py-3">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={!TERMINAL.includes(task.status)}
+                            onClick={() => setDeleteTarget(task.id)}
+                            aria-label={`Eliminar tarea ${task.id}`}
+                            title={TERMINAL.includes(task.status) ? "Eliminar tarea" : "Solo se pueden eliminar tareas finalizadas"}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -276,6 +302,17 @@ export default function TasksPage() {
                             {task.progress}%
                           </span>
                         </div>
+                        {canDelete && TERMINAL.includes(task.status) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={(e) => { e.preventDefault(); setDeleteTarget(task.id); }}
+                          >
+                            <Trash2 className="mr-1 h-4 w-4" />
+                            Eliminar
+                          </Button>
+                        )}
                       </CardContent>
                     </Card>
                   </Link>
@@ -312,6 +349,21 @@ export default function TasksPage() {
           setShowCreateDialog(false);
         }}
         isSubmitting={createTask.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title="Eliminar tarea"
+        description="¿Estás seguro de eliminar esta tarea? Esta acción no se puede deshacer."
+        variant="destructive"
+        confirmLabel="Eliminar"
+        loading={deleteTask.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deleteTask.mutateAsync(deleteTarget);
+          setDeleteTarget(null);
+        }}
       />
     </div>
   );

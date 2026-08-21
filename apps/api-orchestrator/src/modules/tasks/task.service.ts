@@ -1,6 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/database/prisma.service";
+
+const TERMINAL_STATUSES = ["success", "failed", "cancelled"];
 
 @Injectable()
 export class TaskService {
@@ -84,5 +86,17 @@ export class TaskService {
       where: { id, organizationId: orgId },
       data: { status: "cancelled" },
     });
+  }
+
+  async remove(id: string, orgId: string) {
+    const task = await this.prisma.task.findFirst({ where: { id, organizationId: orgId } });
+    if (!task) throw new NotFoundException("Tarea no encontrada");
+    if (!TERMINAL_STATUSES.includes(task.status)) {
+      throw new ForbiddenException(
+        `Solo se pueden eliminar tareas finalizadas (éxito, fallo o canceladas). Estado actual: ${task.status}`,
+      );
+    }
+    await this.prisma.task.deleteMany({ where: { id, organizationId: orgId } });
+    return { deleted: true, id };
   }
 }
