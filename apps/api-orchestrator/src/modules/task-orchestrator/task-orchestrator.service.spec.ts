@@ -69,6 +69,7 @@ function mockGitHosting(): MockGitHostingPort {
     getPullRequest: jest.fn(),
     createIssue: jest.fn(),
     getIssue: jest.fn(),
+    searchIssues: jest.fn(),
     createComment: jest.fn(),
     getChecksStatus: jest.fn(),
     listBranches: jest.fn(),

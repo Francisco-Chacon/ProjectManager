@@ -507,6 +507,63 @@ export class GitHubAdapter implements GitHostingPort {
   }
 
   // -----------------------------------------------------------------------
+  // GitHostingPort — searchIssues
+  // -----------------------------------------------------------------------
+
+  async searchIssues(
+    owner: string,
+    repo: string,
+    query: string | undefined,
+    _correlationId: CorrelationId,
+  ): Promise<Result<IssueInfo[]>> {
+    try {
+      const octo = await this.getInstallationOctokit(owner, repo);
+
+      const { data: issues } = await octo.rest.issues.list({
+        owner,
+        repo,
+        state: "open",
+        per_page: 20,
+        sort: "updated",
+        direction: "desc",
+      });
+
+      const filtered = (issues ?? [])
+        .filter((i) => !i.pull_request) // excluye PRs
+        .filter((i) => {
+          if (!query) return true;
+          const q = query.toLowerCase();
+          return (
+            String(i.number).includes(query) ||
+            (i.title ?? "").toLowerCase().includes(q) ||
+            (i.body ?? "").toLowerCase().includes(q)
+          );
+        })
+        .map((issue) => ({
+          id: issue.id,
+          number: issue.number,
+          title: issue.title,
+          body: issue.body ?? "",
+          status: issue.state === "open" ? ("open" as const) : ("closed" as const),
+          author: {
+            name: issue.user?.login ?? "unknown",
+            email: `${issue.user?.login ?? "unknown"}@users.noreply.github.com`,
+          },
+          createdAt: asIso(issue.created_at),
+          updatedAt: asIso(issue.updated_at),
+          closedAt: issue.closed_at ? asIso(issue.closed_at) : undefined,
+          labels: issue.labels.map(this.foldLabel),
+          assignees: issue.assignees?.map((a) => a?.login ?? "").filter(Boolean) ?? [],
+          htmlUrl: issue.html_url,
+        }));
+
+      return this.success<IssueInfo[]>(filtered.slice(0, 15));
+    } catch (error) {
+      return this.failure(error);
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // GitHostingPort — createComment
   // -----------------------------------------------------------------------
 

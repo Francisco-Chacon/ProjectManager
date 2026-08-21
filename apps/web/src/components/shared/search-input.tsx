@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface SearchInputProps {
+  id?: string;
   placeholder?: string;
   value?: string;
   onChange: (value: string) => void;
@@ -13,6 +14,7 @@ interface SearchInputProps {
 }
 
 export function SearchInput({
+  id,
   placeholder = "Buscar...",
   value: externalValue,
   onChange,
@@ -54,6 +56,7 @@ export function SearchInput({
     <div className="relative">
       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
+        id={id}
         placeholder={placeholder}
         value={localValue}
         onChange={(e) => handleChange(e.target.value)}

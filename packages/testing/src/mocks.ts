@@ -53,6 +53,7 @@ export function createMockGitHostingPort(): GitHostingPort {
     getPullRequest: async () => { throw new Error("Mock not implemented"); },
     createIssue: async () => { throw new Error("Mock not implemented"); },
     getIssue: async () => { throw new Error("Mock not implemented"); },
+    searchIssues: async () => { throw new Error("Mock not implemented"); },
     createComment: async () => { throw new Error("Mock not implemented"); },
     getChecksStatus: async () => { throw new Error("Mock not implemented"); },
     cloneRepository: async () => { throw new Error("Mock not implemented"); },
