@@ -115,7 +115,8 @@ export function buildImplementationPrompt(
     "3. NO te detengas a explicar que el repo está vacío o que la tarea es grande. Simplemente construí el proyecto.",
     "4. Escribí TODOS los archivos completos y funcionales. Prohibido dejar placeholders, TODOs vacíos o respuestas en texto plano.",
     "5. La salida debe ser código y archivos en el repositorio. Un resumen corto al final es opcional.",
-    "6. Seguí las decisiones y arquitectura YA planteadas en la descripción. No las cambies.",
+    "6. Seguí las decisiones de arquitectura YA planteadas en la descripción. No las cambies.",
+    "7. ANTES de terminar, si el proyecto tiene package.json, ejecutá `npm install` y `npm run build` (o el comando de build del framework, ej: nest build, next build). Corregí TODOS los errores de compilación y TypeScript hasta que compile limpio. Una tarea cuyo código no compila se considera FALLIDA.",
     skillSection,
     "",
     ...typeRules,
@@ -468,6 +469,18 @@ async execute(
         (context?.["baseCommit"] as string | undefined),
       );
 
+      const buildCheck = await this.validateBuild(
+        sandboxId, workspacePath, timeoutMs, correlationId as CorrelationId, logger,
+      );
+
+      if (buildCheck && !buildCheck.ok) {
+        throw new Error(
+          `La validación de build falló después de los cambios del agente. El código no compila.\n` +
+          `Detalles:\n${buildCheck.output}\n\n` +
+          `Corregí los errores de compilación antes de entregar la tarea.`,
+        );
+      }
+
       const durationMs = Date.now() - startedAt;
       logger("sandbox_exec_complete", { files: fileOperations.length, durationMs, model: usedModel });
 
@@ -533,9 +546,69 @@ async execute(
     };
   }
 
+  private async validateBuild(
+    sandboxId: string,
+    workspacePath: string,
+    timeoutMs: number,
+    correlationId: CorrelationId,
+    logger: (msg: string, data?: Record<string, unknown>) => void,
+  ): Promise<{ ok: boolean; output: string } | null> {
+    // Detecta si el proyecto usa package.json (JS/TS/Next/Nest). Si no hay,
+    // no se puede validar build de forma genérica y se omite.
+    const pkgCheck = await this.sandboxManager.executeCommand(
+      sandboxId, "sh", ["-c", `test -f "${workspacePath}/package.json" && echo yes || echo no`],
+      workspacePath, 15_000, correlationId,
+    );
+    if (!pkgCheck.ok || !pkgCheck.value.stdout.trim().startsWith("yes")) {
+      logger("build_validate_skipped", { reason: "no package.json" });
+      return null;
+    }
+
+    // Solo exigimos build si el package.json declara un script "build".
+    const hasBuild = await this.sandboxManager.executeCommand(
+      sandboxId, "sh", ["-c", `node -e "const p=require('${workspacePath}/package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"`],
+      workspacePath, 15_000, correlationId,
+    );
+    if (!hasBuild.ok) {
+      logger("build_validate_skipped", { reason: "no build script" });
+      return null;
+    }
+
+    // Asegurar dependencias instaladas: si no hay node_modules, correr npm install.
+    // Evita falsos positivos (build que falla por deps ausentes, no por el código).
+    const nmCheck = await this.sandboxManager.executeCommand(
+      sandboxId, "sh", ["-c", `test -d "${workspacePath}/node_modules" && echo yes || echo no`],
+      workspacePath, 15_000, correlationId,
+    );
+    const hasModules = nmCheck.ok && nmCheck.value.stdout.trim().startsWith("yes");
+    if (!hasModules) {
+      const installResult = await this.sandboxManager.executeCommand(
+        sandboxId, "npm", ["install", "--no-audit", "--no-fund", "--no-update-notifier"],
+        workspacePath, Math.min(timeoutMs, 600_000), correlationId,
+      );
+      if (!installResult.ok || installResult.value.exitCode !== 0) {
+        logger("build_validate_install_failed", { exitCode: installResult.ok ? installResult.value.exitCode : -1 });
+        return {
+          ok: false,
+          output: `npm install falló:\n${(installResult.ok ? installResult.value.stderr : installResult.error?.message ?? "")}`.slice(-4000),
+        };
+      }
+    }
+
+    const npmBuild = await this.sandboxManager.executeCommand(
+      sandboxId, "npm", ["run", "build", "--no-update-notifier"],
+      workspacePath, Math.min(timeoutMs, 300_000), correlationId,
+    );
+
+    const ok = npmBuild.ok && npmBuild.value.exitCode === 0;
+    const output = (npmBuild.ok ? npmBuild.value.stdout : "") + "\n" + (npmBuild.ok ? npmBuild.value.stderr : "");
+    logger("build_validate", { ok, exitCode: npmBuild.ok ? npmBuild.value.exitCode : -1 });
+
+    return { ok, output: output.slice(-4000) };
+  }
+
   private parseOpenCodeOutput(raw: string): {
-    status: "completed" | "failed";
-    summary: string;
+    status: "completed" | "failed";    summary: string;
     totalTokensUsed: number;
     totalCostInCents: number;
     error?: string;
