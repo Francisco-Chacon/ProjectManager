@@ -681,6 +681,17 @@ async execute(
   }
 
   private isCodeError(output: string): boolean {
+    // PRIORIDAD: fallos ambientales de binarios NATIVOS del contenedor. Cuando
+    // rollup/vite/esbuild no pueden cargar su binario (.node), emiten un error
+    // "Cannot find module @rollup/..." como SÍNTOMA, pero la causa de fondo es
+    // "failed to map segment"/"ERR_DLOPEN_FAILED"/"invalid ELF", que es
+    // ambiental (el contenedor no puede cargar el shared object). Eso NO es
+    // un error de código.
+    if (
+      /failed to map segment|ERR_DLOPEN_FAILED|invalid ELF header|cannot open shared object|cannot execute binary/i.test(output)
+    ) {
+      return false;
+    }
     // Si compiló correctamente, el código NO es el problema (aunque luego falle
     // la generación estática por recursos del sandbox).
     if (/compiled successfully/i.test(output)) return false;
