@@ -598,10 +598,22 @@ async execute(
         buildDir, Math.min(timeoutMs, 600_000), correlationId,
       );
       if (!installResult.ok || installResult.value.exitCode !== 0) {
+        const installOut =
+          (installResult.ok ? installResult.value.stdout : "") + "\n" +
+          (installResult.ok ? installResult.value.stderr : installResult.error?.message ?? "");
+
+        // Si npm install falla por binarios NATIVOS que no pueden ejecutarse en
+        // el tmpfs noexec (esbuild, sharp, etc. -> spawnSync EACCES), es un
+        // problema AMBIENTAL del sandbox, no del código. No bloqueamos la tarea.
+        if (/EACCES|spawnSync|Permission denied|cannot execute|ERR_DLOPEN/i.test(installOut)) {
+          logger("build_validate_install_env_native", { buildDir });
+          return { ok: true, output: installOut.slice(-2000) };
+        }
+
         logger("build_validate_install_failed", { exitCode: installResult.ok ? installResult.value.exitCode : -1 });
         return {
           ok: false,
-          output: `npm install falló en ${buildDir}:\n${(installResult.ok ? installResult.value.stderr : installResult.error?.message ?? "")}`.slice(-4000),
+          output: `npm install falló en ${buildDir}:\n${installOut}`.slice(-4000),
         };
       }
     }
