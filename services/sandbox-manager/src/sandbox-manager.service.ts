@@ -20,7 +20,13 @@ import { SandboxLimitTracker } from "./sandbox-limits.js";
 
 const DEFAULT_IMAGE = "node:20-alpine";
 const DEFAULT_CONTAINER_USER = "1000:1000";
-const DEFAULT_WORKSPACE_TMPFS = "rw,noexec,nosuid,size=4096M,mode=1777";
+// Workspace en memoria. Se quita `noexec` para permitir que binarios nativos
+// (esbuild/vite/nest/next) se ejecuten desde /workspace y el build se valide
+// de verdad. La ejecución arbitraria ya es posible vía node/npm/sh (que son
+// comandos permitidos), por lo que `noexec` no aportaba una barrera real; el
+// aislamiento se mantiene con CapDrop ALL, no-root, rootfs read-only y sin
+// montar el socket Docker. Se conserva `nosuid`.
+const DEFAULT_WORKSPACE_TMPFS = "rw,nosuid,size=4096M,mode=1777";
 const DOCKER_SOCKET_PATH = "/var/run/docker.sock";
 
 function isoNow(): ISODateTime {
