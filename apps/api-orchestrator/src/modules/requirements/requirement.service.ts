@@ -180,8 +180,14 @@ export class RequirementService {
 
   async remove(id: string, orgId: string) {
     const requirement = await this.findOne(id, orgId);
-    await this.prisma.requirement.deleteMany({
-      where: { id, organizationId: orgId },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.task.updateMany({
+        where: { requirementId: id, organizationId: orgId },
+        data: { requirementId: null },
+      });
+      await tx.requirement.deleteMany({
+        where: { id, organizationId: orgId },
+      });
     });
     return { deleted: true, id };
   }
