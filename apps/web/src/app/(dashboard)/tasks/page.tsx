@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Progress } from "@/components/ui/progress";
 import {
   Plus,
   CheckSquare,
@@ -205,7 +204,6 @@ export default function TasksPage() {
                     <th className="pb-3 font-medium text-muted-foreground">Requerimiento</th>
                     <th className="pb-3 font-medium text-muted-foreground">Repositorio</th>
                     <th className="pb-3 font-medium text-muted-foreground">Estado</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Progreso</th>
                     <th className="pb-3 font-medium text-muted-foreground">Fecha</th>
                     {canDelete && <th className="pb-3 font-medium text-muted-foreground w-24">Acciones</th>}
                   </tr>
@@ -240,14 +238,6 @@ export default function TasksPage() {
                           <Badge variant={statusVariant[task.status] ?? "outline"}>
                             {statusLabel[task.status] ?? task.status}
                           </Badge>
-                        </div>
-                      </td>
-                      <td className="py-3">
-                        <div className="flex items-center gap-2 max-w-[120px]">
-                          <Progress value={task.progress} className="h-1.5" />
-                          <span className="text-xs text-muted-foreground">
-                            {task.progress}%
-                          </span>
                         </div>
                       </td>
                       <td className="py-3 text-muted-foreground text-xs">
@@ -296,12 +286,6 @@ export default function TasksPage() {
                         {task.requirementTitle && (
                           <p className="text-sm truncate">{task.requirementTitle}</p>
                         )}
-                        <div className="flex items-center gap-2">
-                          <Progress value={task.progress} className="h-1.5 flex-1" />
-                          <span className="text-xs text-muted-foreground">
-                            {task.progress}%
-                          </span>
-                        </div>
                         {canDelete && DELETABLE.includes(task.status) && (
                           <Button
                             variant="ghost"
