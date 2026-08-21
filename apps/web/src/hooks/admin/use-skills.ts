@@ -80,3 +80,22 @@ export function useDeleteSkill() {
     },
   });
 }
+
+export function useImportSkills() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (repoUrl: string) =>
+      api.post<{ imported: number; skipped: number; errors: string[] }>("/skills/import", { repoUrl }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["admin", "skills"] });
+      toast({
+        title: `Importadas ${res.imported} skills`,
+        description: `${res.skipped} saltadas (ya existían)${res.errors.length ? ` · ${res.errors.length} errores` : ""}`,
+        variant: res.errors.length ? "destructive" : "default",
+      });
+    },
+    onError: () => {
+      toast({ title: "Error al importar skills", variant: "destructive" });
+    },
+  });
+}
