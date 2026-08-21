@@ -607,7 +607,7 @@ async execute(
         // el tmpfs noexec (esbuild, sharp, etc. -> spawnSync EACCES), es un
         // problema AMBIENTAL del sandbox, no del código. No bloqueamos la tarea.
         if (/EACCES|spawnSync|Permission denied|cannot execute|ERR_DLOPEN/i.test(installOut)) {
-          logger("build_validate_install_env_native", { buildDir });
+          logger("build_validate_install_env_native", { buildDir, detail: installOut.slice(-1500) });
           return { ok: true, output: installOut.slice(-2000) };
         }
 
