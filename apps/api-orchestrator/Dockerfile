@@ -15,7 +15,8 @@ RUN pnpm --filter @inverai/api-orchestrator build
 FROM node:20-alpine AS runner
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9 --activate && \
-    addgroup -S inverai && adduser -S inverai -G inverai
+    addgroup -S inverai && adduser -S inverai -G inverai && \
+    apk add --no-cache git ca-certificates
 
 COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/packages /app/packages
