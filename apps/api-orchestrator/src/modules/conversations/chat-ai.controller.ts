@@ -261,6 +261,7 @@ export class ChatAIController {
     }
     const { adapter, keyId } = resolved;
 
+    let generatedTitle: string | undefined;
     if (existingMessageCount === 0) {
       try {
         const titleResult = await adapter.chat(
@@ -272,11 +273,12 @@ export class ChatAIController {
           id as CorrelationId,
         );
         if (titleResult.ok) {
-          const generatedTitle = titleResult.value.choices[0]?.message?.content?.trim().replace(/^["']|["']$/g, "");
-          if (generatedTitle && generatedTitle.length > 0) {
+          const t = titleResult.value.choices[0]?.message?.content?.trim().replace(/^["']|["']$/g, "");
+          if (t && t.length > 0) {
+            generatedTitle = t.slice(0, 60);
             await this.prisma.conversation.update({
               where: { id },
-              data: { title: generatedTitle.slice(0, 60) },
+              data: { title: generatedTitle },
             });
           }
         }
@@ -330,7 +332,7 @@ export class ChatAIController {
         data: { conversationId: id, role: "assistant", content: aiContent },
       });
 
-      return { userMessage: userMsg, assistantMessage: aiMsg, model: activeModel, usage };
+      return { userMessage: userMsg, assistantMessage: aiMsg, model: activeModel, usage, generatedTitle };
     } catch (err: unknown) {
       return { error: `Error: ${err instanceof Error ? err.message : String(err)}`, userMessage: userMsg };
     }
