@@ -107,6 +107,89 @@ async function main() {
   });
   console.log("  Skills: 1");
 
+  // Skills de QA integradas de base (adaptadas a auditoría de código/repo,
+  // que es lo que la plataforma puede ejecutar con la opción "Revisar código").
+  const qaSkills = [
+    {
+      id: "seed-qa-security",
+      name: "qa-security",
+      description: "Auditoría de seguridad en el código: secretos expuestos, inyección, headers, CORS, autenticación y buenas prácticas OWASP. Devuelve puntuación de riesgo.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["read_file", "search_code"],
+      permissions: ["file:read"],
+    },
+    {
+      id: "seed-qa-accessibility",
+      name: "qa-accessibility",
+      description: "Auditoría de accesibilidad en el código: contraste, labels, ARIA, navegación por teclado y lectores de pantalla, conforme a WCAG 2.1 AA.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["read_file", "search_code"],
+      permissions: ["file:read"],
+    },
+    {
+      id: "seed-qa-performance",
+      name: "qa-performance",
+      description: "Auditoría de rendimiento del código: LCP, FCP, CLS, TTFB, peso de página, requests y optimizaciones de carga.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["read_file", "search_code"],
+      permissions: ["file:read"],
+    },
+    {
+      id: "seed-qa-form-testing",
+      name: "qa-form-testing",
+      description: "Testing de formularios: validación, edge cases, estados vacíos, inyecciones y límites.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["read_file", "search_code"],
+      permissions: ["file:read"],
+    },
+    {
+      id: "seed-qa-e2e",
+      name: "qa-e2e",
+      description: "Auditoría end-to-end del proyecto: mapeo de rutas, revisión de flujos, formularios y generación de reporte final.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["read_file", "search_code"],
+      permissions: ["file:read"],
+    },
+    {
+      id: "seed-report-generator",
+      name: "report-generator",
+      description: "Genera un reporte profesional de QA en markdown con resumen ejecutivo, hallazgos, métricas, evidencias y conclusiones.",
+      source: "agente-qa",
+      sourceUrl: "https://forgejo.invering.com/INVERING/Agente-QA",
+      tools: ["write_file"],
+      permissions: ["file:write"],
+    },
+  ];
+
+  for (const s of qaSkills) {
+    await prisma.skill.upsert({
+      where: { id: s.id },
+      update: {},
+      create: {
+        id: s.id,
+        organizationId: org.id,
+        name: s.name,
+        description: s.description,
+        version: 1,
+        source: s.source,
+        sourceUrl: s.sourceUrl,
+        sourceCommit: "integrated",
+        status: "approved",
+        tools: s.tools,
+        permissions: s.permissions,
+        createdBy: admin!.id,
+        reviewedBy: revisor!.id,
+        approvedBy: admin!.id,
+      },
+    });
+  }
+  console.log("  Skills: QA integradas");
+
   const provider = await prisma.provider.upsert({
     where: { id: "seed-openrouter" },
     update: {},

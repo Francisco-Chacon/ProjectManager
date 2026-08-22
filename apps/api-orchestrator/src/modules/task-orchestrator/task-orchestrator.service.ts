@@ -159,13 +159,23 @@ export class TaskOrchestratorService {
   private async loadTaskSkills(
     orgId: string,
     selectedSkillIds: string[] | undefined,
+    isAuditTask?: boolean,
   ): Promise<AgentSkill[]> {
-    if (!selectedSkillIds || selectedSkillIds.length === 0) return [];
+    // Si no hay skills seleccionadas pero es una tarea de auditoría, cargar las
+    // skills de QA integradas por defecto.
+    const ids =
+      selectedSkillIds && selectedSkillIds.length > 0
+        ? selectedSkillIds
+        : isAuditTask
+          ? ["seed-qa-security", "seed-qa-accessibility", "seed-qa-performance", "seed-qa-form-testing", "seed-qa-e2e", "seed-report-generator"]
+          : [];
+
+    if (ids.length === 0) return [];
 
     const skills = await this.prisma.skill.findMany({
       where: {
         organizationId: orgId,
-        id: { in: selectedSkillIds },
+        id: { in: ids },
         status: "approved",
       },
     });
@@ -504,7 +514,7 @@ export class TaskOrchestratorService {
 
       const providerEnv = await this.loadProviderEnv(task.organizationId);
       const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
-      const taskSkills = await this.loadTaskSkills(task.organizationId, taskSkillIds);
+      const taskSkills = await this.loadTaskSkills(task.organizationId, taskSkillIds, task.type === "audit");
       const taskConfigRaw = (task.config ?? {}) as Record<string, unknown>;
       const generatePlan = taskConfigRaw["generatePlan"] !== false;
 
