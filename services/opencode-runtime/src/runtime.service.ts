@@ -68,6 +68,7 @@ export function buildImplementationPrompt(
   description: string,
   skills?: Array<{ name?: string; description?: string }>,
   taskType?: "maintenance" | "scaffolding" | "audit",
+  plan?: string,
 ): string {
   const skillSection = skills && skills.length > 0
     ? [
@@ -157,6 +158,14 @@ export function buildImplementationPrompt(
     skillSection,
     "",
     ...buildTypeRules(taskType),
+    plan ? [
+      "",
+      "## PLAN DE IMPLEMENTACIÓN (generado previamente)",
+      "Seguí este plan para implementar. Es la hoja de ruta acordada, no lo ignores:",
+      "",
+      plan,
+      "",
+    ] : [],
     "",
     "REQUERIMIENTO (implementalo completo, tal cual):",
     description || "Implementar la tarea descrita en este repositorio",
@@ -632,12 +641,28 @@ async execute(
         logger("repo_cloned", { branch });
       }
 
+      // PASO 1 — Planificación: opencode genera un plan de implementación sin
+      // tocar el código. El plan se inyecta después como contexto de ejecución.
+      const plan = await this.generatePlan(
+        sandboxId,
+        workspacePath,
+        branch,
+        description,
+        primaryModel,
+        modelProvider,
+        taskSkills,
+        taskType,
+        timeoutMs,
+        correlationId as CorrelationId,
+        logger,
+      );
+
       const opencodeArgs = [
         "run",
         "--format", "json",
         "--auto",
         "--dir", workspacePath,
-        buildImplementationPrompt(description, taskSkills, taskType),
+        buildImplementationPrompt(description, taskSkills, taskType, plan),
       ];
 
       const modelCandidates = modelProvider === "openrouter"
@@ -825,6 +850,73 @@ async execute(
       costInCents: task.costInCents ?? 0,
       model: task.model,
     };
+  }
+
+  private async generatePlan(
+    sandboxId: string,
+    workspacePath: string,
+    branch: string,
+    description: string,
+    primaryModel: string,
+    modelProvider: string,
+    taskSkills: Array<{ name?: string; description?: string }>,
+    taskType: "maintenance" | "scaffolding" | "audit" | undefined,
+    timeoutMs: number,
+    correlationId: CorrelationId,
+    logger: (msg: string, data?: Record<string, unknown>) => void,
+  ): Promise<string | undefined> {
+    // Solo se genera plan en tareas de desarrollo (modificación/proyecto nuevo).
+    // En auditoría no hace falta un plan de implementación.
+    if (taskType === "audit") return undefined;
+
+    const planPrompt = [
+      "Eres un planificador senior. Analizá el repositorio y generá un PLAN DE IMPLEMENTACIÓN claro y paso a paso para cumplir este requerimiento.",
+      "",
+      "NO modifiques ni escribas archivos. Solo producí un plan.",
+      "El plan debe incluir: archivos a tocar, qué cambiar en cada uno, y el orden.",
+      "Sé concreto y accionable. No inventes archivos que no existan.",
+      "",
+      "REQUERIMIENTO:",
+      description || "Sin descripción",
+    ].join("\n");
+
+    const planArgs = [
+      "run", "--format", "json", "--auto", "--dir", workspacePath,
+      planPrompt,
+    ];
+    const routedModel = routeModelByProvider(primaryModel, modelProvider);
+    const finalArgs = [...planArgs.slice(0, 4), "--model", routedModel, ...planArgs.slice(4)];
+
+    try {
+      const execResult = await this.sandboxManager.executeCommand(
+        sandboxId, "opencode", finalArgs, workspacePath,
+        Math.min(timeoutMs, 120_000), correlationId,
+      );
+      if (execResult.ok && execResult.value.exitCode === 0) {
+        const plan = this.extractPlanText(execResult.value.stdout);
+        logger("plan_generated", { planLength: plan?.length ?? 0 });
+        return plan;
+      }
+      logger("plan_failed", {
+        ok: execResult.ok,
+        exitCode: execResult.ok ? execResult.value.exitCode : -1,
+      });
+    } catch (err) {
+      logger("plan_error", { error: err instanceof Error ? err.message : String(err) });
+    }
+    return undefined;
+  }
+
+  private extractPlanText(stdout: string): string | undefined {
+    if (!stdout) return undefined;
+    try {
+      const parsed = JSON.parse(stdout);
+      const content = parsed?.choices?.[0]?.message?.content;
+      if (typeof content === "string" && content.trim()) return content.trim();
+    } catch {
+      // stdout no es JSON plano — usarlo directo
+    }
+    return stdout.trim().slice(0, 4000) || undefined;
   }
 
   private async validateBuild(
