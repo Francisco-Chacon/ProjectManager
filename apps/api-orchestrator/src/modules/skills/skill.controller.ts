@@ -27,10 +27,36 @@ export class SkillController {
   async findAll(
     @CurrentUser("organizationId") orgId: string,
     @Query("status") status?: string,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string,
   ) {
-    return this.prisma.skill.findMany({
-      where: { organizationId: orgId, ...(status ? { status } : {}) },
-    });
+    const currentPage = page ? Math.max(1, parseInt(page, 10)) : 1;
+    const pageSize = limit ? Math.min(100, Math.max(1, parseInt(limit, 10))) : 20;
+    const where: Prisma.SkillWhereInput = {
+      organizationId: orgId,
+      ...(status ? { status } : {}),
+      ...(search
+        ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }] }
+        : {}),
+    };
+
+    const [data, total] = await Promise.all([
+      this.prisma.skill.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (currentPage - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.skill.count({ where }),
+    ]);
+
+    return {
+      data,
+      total,
+      page: currentPage,
+      totalPages: Math.ceil(total / pageSize),
+    };
   }
 
   @Post()
