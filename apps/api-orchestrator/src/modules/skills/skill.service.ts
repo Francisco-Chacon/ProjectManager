@@ -27,7 +27,12 @@ export class SkillService {
       // Clonar shallow para rapidez
       execSync(`git clone --depth=1 ${repoUrl} ${cloneDir}`, { stdio: "pipe" });
 
-      const skillsDir = join(cloneDir, "skills");
+      // Buscar carpeta skills en la raíz o en subdirectorios (ej: qa-glass/skills)
+      let skillsDir = join(cloneDir, "skills");
+      if (!existsSync(skillsDir)) {
+        const found = await this.findSkillsDir(cloneDir);
+        if (found) skillsDir = found;
+      }
       if (!existsSync(skillsDir)) {
         return { imported: 0, skipped: 0, errors: ["El repo no tiene carpeta 'skills'"] };
       }
@@ -223,5 +228,29 @@ export class SkillService {
       where: { id },
       data: { status: "archived" },
     });
+  }
+
+  private async findSkillsDir(root: string): Promise<string | null> {
+    const { readdirSync } = await import("node:fs");
+    let queue = [root];
+    // Limitar profundidad a 3 niveles para no recorrer todo el repo.
+    for (let depth = 0; depth < 3 && queue.length > 0; depth++) {
+      const next: string[] = [];
+      for (const dir of queue) {
+        const skills = join(dir, "skills");
+        if (existsSync(skills)) return skills;
+        let entries: string[];
+        try {
+          entries = readdirSync(dir, { withFileTypes: true })
+            .filter((e) => e.isDirectory() && !e.name.startsWith(".") && e.name !== "node_modules")
+            .map((e) => join(dir, e.name));
+        } catch {
+          entries = [];
+        }
+        next.push(...entries);
+      }
+      queue = next;
+    }
+    return null;
   }
 }
