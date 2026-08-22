@@ -912,13 +912,33 @@ async execute(
 
   private extractPlanText(stdout: string): string | undefined {
     if (!stdout) return undefined;
-    try {
-      const parsed = JSON.parse(stdout);
-      const content = parsed?.choices?.[0]?.message?.content;
-      if (typeof content === "string" && content.trim()) return content.trim();
-    } catch {
-      // stdout no es JSON plano — usarlo directo
+    let collected: string | undefined;
+
+    // opencode en --format json emite varias líneas JSON (eventos). Parseamos
+    // por línea y buscamos el contenido de texto de la respuesta del modelo.
+    for (const line of stdout.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const event = JSON.parse(trimmed);
+        // Evento de texto con contenido del modelo
+        const part = event?.part;
+        if (part && typeof part.text === "string") {
+          collected = (collected ? collected + "\n" : "") + part.text;
+          continue;
+        }
+        // Algunas respuestas vienen en choices[0].message.content
+        const content = event?.choices?.[0]?.message?.content;
+        if (typeof content === "string" && content.trim()) {
+          collected = content;
+          continue;
+        }
+      } catch {
+        // línea no-JSON: ignorar
+      }
     }
+    if (collected && collected.trim()) return collected.trim().slice(0, 4000);
+    // Fallback: si nada se parseó, usar el output crudo acotado
     return stdout.trim().slice(0, 4000) || undefined;
   }
 
