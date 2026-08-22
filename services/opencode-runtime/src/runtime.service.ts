@@ -227,6 +227,20 @@ const AUDIT_RULES = [
   "- Recomendaciones concretas",
   "",
   "Si no encontrás problemas relevantes, indicá explícitamente que no fueron encontrados.",
+  "",
+  "VEREDICTO OBLIGATORIO (al final del reporte, en la última línea, con este formato exacto):",
+  "VEREDICTO: APROBADO",
+  "   o",
+  "VEREDICTO: CON_OBSERVACIONES",
+  "   o",
+  "VEREDICTO: NO_CUMPLE",
+  "",
+  "Reglas del veredicto:",
+  "- APROBADO si el código cumple el requerimiento y no hay hallazgos que bloqueen.",
+  "- CON_OBSERVACIONES si cumple pero hay mejoras o hallazgos medios/bajos.",
+  "- NO_CUMPLE si hay hallazgos críticos, faltan partes del requerimiento, o el código no funciona.",
+  "",
+  "La última línea del reporte DEBE ser únicamente: VEREDICTO: <VALOR> (sin texto adicional después).",
 ];
 
 const MAINTENANCE_RULES = [
