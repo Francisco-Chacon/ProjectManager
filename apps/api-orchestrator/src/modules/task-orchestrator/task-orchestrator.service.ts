@@ -215,6 +215,17 @@ export class TaskOrchestratorService {
     return parts.join("\n\n");
   }
 
+  private buildDescription(task: {
+    config?: unknown;
+    requirement?: { title?: string; description?: string; scope?: string | null; acceptanceCriteria?: unknown; priority?: string | null; impact?: string | null } | null;
+  }): string {
+    const configDesc = (task.config as Record<string, unknown> | null | undefined)?.["description"];
+    if (typeof configDesc === "string" && configDesc.trim()) {
+      return configDesc;
+    }
+    return this.buildRequirementPrompt(task);
+  }
+
   private buildTaskTitle(
     task: { requirement?: { title?: string | null } | null },
     fallback: string,
@@ -479,7 +490,7 @@ export class TaskOrchestratorService {
         throw new Error(`Runtime ${runtimeName} not registered`);
       }
 
-      const description = this.buildRequirementPrompt(task);
+      const description = this.buildDescription(task);
 
       const cloneResult = await gh.cloneRepository(
         owner,
@@ -751,6 +762,64 @@ export class TaskOrchestratorService {
       });
 
       await this.transition(task.id, task.organizationId, "success");
+
+      // Etapa 3 — Corrección automática: si esta tarea es una auditoría que NO
+      // cumple, re-lanzar el agente dev con el feedback del QA, con límite de
+      // iteraciones para evitar loops infinitos.
+      if (isAudit && this.taskQueue) {
+        try {
+          const taskConfig = (task.config ?? {}) as Record<string, unknown>;
+          const auditOriginTaskId = taskConfig["auditOriginTaskId"] as string | undefined;
+          const auditCorrectionCount = Number(taskConfig["auditCorrectionCount"] ?? 0);
+          const auditTargetBranch = taskConfig["auditTargetBranch"] as string | undefined;
+          const maxCorrections = 2;
+
+          const verdictMatch = result.summary?.match(/VEREDICTO:\s*(APROBADO|CON_OBSERVACIONES|NO_CUMPLE)/i);
+          const verdict = verdictMatch?.[1]?.toUpperCase() ?? "CON_OBSERVACIONES";
+
+          // Solo re-lanzar si no cumplió y no superamos el límite de correcciones.
+          if (
+            (verdict === "NO_CUMPLE" || verdict === "CON_OBSERVACIONES") &&
+            auditCorrectionCount < maxCorrections &&
+            auditTargetBranch
+          ) {
+            const feedback = `El agente de QA detectó que la implementación no cumple el requerimiento.\n\nVEREDICTO: ${verdict}\n\nReporte del QA:\n${result.summary}\n\nCorregí los problemas señalados en el reporte sobre la rama actual y vuelve a implementar SOLO lo que falta. No cambies lo que ya funciona.`;
+
+            const correctionTask = await this.prisma.task.create({
+              data: {
+                organizationId: task.organizationId,
+                projectId: task.projectId,
+                repositoryId: task.repositoryId,
+                requirementId: task.requirementId ?? null,
+                type: "maintenance",
+                status: "queued",
+                config: {
+                  description: feedback,
+                  model: (taskConfig["model"] as string) ?? undefined,
+                  provider: (taskConfig["provider"] as string) ?? undefined,
+                  skillIds: (taskConfig["skillIds"] as string[]) ?? [],
+                  auditOriginTaskId,
+                  auditCorrectionCount: auditCorrectionCount + 1,
+                  auditCorrectionOf: task.id,
+                } as unknown as Prisma.InputJsonValue,
+                limits: {} as unknown as Prisma.InputJsonValue,
+                correlationId: `task-${Date.now()}-fix`,
+                createdBy: task.createdBy ?? null,
+                sourceBranch: auditTargetBranch,
+                targetBranch: task.targetBranch ?? task.sourceBranch ?? null,
+              },
+            });
+            await this.taskQueue.add("execute", { taskId: correctionTask.id });
+            this.logger.log(
+              `QA veredicto ${verdict} -> corrección ${correctionTask.id} encolada (intento ${auditCorrectionCount + 1}/${maxCorrections})`,
+            );
+          }
+        } catch (err) {
+          this.logger.warn(
+            `No se pudo encolar corrección QA: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
 
       if (commitSha && this.graphifyQueue) {
         this.graphifyQueue.add("graphify-analysis", {
