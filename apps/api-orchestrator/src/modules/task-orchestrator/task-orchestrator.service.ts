@@ -505,7 +505,7 @@ export class TaskOrchestratorService {
         sessionId: runId as any,
         userId: "agent" as any,
         description,
-        taskType: task.type === "scaffolding" ? "scaffolding" : "maintenance",
+        taskType: task.type === "scaffolding" ? "scaffolding" : task.type === "audit" ? "audit" : "maintenance",
         requirementId: task.requirementId ?? undefined,
         skills: taskSkills,
         dataClassification: DataClassification.Internal,
@@ -666,60 +666,70 @@ export class TaskOrchestratorService {
           error: t.errorMessage ?? undefined,
         }));
 
-      const prBody = buildPRBody({
-        requirementRef: task.requirementId ?? owner,
-        objective: task.requirement?.title || this.buildTaskTitle(task, result.summary),
-        agentSummary: result.summary || undefined,
-        plan: result.summary
-          ? `Automated execution via ${runtimeName}`
-          : "No plan available",
-        files: fileChanges,
-        testResults,
-        risks: [],
-        warnings: result.warnings ?? [],
-        validationSteps: [
-          "Review changed files for correctness",
-          "Run tests locally if applicable",
-          "Verify no sensitive information is exposed",
-        ],
-        model: modelOverride || AI_DEFAULTS.chat,
-        skills: [],
-        tools: (result.toolExecutions ?? []).map((t) => t.toolName),
-        evidence: [],
-        incomplete: [],
-      });
+      const isAudit = task.type === "audit";
 
-      const prResult = await gh.createPullRequest(
-        owner,
-        repoName,
-        {
-          title: `[InverAI] ${this.buildTaskTitle(task, result.summary)}`,
-          body: prBody,
-          sourceBranch: branch,
-          targetBranch: task.sourceBranch ?? defaultBranch,
-          draft: true,
-        },
-        correlationId as any,
-      );
+      let prUrl: string | null = null;
+      let prNumber: number | null = null;
 
-      if (!prResult.ok) {
-        throw new Error(`PR creation failed: ${prResult.error.message}`);
+      if (!isAudit) {
+        const prBody = buildPRBody({
+          requirementRef: task.requirementId ?? owner,
+          objective: task.requirement?.title || this.buildTaskTitle(task, result.summary),
+          agentSummary: result.summary || undefined,
+          plan: result.summary
+            ? `Automated execution via ${runtimeName}`
+            : "No plan available",
+          files: fileChanges,
+          testResults,
+          risks: [],
+          warnings: result.warnings ?? [],
+          validationSteps: [
+            "Review changed files for correctness",
+            "Run tests locally if applicable",
+            "Verify no sensitive information is exposed",
+          ],
+          model: modelOverride || AI_DEFAULTS.chat,
+          skills: [],
+          tools: (result.toolExecutions ?? []).map((t) => t.toolName),
+          evidence: [],
+          incomplete: [],
+        });
+
+        const prResult = await gh.createPullRequest(
+          owner,
+          repoName,
+          {
+            title: `[InverAI] ${this.buildTaskTitle(task, result.summary)}`,
+            body: prBody,
+            sourceBranch: branch,
+            targetBranch: task.sourceBranch ?? defaultBranch,
+            draft: true,
+          },
+          correlationId as any,
+        );
+
+        if (!prResult.ok) {
+          throw new Error(`PR creation failed: ${prResult.error.message}`);
+        }
+
+        prUrl = prResult.value.htmlUrl;
+        prNumber = prResult.value.number;
+
+        await this.prisma.pullRequest.create({
+          data: {
+            taskId,
+            repositoryId: task.repositoryId,
+            githubPrNumber: prResult.value.number,
+            title: prResult.value.title,
+            body: prResult.value.body,
+            branch,
+            baseBranch: task.sourceBranch ?? defaultBranch,
+            files: result.fileOperations.map((f) => f.path) as unknown as Prisma.InputJsonValue,
+            status: "open",
+            url: prResult.value.htmlUrl,
+          },
+        });
       }
-
-      await this.prisma.pullRequest.create({
-        data: {
-          taskId,
-          repositoryId: task.repositoryId,
-          githubPrNumber: prResult.value.number,
-          title: prResult.value.title,
-          body: prResult.value.body,
-          branch,
-          baseBranch: task.sourceBranch ?? defaultBranch,
-          files: result.fileOperations.map((f) => f.path) as unknown as Prisma.InputJsonValue,
-          status: "open",
-          url: prResult.value.htmlUrl,
-        },
-      });
 
       await this.prisma.agentRun.update({
         where: { id: agentRun.id },
@@ -729,9 +739,10 @@ export class TaskOrchestratorService {
           totalTokens: result.totalTokensUsed,
           cost: result.totalCostInCents as unknown as Prisma.Decimal,
           artifacts: {
-            prUrl: prResult.value.htmlUrl,
-            prNumber: prResult.value.number,
+            prUrl,
+            prNumber,
             summary: result.summary,
+            report: isAudit ? result.summary : undefined,
             fileOperations: result.fileOperations,
             durationMs: result.durationMs,
           } as unknown as Prisma.InputJsonValue,
@@ -758,7 +769,7 @@ export class TaskOrchestratorService {
           userId: task.createdBy,
           type: "task.completed",
           title: "Tarea completada",
-          body: `PR listo: ${prResult.value.htmlUrl}`,
+          body: prUrl ? `PR listo: ${prUrl}` : "Auditoría completada",
           resourceType: "task",
           resourceId: task.id,
         });
@@ -769,7 +780,7 @@ export class TaskOrchestratorService {
         runId,
         status: "success",
         data: {
-          prUrl: prResult.value.htmlUrl,
+          prUrl: prUrl ?? undefined,
           branch,
           summary: result.summary,
         },

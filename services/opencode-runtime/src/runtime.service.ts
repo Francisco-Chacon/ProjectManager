@@ -75,7 +75,7 @@ export function routeModelByProvider(model: string, provider?: string): string {
 export function buildImplementationPrompt(
   description: string,
   skills?: Array<{ name?: string; description?: string }>,
-  taskType?: "maintenance" | "scaffolding",
+  taskType?: "maintenance" | "scaffolding" | "audit",
 ): string {
   const skillSection = skills && skills.length > 0
     ? [
@@ -88,8 +88,18 @@ export function buildImplementationPrompt(
 
   const isMaintenance = taskType === "maintenance";
 
-  const typeRules = isMaintenance
+  const typeRules = taskType === "audit"
     ? [
+        "## MODO: AUDITORÍA DE CÓDIGO (SOLO LECTURA — NO MODIFICAR)",
+        "1. Tu trabajo es REVISAR y AUDITAR el código del repositorio, NO modificarlo.",
+        "2. Explorá el repositorio: `ls -la`, `find`, leé los archivos clave para entender la estructura y el código.",
+        "3. Analizá y reportá sobre: estructura del proyecto, claridad y mantenibilidad, seguridad (secretos expuestos, inyección, malas prácticas), buenas prácticas y patrones, duplicación de código, y errores o problemas potenciales.",
+        "4. NO escribas, modifiques, borres ni crees ningún archivo. NO hagas commit. Es una auditoría de solo lectura.",
+        "5. Al final, generá un REPORTE claro y estructurado en markdown con: resumen general, hallazgos organizados por severidad (crítico/medio/bajo), y recomendaciones concretas.",
+        "6. NO inventes hallazgos: solo reportá lo que realmente está en el código.",
+      ]
+    : isMaintenance
+      ? [
         "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE",
         "",
         "### FASE 1 — INSPECCIÓN OBLIGATORIA",
@@ -320,7 +330,7 @@ async execute(
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
       const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
-      const taskType = (context?.["taskType"] as "maintenance" | "scaffolding" | undefined);
+      const taskType = (context?.["taskType"] as "maintenance" | "scaffolding" | "audit" | undefined);
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],

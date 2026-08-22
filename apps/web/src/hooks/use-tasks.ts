@@ -22,6 +22,8 @@ export interface AgentRun {
   artifacts: Artifact[];
   errors: RunError[];
   error?: string;
+  summary?: string;
+  report?: string;
 }
 
 export interface ToolCall {
@@ -51,7 +53,7 @@ export interface Task {
   id: string;
   title: string;
   description?: string;
-  type: "maintenance" | "scaffolding";
+  type: "maintenance" | "scaffolding" | "audit";
   status: "queued" | "preparing" | "running" | "validating" | "delivering" | "success" | "failed" | "cancelled";
   requirementId?: string;
   requirementTitle?: string;
@@ -112,7 +114,7 @@ export function useCreateTask() {
     mutationFn: (data: {
       requirementId: string;
       repositoryId: string;
-      type: "maintenance" | "scaffolding";
+  type: "maintenance" | "scaffolding" | "audit";
       modelPreference?: string;
       plan?: string;
     }) => apiClient<Task>("/tasks", { method: "POST", body: data }),

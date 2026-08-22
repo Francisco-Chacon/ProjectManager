@@ -41,7 +41,7 @@ interface CreateTaskDialogProps {
     requirementId: string;
     projectId: string;
     repositoryId: string;
-    type: "maintenance" | "scaffolding";
+    type: "maintenance" | "scaffolding" | "audit";
     sourceBranch: string;
     targetBranch: string;
     config?: { description?: string; model?: string; provider?: string; skillIds?: string[] };
@@ -58,7 +58,7 @@ export function CreateTaskDialog({
   const [step, setStep] = useState(0);
   const [selectedReqId, setSelectedReqId] = useState<string>("");
   const [selectedRepoId, setSelectedRepoId] = useState<string>("");
-  const [taskType, setTaskType] = useState<"maintenance" | "scaffolding">("maintenance");
+  const [taskType, setTaskType] = useState<"maintenance" | "scaffolding" | "audit">("maintenance");
   const [plan, setPlan] = useState("");
   const [sourceBranch, setSourceBranch] = useState("");
   const [targetBranch, setTargetBranch] = useState("");
@@ -342,6 +342,15 @@ export function CreateTaskDialog({
                   <p className="font-medium text-sm">Proyecto nuevo</p>
                   <p className="text-xs text-muted-foreground mt-1">Genera desde cero</p>
                 </button>
+                <button
+                  className={`flex-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+                    taskType === "audit" ? "border-primary bg-primary/5" : ""
+                  }`}
+                  onClick={() => setTaskType("audit")}
+                >
+                  <p className="font-medium text-sm">Revisar código</p>
+                  <p className="text-xs text-muted-foreground mt-1">Audita y devuelve un reporte</p>
+                </button>
               </div>
 
               {(approvedSkills?.length ?? 0) > 0 && (
@@ -393,7 +402,7 @@ export function CreateTaskDialog({
                     <div>
                       <span className="text-xs text-muted-foreground">Tipo</span>
                       <Badge variant="outline" className="ml-1">
-                        {taskType === "maintenance" ? "Modificación" : "Proyecto nuevo"}
+                        {taskType === "maintenance" ? "Modificación" : taskType === "scaffolding" ? "Proyecto nuevo" : "Revisar código"}
                       </Badge>
                     </div>
                     <div>
@@ -448,7 +457,7 @@ export function CreateTaskDialog({
               <p className="text-xs text-muted-foreground">
                 Costo estimado:{" "}
                 <span className="font-medium">
-                  {taskType === "maintenance" ? "$0.05 - $0.50" : "$0.10 - $2.00"}
+                  {taskType === "maintenance" ? "$0.05 - $0.50" : taskType === "scaffolding" ? "$0.10 - $2.00" : "$0.05 - $0.50"}
                 </span>{" "}
                 (dependiendo del modelo y complejidad)
               </p>
