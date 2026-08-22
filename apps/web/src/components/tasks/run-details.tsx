@@ -5,8 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ChevronDown, ChevronRight, Cpu, Clock, DollarSign, Wrench, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, Cpu, Clock, DollarSign, Wrench, Zap, Download } from "lucide-react";
 import type { AgentRun } from "@/hooks/use-tasks";
+
+function downloadReport(report: string): void {
+  const blob = new Blob([report], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "reporte-auditoria.md";
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 interface RunDetailsProps {
   runs: AgentRun[];
@@ -214,6 +224,25 @@ function RunCard({ run }: { run: AgentRun }) {
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {run.report && (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-medium">Reporte de auditoría</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadReport(run.report!)}
+                >
+                  <Download className="mr-1 h-3.5 w-3.5" />
+                  Descargar (.md)
+                </Button>
+              </div>
+              <div className="max-h-64 overflow-y-auto rounded-md border bg-muted/30 p-3">
+                <pre className="whitespace-pre-wrap text-xs">{run.report}</pre>
               </div>
             </div>
           )}

@@ -132,9 +132,17 @@ export class TaskController {
   @Get(":id/runs")
   @ApiOperation({ summary: "Get agent runs for a task" })
   async getRuns(@Param("id") id: string) {
-    return this.prisma.agentRun.findMany({
+    const runs = await this.prisma.agentRun.findMany({
       where: { taskId: id },
       orderBy: { startedAt: "desc" },
+    });
+    return runs.map((r) => {
+      const artifacts = (r.artifacts ?? {}) as Record<string, unknown>;
+      return {
+        ...r,
+        report: typeof artifacts["report"] === "string" ? artifacts["report"] : undefined,
+        summary: typeof artifacts["summary"] === "string" ? artifacts["summary"] : undefined,
+      };
     });
   }
 
