@@ -289,6 +289,9 @@ export class AuthService {
   }
 
   private getDevSecret(): string {
+    if (process.env["NODE_ENV"] === "production") {
+      throw new Error("JWT_SECRET no configurado en producción");
+    }
     return "inverai-dev-secret-change-me";
   }
 
