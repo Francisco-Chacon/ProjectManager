@@ -577,6 +577,7 @@ async execute(
       const branch = (context?.["branch"] as string) ?? "main";
       const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
       const taskType = (context?.["taskType"] as "maintenance" | "scaffolding" | "audit" | undefined);
+      const generatePlan = context?.["generatePlan"] !== false;
 
       if (!primaryModel) {
         throw new Error("No model configured: la tarea no especificó un modelo de IA.");
@@ -652,6 +653,7 @@ async execute(
         modelProvider,
         taskSkills,
         taskType,
+        generatePlan,
         timeoutMs,
         correlationId as CorrelationId,
         logger,
@@ -861,13 +863,14 @@ async execute(
     modelProvider: string,
     taskSkills: Array<{ name?: string; description?: string }>,
     taskType: "maintenance" | "scaffolding" | "audit" | undefined,
+    generatePlan: boolean,
     timeoutMs: number,
     correlationId: CorrelationId,
     logger: (msg: string, data?: Record<string, unknown>) => void,
   ): Promise<string | undefined> {
-    // Solo se genera plan en tareas de desarrollo (modificación/proyecto nuevo).
-    // En auditoría no hace falta un plan de implementación.
-    if (taskType === "audit") return undefined;
+    // Solo se genera plan en tareas de desarrollo (modificación/proyecto nuevo)
+    // y si la tarea lo habilita explícitamente.
+    if (taskType === "audit" || !generatePlan) return undefined;
 
     const planPrompt = [
       "Eres un planificador senior. Analizá el repositorio y generá un PLAN DE IMPLEMENTACIÓN claro y paso a paso para cumplir este requerimiento.",
