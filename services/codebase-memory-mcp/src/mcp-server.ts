@@ -7,7 +7,8 @@ import type {
   MCPSymbol,
 } from "./mcp.types";
 
-const AUTHORIZED_WORKSPACE_PREFIX = "/tmp/codebase-memory/";
+const AUTHORIZED_WORKSPACE_PREFIX =
+  process.env["CODEBASE_MEMORY_WORKSPACE"] ?? "/tmp/codebase-memory/";
 
 export class CodebaseMCPService {
   private indices = new Map<string, CodebaseIndex>();
