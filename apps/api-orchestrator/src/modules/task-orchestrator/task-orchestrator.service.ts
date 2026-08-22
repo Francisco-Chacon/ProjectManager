@@ -849,7 +849,8 @@ export class TaskOrchestratorService {
       // Etapa 2 — Loop QA-Dev: tras una tarea de desarrollo (modificación o
       // proyecto nuevo), encolar una auditoría sobre la rama del PR para
       // validar si se cumplió el requerimiento. No se encadena si la propia
-      // tarea ya es una auditoría (evita loop infinito).
+      // tarea ya es una auditoría (evita loop infinito). Se propaga el contador
+      // de correcciones para no resetear el límite entre corrección y auditoría.
       if (
         !isAudit &&
         prUrl &&
@@ -857,6 +858,8 @@ export class TaskOrchestratorService {
         task.repositoryId
       ) {
         try {
+          const parentConfig = (task.config ?? {}) as Record<string, unknown>;
+          const inheritedCorrectionCount = Number(parentConfig["auditCorrectionCount"] ?? 0);
           const auditTask = await this.prisma.task.create({
             data: {
               organizationId: task.organizationId,
@@ -869,6 +872,7 @@ export class TaskOrchestratorService {
                 auditTargetBranch: branch,
                 auditPrUrl: prUrl,
                 auditOriginTaskId: task.id,
+                auditCorrectionCount: inheritedCorrectionCount,
               } as unknown as Prisma.InputJsonValue,
               limits: {} as unknown as Prisma.InputJsonValue,
               correlationId: `task-${Date.now()}-qa`,
