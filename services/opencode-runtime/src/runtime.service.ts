@@ -86,62 +86,7 @@ export function buildImplementationPrompt(
       ].join("\n")
     : "";
 
-  const isMaintenance = taskType === "maintenance";
-
-  const typeRules = taskType === "audit"
-    ? [
-        "## MODO: AUDITORÍA DE CÓDIGO (SOLO LECTURA — NO MODIFICAR)",
-        "1. Tu trabajo es REVISAR y AUDITAR el código del repositorio, NO modificarlo.",
-        "2. Explorá el repositorio: `ls -la`, `find`, leé los archivos clave para entender la estructura y el código.",
-        "3. Analizá y reportá sobre: estructura del proyecto, claridad y mantenibilidad, seguridad (secretos expuestos, inyección, malas prácticas), buenas prácticas y patrones, duplicación de código, y errores o problemas potenciales.",
-        "4. NO escribas, modifiques, borres ni crees ningún archivo. NO hagas commit. Es una auditoría de solo lectura.",
-        "5. Al final, generá un REPORTE claro y estructurado en markdown con: resumen general, hallazgos organizados por severidad (crítico/medio/bajo), y recomendaciones concretas.",
-        "6. NO inventes hallazgos: solo reportá lo que realmente está en el código.",
-      ]
-    : isMaintenance
-      ? [
-        "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE",
-        "",
-        "### FASE 1 — INSPECCIÓN OBLIGATORIA",
-        "1. ANTES de modificar cualquier archivo, explorá el repositorio con herramientas como `pwd`, `ls -la`, `find`, `git status` y lectura de archivos relevantes.",
-        "2. Identificá la arquitectura, framework, gestor de dependencias, convenciones de código y patrones existentes antes de implementar.",
-        "3. Buscá primero si la funcionalidad solicitada ya existe total o parcialmente. Reutilizá servicios, componentes, hooks, utilidades, estilos, DTOs, modelos, repositorios y configuraciones existentes.",
-        "4. Determiná internamente el conjunto MÍNIMO de archivos que necesitás modificar. No empieces a editar hasta haber entendido el flujo afectado.",
-        "",
-        "### FASE 2 — MODIFICACIÓN MÍNIMA",
-        "5. MODIFICÁ ÚNICAMENTE los archivos estrictamente necesarios para cumplir el requerimiento.",
-        "6. Está PROHIBIDO realizar refactors, limpiezas, renombrados, reorganizaciones o mejoras no solicitadas, incluso si considerás que mejorarían el código.",
-        "7. NO reformatees archivos completos ni cambies líneas no relacionadas con la tarea.",
-        "8. NO agregues archivos nuevos salvo que sean estrictamente necesarios para implementar el requerimiento.",
-        "9. NO dupliques funcionalidad. Si existe una implementación reutilizable, extendela o utilizala respetando el patrón actual.",
-        "10. NO cambies arquitectura, framework, librerías principales, estructura de carpetas ni patrones del proyecto salvo instrucción explícita.",
-        "11. NO actualices versiones de dependencias salvo que sea estrictamente necesario para el requerimiento.",
-        "12. NO modifiques lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, etc.) salvo que realmente cambien dependencias necesarias para la tarea.",
-        "13. NO modifiques archivos `.env`, secretos, credenciales, certificados, configuración de CI/CD, Docker, infraestructura o despliegue salvo que el requerimiento lo solicite explícitamente.",
-        "14. NO generes documentación, scripts auxiliares, mocks, ejemplos, archivos temporales ni configuraciones adicionales que no sean necesarias.",
-        "15. NO borres archivos existentes salvo que el requerimiento lo exija directamente.",
-        "",
-        "### FASE 3 — VALIDACIÓN",
-        "16. Después de implementar, ejecutá `git diff --check` y revisá `git diff` para asegurarte de que TODOS los cambios estén relacionados directamente con el requerimiento.",
-        "17. Ejecutá `git status --short` y verificá que no existan archivos modificados o nuevos accidentales.",
-        "18. Detectá el sistema de build existente y utilizá sus comandos reales. No asumas que el proyecto usa npm.",
-        "19. Si existen scripts o comandos de build, tests, typecheck o lint, ejecutá los relevantes para los archivos modificados.",
-        "20. Corregí todos los errores introducidos por tus cambios.",
-        "21. Si encontrás errores preexistentes no relacionados con la tarea, NO los corrijas salvo que bloqueen directamente la implementación. Identificalos como preexistentes en el resumen final.",
-        "22. Antes de terminar, revisá nuevamente el diff. Si existe cualquier cambio que no sea necesario para cumplir el requerimiento, revertí únicamente ese cambio.",
-        "",
-        "### CRITERIO DE FINALIZACIÓN",
-        "23. La tarea termina únicamente cuando el requerimiento está implementado, los cambios son mínimos, no existe funcionalidad duplicada y las validaciones aplicables pasan correctamente.",
-      ]
-    : [
-        "## MODO: PROYECTO NUEVO DESDE CERO",
-        "1. El repositorio puede estar vacío. Construí la estructura necesaria del proyecto desde cero.",
-        "2. Si existen archivos o una estructura previa, inspeccionalos antes de crear una arquitectura paralela.",
-        "3. Creá únicamente los archivos necesarios para implementar completamente el requerimiento.",
-        "4. Seguí exactamente la arquitectura, tecnologías y decisiones indicadas en el requerimiento.",
-        "5. No agregues funcionalidades, librerías, servicios ni infraestructura que no sean necesarias.",
-        "6. Todo el código debe quedar funcional, integrado y sin placeholders.",
-      ];
+  const typeRules = buildTypeRules(taskType);
 
   return [
     "Eres un agente de desarrollo senior. Implementá EXACTAMENTE la tarea descrita abajo, sin desviarte.",
@@ -161,6 +106,73 @@ export function buildImplementationPrompt(
     "REQUERIMIENTO (implementalo completo, tal cual):",
     description || "Implementar la tarea descrita en este repositorio",
   ].join("\n");
+}
+
+const AUDIT_RULES = [
+  "## MODO: AUDITORÍA DE CÓDIGO (SOLO LECTURA — NO MODIFICAR)",
+  "1. Tu trabajo es REVISAR y AUDITAR el código del repositorio, NO modificarlo.",
+  "2. Explorá el repositorio: `ls -la`, `find`, leé los archivos clave para entender la estructura y el código.",
+  "3. Analizá y reportá sobre: estructura del proyecto, claridad y mantenibilidad, seguridad (secretos expuestos, inyección, malas prácticas), buenas prácticas y patrones, duplicación de código, y errores o problemas potenciales.",
+  "4. NO escribas, modifiques, borres ni crees ningún archivo. NO hagas commit. Es una auditoría de solo lectura.",
+  "5. Al final, generá un REPORTE claro y estructurado en markdown con: resumen general, hallazgos organizados por severidad (crítico/medio/bajo), y recomendaciones concretas.",
+  "6. NO inventes hallazgos: solo reportá lo que realmente está en el código.",
+];
+
+const MAINTENANCE_RULES = [
+  "## MODO: MODIFICACIÓN DE PROYECTO EXISTENTE",
+  "",
+  "### FASE 1 — INSPECCIÓN OBLIGATORIA",
+  "1. ANTES de modificar cualquier archivo, explorá el repositorio con herramientas como `pwd`, `ls -la`, `find`, `git status` y lectura de archivos relevantes.",
+  "2. Identificá la arquitectura, framework, gestor de dependencias, convenciones de código y patrones existentes antes de implementar.",
+  "3. Buscá primero si la funcionalidad solicitada ya existe total o parcialmente. Reutilizá servicios, componentes, hooks, utilidades, estilos, DTOs, modelos, repositorios y configuraciones existentes.",
+  "4. Determiná internamente el conjunto MÍNIMO de archivos que necesitás modificar. No empieces a editar hasta haber entendido el flujo afectado.",
+  "",
+  "### FASE 2 — MODIFICACIÓN MÍNIMA",
+  "5. MODIFICÁ ÚNICAMENTE los archivos estrictamente necesarios para cumplir el requerimiento.",
+  "6. Está PROHIBIDO realizar refactors, limpiezas, renombrados, reorganizaciones o mejoras no solicitadas.",
+  "7. NO reformatees archivos completos ni cambies líneas no relacionadas con la tarea.",
+  "8. NO agregues archivos nuevos salvo que sean estrictamente necesarios para implementar el requerimiento.",
+  "9. NO dupliques funcionalidad. Si existe una implementación reutilizable, extendela o utilizala respetando el patrón actual.",
+  "10. NO cambies arquitectura, framework, librerías principales, estructura de carpetas ni patrones del proyecto salvo instrucción explícita.",
+  "11. NO actualices versiones de dependencias salvo que sea estrictamente necesario para el requerimiento.",
+  "12. NO modifiques lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, etc.) salvo que realmente cambien dependencias necesarias para la tarea.",
+  "13. NO modifiques archivos `.env`, secretos, credenciales, certificados, configuración de CI/CD, Docker, infraestructura o despliegue salvo que el requerimiento lo solicite explícitamente.",
+  "14. NO generes documentación, scripts auxiliares, mocks, ejemplos, archivos temporales ni configuraciones adicionales que no sean necesarias.",
+  "15. NO borres archivos existentes salvo que el requerimiento lo exija directamente.",
+  "",
+  "### FASE 3 — VALIDACIÓN",
+  "16. Después de implementar, ejecutá `git diff --check` y revisá `git diff` para asegurarte de que TODOS los cambios estén relacionados directamente con el requerimiento.",
+  "17. Ejecutá `git status --short` y verificá que no existan archivos modificados o nuevos accidentales.",
+  "18. Detectá el sistema de build existente y utilizá sus comandos reales. No asumas que el proyecto usa npm.",
+  "19. Si existen scripts o comandos de build, tests, typecheck o lint, ejecutá los relevantes para los archivos modificados.",
+  "20. Corregí todos los errores introducidos por tus cambios.",
+  "21. Si encontrás errores preexistentes no relacionados con la tarea, NO los corrijas salvo que bloqueen directamente la implementación. Identificalos como preexistentes en el resumen final.",
+  "22. Antes de terminar, revisá nuevamente el diff. Si existe cualquier cambio que no sea necesario para cumplir el requerimiento, revertí únicamente ese cambio.",
+  "",
+  "### CRITERIO DE FINALIZACIÓN",
+  "23. La tarea termina únicamente cuando el requerimiento está implementado, los cambios son mínimos, no existe funcionalidad duplicada y las validaciones aplicables pasan correctamente.",
+];
+
+const SCAFFOLDING_RULES = [
+  "## MODO: PROYECTO NUEVO DESDE CERO",
+  "1. El repositorio puede estar vacío. Construí la estructura necesaria del proyecto desde cero.",
+  "2. Si existen archivos o una estructura previa, inspeccionalos antes de crear una arquitectura paralela.",
+  "3. Creá únicamente los archivos necesarios para implementar completamente el requerimiento.",
+  "4. Seguí exactamente la arquitectura, tecnologías y decisiones indicadas en el requerimiento.",
+  "5. No agregues funcionalidades, librerías, servicios ni infraestructura que no sean necesarias.",
+  "6. Todo el código debe quedar funcional, integrado y sin placeholders.",
+];
+
+function buildTypeRules(taskType?: "maintenance" | "scaffolding" | "audit"): string[] {
+  switch (taskType) {
+    case "audit":
+      return AUDIT_RULES;
+    case "scaffolding":
+      return SCAFFOLDING_RULES;
+    case "maintenance":
+    default:
+      return MAINTENANCE_RULES;
+  }
 }
 
 export function extractUsageFromLine(line: string): { tokens: number; costInCents: number } | null {
