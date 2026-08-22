@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { ModelSelector } from "@/components/shared/model-selector";
 import { BranchCombobox } from "@/components/shared/branch-combobox";
+import { SearchInput } from "@/components/shared/search-input";
 import {
   Dialog,
   DialogContent,
@@ -65,6 +66,7 @@ export function CreateTaskDialog({
   const [selectedModel, setSelectedModel] = useState("");
   const [selectedProvider, setSelectedProvider] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [reqSearch, setReqSearch] = useState("");
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -76,6 +78,13 @@ export function CreateTaskDialog({
 
   const approvedReqs = requirements?.filter(
     (r) => r.status === "approved"
+  );
+  const filteredReqs = (approvedReqs ?? []).filter(
+    (r) =>
+      !reqSearch ||
+      r.title.toLowerCase().includes(reqSearch.toLowerCase()) ||
+      r.id.toLowerCase().includes(reqSearch.toLowerCase()) ||
+      (r.description ?? "").toLowerCase().includes(reqSearch.toLowerCase())
   );
   const activeRepos = repositories?.filter(
     (r) => r.status === "active"
@@ -143,15 +152,15 @@ export function CreateTaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Nueva tarea</DialogTitle>
           <DialogDescription>
             Configura los parámetros para ejecutar una nueva tarea de desarrollo
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2 py-2">
+        <div className="flex items-center gap-2 py-2 shrink-0">
           {STEPS.map((s, i) => (
             <div key={s.key} className="flex items-center gap-1">
               <div
@@ -172,10 +181,15 @@ export function CreateTaskDialog({
           ))}
         </div>
 
-        <div className="min-h-[200px]">
+        <div className="min-h-[200px] flex-1 overflow-y-auto pr-1">
           {step === 0 && (
             <div className="space-y-4">
               <Label>Selecciona un requerimiento aprobado</Label>
+              <SearchInput
+                placeholder="Buscar requerimientos..."
+                value={reqSearch}
+                onChange={setReqSearch}
+              />
               {reqsLoading ? (
                 <div className="space-y-2">
                   <Skeleton className="h-10 w-full" />
@@ -187,9 +201,15 @@ export function CreateTaskDialog({
                     No hay requerimientos aprobados disponibles.
                   </p>
                 </div>
+              ) : filteredReqs.length === 0 ? (
+                <div className="rounded-lg border-2 border-dashed p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No se encontraron requerimientos con ese criterio.
+                  </p>
+                </div>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {approvedReqs.map((req) => (
+                  {filteredReqs.map((req) => (
                     <button
                       key={req.id}
                       className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
@@ -465,7 +485,7 @@ export function CreateTaskDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t pt-3">
           <div className="flex items-center justify-between w-full">
             <Button
               variant="ghost"
