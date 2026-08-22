@@ -69,6 +69,7 @@ export class TaskOrchestratorService {
     @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
     @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
     @Optional() @InjectQueue("graphify-analysis") private readonly graphifyQueue?: Queue,
+    @Optional() @InjectQueue("task-execution") private readonly taskQueue?: Queue,
   ) {
     if (injectedGitHosting) {
       this.gitHostingAdapter = injectedGitHosting;
@@ -761,6 +762,46 @@ export class TaskOrchestratorService {
         }).catch((err: unknown) => {
           this.logger.warn(`No se pudo encolar graphify: ${err instanceof Error ? err.message : String(err)}`);
         });
+      }
+
+      // Etapa 2 — Loop QA-Dev: tras una tarea de desarrollo (modificación o
+      // proyecto nuevo), encolar una auditoría sobre la rama del PR para
+      // validar si se cumplió el requerimiento. No se encadena si la propia
+      // tarea ya es una auditoría (evita loop infinito).
+      if (
+        !isAudit &&
+        prUrl &&
+        this.taskQueue &&
+        task.repositoryId
+      ) {
+        try {
+          const auditTask = await this.prisma.task.create({
+            data: {
+              organizationId: task.organizationId,
+              projectId: task.projectId,
+              repositoryId: task.repositoryId,
+              requirementId: task.requirementId ?? null,
+              type: "audit",
+              status: "queued",
+              config: {
+                auditTargetBranch: branch,
+                auditPrUrl: prUrl,
+                auditOriginTaskId: task.id,
+              } as unknown as Prisma.InputJsonValue,
+              limits: {} as unknown as Prisma.InputJsonValue,
+              correlationId: `task-${Date.now()}-qa`,
+              createdBy: task.createdBy ?? null,
+              sourceBranch: branch,
+              targetBranch: task.sourceBranch ?? defaultBranch,
+            },
+          });
+          await this.taskQueue.add("execute", { taskId: auditTask.id });
+          this.logger.log(`QA audit ${auditTask.id} encolada para el PR ${prUrl} (tarea ${task.id})`);
+        } catch (err) {
+          this.logger.warn(
+            `No se pudo encolar auditoría QA: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }
 
       if (task.createdBy) {
