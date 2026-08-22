@@ -147,7 +147,7 @@ export function ModelSelector({
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onWheel={(e) => e.stopPropagation()}>
               <Command>
                 <CommandList>
                   {availableProviders.map((p) => (
@@ -193,7 +193,7 @@ export function ModelSelector({
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[340px] p-0" align="start">
+            <PopoverContent className="w-[340px] p-0" align="start" onWheel={(e) => e.stopPropagation()}>
               <Command>
                 <CommandInput placeholder="Buscar modelo..." />
                 <CommandList>
