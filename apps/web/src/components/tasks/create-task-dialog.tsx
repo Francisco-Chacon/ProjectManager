@@ -67,6 +67,7 @@ export function CreateTaskDialog({
   const [selectedProvider, setSelectedProvider] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [reqSearch, setReqSearch] = useState("");
+  const [generatePlan, setGeneratePlan] = useState(true);
 
   const { data: requirements, isLoading: reqsLoading } = useRequirements();
   const { data: repositories, isLoading: reposLoading } = useRepositories();
@@ -146,7 +147,7 @@ export function CreateTaskDialog({
       type: taskType,
       sourceBranch,
       targetBranch,
-      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider, skillIds: selectedSkills },
+      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider, skillIds: selectedSkills, generatePlan: taskType !== "audit" ? generatePlan : false },
     });
   };
 
@@ -372,6 +373,30 @@ export function CreateTaskDialog({
                   <p className="text-xs text-muted-foreground mt-1">Audita y devuelve un reporte</p>
                 </button>
               </div>
+
+              {taskType !== "audit" && (
+                <div className="rounded-lg border p-3 space-y-2">
+                  <label className="flex items-start justify-between gap-3 cursor-pointer">
+                    <div>
+                      <p className="text-sm font-medium">Generar plan de implementación</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        El agente primero analiza el código y arma un plan antes de implementar.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={generatePlan}
+                      onChange={(e) => setGeneratePlan(e.target.checked)}
+                      className="mt-1 h-4 w-4 accent-primary"
+                    />
+                  </label>
+                  <div className="text-xs text-muted-foreground space-y-1 border-t pt-2">
+                    <p>✓ <strong>Ventaja</strong>: mejor calidad en tareas complejas, el agente parte de una hoja de ruta.</p>
+                    <p>✗ <strong>Desventaja</strong>: usa más tokens y la tarea tarda más (una llamada extra al modelo).</p>
+                    <p className="text-muted-foreground/70">Para cambios chicos o rápidos, podés desactivarlo.</p>
+                  </div>
+                </div>
+              )}
 
               {(approvedSkills?.length ?? 0) > 0 && (
                 <div className="space-y-2">

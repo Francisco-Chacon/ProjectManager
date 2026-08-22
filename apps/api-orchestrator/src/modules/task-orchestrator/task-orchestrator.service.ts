@@ -505,6 +505,8 @@ export class TaskOrchestratorService {
       const providerEnv = await this.loadProviderEnv(task.organizationId);
       const sandboxLimits = await this.loadSandboxLimits(task.organizationId);
       const taskSkills = await this.loadTaskSkills(task.organizationId, taskSkillIds);
+      const taskConfigRaw = (task.config ?? {}) as Record<string, unknown>;
+      const generatePlan = taskConfigRaw["generatePlan"] !== false;
 
       const taskContext: TaskContext = {
         taskId: taskId as any,
@@ -529,6 +531,7 @@ export class TaskOrchestratorService {
         provider: taskProvider,
         repositoryUrl: cloneResult.value.cloneUrl,
         environmentVariables: providerEnv,
+        generatePlan,
       };
 
       const permissions: AgentPermissions = {
