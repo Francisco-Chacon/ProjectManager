@@ -8,12 +8,6 @@ const TASK_TTL_MS = 3_600_000;
 const HARD_TIMEOUT_CAP_SECONDS = 1800;
 const MAX_OPENCODE_ATTEMPTS = 3;
 const OPENCODE_RETRY_BASE_DELAY_MS = 2_000;
-const DEFAULT_FALLBACK_MODELS = [
-  "openai/gpt-oss-20b:free",
-  "google/gemma-4-26b-a4b-it:free",
-  "cohere/north-mini-code:free",
-  "z-ai/glm-5.2:free",
-];
 
 const TRANSIENT_ERROR_PATTERNS = [
   /unexpected server error/i,
@@ -38,10 +32,8 @@ export function sleep(ms: number): Promise<void> {
 
 export function resolveFallbackModels(): string[] {
   const configured = process.env["OPENCODE_FALLBACK_MODELS"];
-  if (configured) {
-    return configured.split(",").map((m) => m.trim()).filter(Boolean);
-  }
-  return DEFAULT_FALLBACK_MODELS;
+  if (!configured) return [];
+  return configured.split(",").map((m) => m.trim()).filter(Boolean);
 }
 
 export function toOpenRouterModel(model: string): string {
@@ -556,12 +548,19 @@ async execute(
       const orgId = (context?.["organizationId"] as string) ?? "";
       const projectId = (context?.["projectId"] as string) ?? "";
       const worktreeId = (context?.["worktreeId"] as string) ?? taskId;
-      const primaryModel = (context?.["model"] as string) ?? "openai/gpt-4o";
-      const modelProvider = (context?.["provider"] as string | undefined) ?? "openrouter";
+      const primaryModel = context?.["model"] as string | undefined;
+      const modelProvider = context?.["provider"] as string | undefined;
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
       const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
       const taskType = (context?.["taskType"] as "maintenance" | "scaffolding" | "audit" | undefined);
+
+      if (!primaryModel) {
+        throw new Error("No model configured: la tarea no especificó un modelo de IA.");
+      }
+      if (!modelProvider) {
+        throw new Error("No provider configured: la tarea no especificó un proveedor de IA.");
+      }
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],

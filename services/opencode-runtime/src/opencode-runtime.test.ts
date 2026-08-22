@@ -45,9 +45,9 @@ void describe("toOpenRouterModel", () => {
 });
 
 void describe("buildImplementationPrompt", () => {
-  void it("wraps the task with a directive to implement exactly without deviating", () => {
+  void it("wraps the task with the role and the requirement", () => {
     const prompt = buildImplementationPrompt("Construir un sistema de facturación");
-    assert.ok(prompt.includes("EXACTAMENTE"));
+    assert.ok(prompt.includes("## ROL"));
     assert.ok(prompt.includes("Construir un sistema de facturación"));
   });
 
@@ -122,12 +122,11 @@ void describe("routeModelByProvider", () => {
 });
 
 void describe("resolveFallbackModels", () => {
-  void it("returns default fallbacks when no env configured", () => {
+  void it("returns empty when no env configured", () => {
     const previous = process.env["OPENCODE_FALLBACK_MODELS"];
     delete process.env["OPENCODE_FALLBACK_MODELS"];
     const models = resolveFallbackModels();
-    assert.ok(models.length > 0);
-    assert.ok(models.includes("openai/gpt-oss-20b:free"));
+    assert.deepEqual(models, []);
     if (previous) process.env["OPENCODE_FALLBACK_MODELS"] = previous;
   });
 
