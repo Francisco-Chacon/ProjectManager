@@ -84,7 +84,7 @@ export function BranchCombobox({
             className="flex h-8 w-full rounded-md bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div className="max-h-48 overflow-y-auto p-1">
+        <div className="max-h-48 overflow-y-auto p-1" onWheel={(e) => e.stopPropagation()}>
           {filtered.length > 0 && (
             <div>
               {filtered.map((branch) => (
