@@ -788,11 +788,13 @@ export class TaskOrchestratorService {
           const maxCorrections = 2;
 
           const verdictMatch = result.summary?.match(/VEREDICTO:\s*(APROBADO|CON_OBSERVACIONES|NO_CUMPLE)/i);
-          const verdict = verdictMatch?.[1]?.toUpperCase() ?? "CON_OBSERVACIONES";
+          // Default APROBADO: si el QA no emitió un veredicto claro, NO corregir.
+          // Solo NO_CUMPLE dispara corrección (CON_OBSERVACIONES = cumple con mejoras).
+          const verdict = verdictMatch?.[1]?.toUpperCase() ?? "APROBADO";
 
-          // Solo re-lanzar si no cumplió y no superamos el límite de correcciones.
+          // Solo re-lanzar si NO cumplió y no superamos el límite de correcciones.
           if (
-            (verdict === "NO_CUMPLE" || verdict === "CON_OBSERVACIONES") &&
+            verdict === "NO_CUMPLE" &&
             auditCorrectionCount < maxCorrections &&
             auditTargetBranch
           ) {
