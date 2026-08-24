@@ -873,6 +873,8 @@ export class TaskOrchestratorService {
                 auditPrUrl: prUrl,
                 auditOriginTaskId: task.id,
                 auditCorrectionCount: inheritedCorrectionCount,
+                model: (parentConfig["model"] as string) ?? undefined,
+                provider: (parentConfig["provider"] as string) ?? undefined,
               } as unknown as Prisma.InputJsonValue,
               limits: {} as unknown as Prisma.InputJsonValue,
               correlationId: `task-${Date.now()}-qa`,
