@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Query, HttpCode, HttpStatus } from "@nestj
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { SettingsService } from "./settings.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Settings")
 @Controller("admin/settings")
@@ -9,6 +10,7 @@ export class SettingsController {
   constructor(private readonly service: SettingsService) {}
 
   @Get()
+  @Permissions("admin_settings:ver")
   @ApiOperation({ summary: "Get all settings for the organization" })
   async getAll(
     @CurrentUser("organizationId") orgId: string,
@@ -19,6 +21,7 @@ export class SettingsController {
 
   @Post()
   @HttpCode(HttpStatus.OK)
+  @Permissions("admin_settings:ver")
   @ApiOperation({ summary: "Update settings for a group" })
   async updateGroup(
     @CurrentUser("organizationId") orgId: string,
@@ -29,6 +32,7 @@ export class SettingsController {
 
   @Post("seed")
   @HttpCode(HttpStatus.OK)
+  @Permissions("admin_settings:ver")
   @ApiOperation({ summary: "Seed default settings for the organization" })
   async seedDefaults(@CurrentUser("organizationId") orgId: string) {
     await this.service.seedDefaults(orgId);
@@ -37,6 +41,7 @@ export class SettingsController {
 
   @Post("test-email")
   @HttpCode(HttpStatus.OK)
+  @Permissions("admin_settings:probar_email")
   @ApiOperation({ summary: "Send a test email using configured SMTP settings" })
   async testEmail(
     @CurrentUser("organizationId") orgId: string,

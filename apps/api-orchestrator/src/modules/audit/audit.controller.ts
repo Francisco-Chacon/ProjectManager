@@ -2,6 +2,7 @@ import { Controller, Get, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 
 @ApiTags("Audit")
 @Controller("audit")
@@ -9,6 +10,7 @@ export class AuditController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
+  @Permissions("admin_audit:ver")
   async findAll(@CurrentUser("organizationId") orgId: string) {
     return this.prisma.auditEvent.findMany({
       where: { organizationId: orgId },
@@ -18,6 +20,7 @@ export class AuditController {
   }
 
   @Get("events")
+  @Permissions("admin_audit:ver")
   async getEvents(
     @CurrentUser("organizationId") orgId: string,
     @Query("page") page?: string,
