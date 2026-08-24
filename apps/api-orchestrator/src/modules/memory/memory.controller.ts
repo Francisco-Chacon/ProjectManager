@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from "@nestj
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { MemoryService } from "./memory.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Permissions } from "../../common/decorators/permissions.decorator";
 import { CreateMemoryDto, UpdateMemoryDto } from "./dto/create-memory.dto";
 
 @ApiTags("Memory")
@@ -10,6 +11,7 @@ export class MemoryController {
   constructor(private readonly memoryService: MemoryService) {}
 
   @Post()
+  @Permissions("memory:crear")
   @ApiOperation({ summary: "Capture a new memory" })
   capture(
     @CurrentUser("organizationId") orgId: string,
@@ -20,6 +22,7 @@ export class MemoryController {
   }
 
   @Get()
+  @Permissions("memory:ver")
   @ApiOperation({ summary: "Retrieve memories with filters" })
   retrieve(
     @CurrentUser("organizationId") orgId: string,
@@ -41,6 +44,7 @@ export class MemoryController {
   }
 
   @Get(":id")
+  @Permissions("memory:ver")
   @ApiOperation({ summary: "Get a memory by ID" })
   findOne(
     @Param("id") id: string,
@@ -50,6 +54,7 @@ export class MemoryController {
   }
 
   @Patch(":id")
+  @Permissions("memory:editar")
   @ApiOperation({ summary: "Update a memory" })
   update(
     @Param("id") id: string,
@@ -60,6 +65,7 @@ export class MemoryController {
   }
 
   @Post(":id/archive")
+  @Permissions("memory:archivar")
   @ApiOperation({ summary: "Archive a memory" })
   archive(
     @Param("id") id: string,
@@ -69,6 +75,7 @@ export class MemoryController {
   }
 
   @Delete(":id")
+  @Permissions("memory:eliminar")
   @ApiOperation({ summary: "Delete a memory" })
   delete(
     @Param("id") id: string,
