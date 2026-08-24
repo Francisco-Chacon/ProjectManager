@@ -796,7 +796,9 @@ async execute(
         ok: true,
         taskId, runId,
         status: "completed",
-        summary: parsed.summary || description.slice(0, 200),
+        // Para auditoría, si no hay summary del agente, NO usar la instrucción
+        // como reporte. Para desarrollo, el fallback a la descripción es aceptable.
+        summary: parsed.summary || (taskType === "audit" ? "El agente de auditoría no generó un reporte de texto." : description.slice(0, 200)),
         fileOperations,
         toolExecutions: [],
         commitSha: undefined,
