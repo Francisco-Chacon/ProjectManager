@@ -877,6 +877,7 @@ export class TaskOrchestratorService {
                 auditCorrectionCount: inheritedCorrectionCount,
                 model: (parentConfig["model"] as string) ?? undefined,
                 provider: (parentConfig["provider"] as string) ?? undefined,
+                description: `Realizá una auditoría de QA del pull request ${prUrl} en la rama ${branch}.\n\nContexto del requerimiento original:\n${task.requirement?.title ?? ""}\n${task.requirement?.description ?? ""}\n\nVerificá que la implementación cumpla el requerimiento. Producí un REPORTE de auditoría con hallazgos y terminá con la última línea: VEREDICTO: APROBADO, CON_OBSERVACIONES o NO_CUMPLE.`,
               } as unknown as Prisma.InputJsonValue,
               limits: {} as unknown as Prisma.InputJsonValue,
               correlationId: `task-${Date.now()}-qa`,
