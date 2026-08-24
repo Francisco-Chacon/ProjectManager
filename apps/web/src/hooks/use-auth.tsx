@@ -129,6 +129,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     clearToken();
     queryClient.setQueryData(["auth", "me"], null);
+    // Cancelar queries activos (ej. polling de tareas) para que no se
+    // re-ejecuten con el token ya borrado y disparen 401 en consola.
+    queryClient.cancelQueries();
     queryClient.clear();
     router.push("/login");
   }, [queryClient, router]);
