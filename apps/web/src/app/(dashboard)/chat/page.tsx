@@ -334,15 +334,31 @@ export default function ChatPage() {
   });
 
   const handleOpenReqDialog = () => {
-    const lastAssistant = messages?.filter((m) => m.role === "assistant").pop();
+    const allMessages = messages ?? [];
+    const lastUserMsg = allMessages.filter((m) => m.role === "user").pop();
+    const lastAssistantMsg = allMessages.filter((m) => m.role === "assistant").pop();
+    const lastAssistant = lastAssistantMsg;
+
+    // Prioridad: la necesidad del usuario es la fuente principal de la descripción.
+    // La respuesta del asistente se agrega como contexto de análisis (si existe).
+    let description = "";
+    if (lastUserMsg?.content) {
+      description = lastUserMsg.content;
+    }
+    if (lastAssistant?.content) {
+      description = description
+        ? `${description}\n\n## Análisis del asistente\n${lastAssistant.content}`
+        : lastAssistant.content;
+    }
+
     if (lastAssistant) {
       const content = lastAssistant.content;
       const titleMatch = content.match(/(?:FASE|Título|titulo)[:*\s]+(.+?)(?:\*\*|\n|$)/i);
       setReqTitle(titleMatch?.[1]?.trim()?.replace(/\*+$/, "") || selectedConversation?.title || "");
-      setReqDesc(content);
+      setReqDesc(description);
     } else {
       setReqTitle(selectedConversation?.title || "");
-      setReqDesc("");
+      setReqDesc(description);
     }
     setReqPriority("medium");
     setReqCriteria("");

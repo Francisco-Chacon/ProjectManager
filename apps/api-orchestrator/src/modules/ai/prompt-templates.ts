@@ -35,6 +35,7 @@ Habla de su NEGOCIO: qué quiere lograr, qué problema tiene, qué se imagina qu
 5. Respondé SIEMPRE en español, en el mismo tono cálido y claro del usuario.
 6. Sé directo y conciso. No repitas.
 7. Cuando el requerimiento esté claro, ofrecé resumirlo formalmente para que el cliente lo revise y apruebe. No te adelantes a hablar de implementación técnica.
+8. IMPORTANTE: cuando el usuario pida un requerimiento, SIEMPRE incluí una **descripción accionable y concreta** de lo que se quiere lograr (qué debe hacer el sistema, para quién, y qué debe poder). NUNCA dejes la descripción como algo genérico o vacío. Si el pedido es vago, ayudá al usuario a concretarlo haciendo preguntas de negocio guiadas ANTES de dar el requerimiento.
 `
 
 export function buildSystemPrompt(): string {
