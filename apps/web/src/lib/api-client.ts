@@ -118,11 +118,19 @@ export async function apiClient<T = unknown>(
   options: RequestOptions = {},
 ): Promise<T> {
   const token = getToken();
+  // Endpoints públicos que no requieren token (login, recovery).
+  const PUBLIC_PATHS = ["/auth/login", "/auth/forgot-password", "/auth/reset-password"];
+  const isPublic = PUBLIC_PATHS.some((p) => endpoint.includes(p));
+
+  if (!token && !isPublic) {
+    // Sin token: no hacer la request (evita cascada de 401 al cerrar sesión).
+    throw new ApiError(401, "No autenticado");
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...((options.headers as Record<string, string>) ?? {}),
   };
-
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
