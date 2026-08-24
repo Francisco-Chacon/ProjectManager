@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Query, HttpCode, HttpStatus } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { SettingsService } from "./settings.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permissions } from "../../common/decorators/permissions.decorator";
@@ -42,6 +43,7 @@ export class SettingsController {
   @Post("test-email")
   @HttpCode(HttpStatus.OK)
   @Permissions("admin_settings:probar_email")
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: "Send a test email using configured SMTP settings" })
   async testEmail(
     @CurrentUser("organizationId") orgId: string,
