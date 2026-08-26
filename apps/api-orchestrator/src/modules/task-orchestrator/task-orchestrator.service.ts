@@ -589,6 +589,7 @@ export class TaskOrchestratorService {
       const polling = (async () => {
         let lastTokens = -1;
         let lastCost = -1;
+        let lastStepsSent = 0;
         const deadline = Date.now() + sandboxLimits.maxTimeoutSeconds * 1000 + 30_000;
         while (Date.now() < deadline) {
           await sleep(2000);
@@ -608,6 +609,23 @@ export class TaskOrchestratorService {
                 runId,
                 status: "running",
                 data: { totalTokens, costInCents },
+              });
+            }
+          }
+
+          // Streaming en vivo del progreso del agente (pasos, texto, tool-calls).
+          const statusResult = await runtime.getStatus(taskId as TaskId, runId as RunId, correlationId as CorrelationId)
+            .catch(() => ({ ok: false, error: undefined } as never));
+          if (statusResult && statusResult.ok) {
+            const steps = statusResult.value.stepLog ?? [];
+            if (steps.length > lastStepsSent) {
+              const newSteps = steps.slice(lastStepsSent);
+              lastStepsSent = steps.length;
+              this.eventService.emit({
+                taskId,
+                runId,
+                status: "running",
+                data: { steps: newSteps },
               });
             }
           }

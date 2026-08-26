@@ -2,12 +2,19 @@
 
 import { useEffect, useRef } from "react";
 
+export interface AgentStepLog {
+  t: number;
+  type: string;
+  content: string;
+}
+
 interface TaskStatusUpdate {
   taskId: string;
   status: string;
   data?: {
     totalTokens?: number;
     costInCents?: number;
+    steps?: AgentStepLog[];
     [key: string]: unknown;
   };
 }

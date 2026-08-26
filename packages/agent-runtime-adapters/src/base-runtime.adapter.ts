@@ -2,6 +2,7 @@ import type {
   AgentRuntimeConfig,
   AgentRuntimePort,
   AgentStatus,
+  AgentStepLog,
   CorrelationId,
   RunId,
   TaskContext,
@@ -26,7 +27,7 @@ export abstract class BaseRuntimeAdapter implements AgentRuntimePort {
     taskId: TaskId,
     runId: RunId,
     correlationId: CorrelationId,
-  ): Promise<Result<AgentStatus>>;
+  ): Promise<Result<{ status: AgentStatus; stepLog?: AgentStepLog[] }>>;
 
   abstract getUsage(
     taskId: TaskId,
