@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, RefreshCw, Cpu, Zap, Server } from "lucide-react";
 import { api } from "@/lib/api-client";
@@ -99,6 +99,20 @@ export function ModelSelector({
   }, [keys]);
 
   const effectiveProvider = provider || (availableProviders.length === 1 ? availableProviders[0].id : "");
+
+  // Si hay un solo proveedor configurado, propagarlo al padre UNA sola vez
+  // para que quede guardado en la tarea (sin depender del prefijo del modelo).
+  const reportedProviderRef = useRef<string>("");
+  useEffect(() => {
+    if (availableProviders.length === 1 && onProviderChange) {
+      const pid = availableProviders[0].id;
+      if (reportedProviderRef.current !== pid) {
+        reportedProviderRef.current = pid;
+        onProviderChange(pid);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableProviders, onProviderChange]);
 
   const { data: models, isLoading, isError, refetch } = useQuery({
     queryKey: ["models", "discover", effectiveProvider],
