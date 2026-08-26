@@ -78,6 +78,16 @@ export function useTasks(params?: { status?: string }) {
       const qs = searchParams.toString();
       return apiClient<Task[]>(`/tasks${qs ? `?${qs}` : ""}`);
     },
+    // Autorefresh: refresca cada 5s si hay tareas en ejecución/cola, para que
+    // el estado y progreso se actualicen en tiempo real sin recargar.
+    refetchInterval: (query) => {
+      const data = query.state.data as Task[] | undefined;
+      if (!data) return 5000;
+      const active = data.some((t) =>
+        ["queued", "preparing", "running", "validating", "delivering"].includes(t.status)
+      );
+      return active ? 5000 : false;
+    },
   });
 }
 
