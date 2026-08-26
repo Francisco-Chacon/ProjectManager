@@ -574,7 +574,7 @@ async execute(
       const projectId = (context?.["projectId"] as string) ?? "";
       const worktreeId = (context?.["worktreeId"] as string) ?? taskId;
       const primaryModel = context?.["model"] as string | undefined;
-      const modelProvider = context?.["provider"] as string | undefined;
+      let modelProvider = context?.["provider"] as string | undefined;
       const repositoryUrl = (context?.["repositoryUrl"] as string) ?? "";
       const branch = (context?.["branch"] as string) ?? "main";
       const taskSkills = (context?.["skills"] as Array<{ name?: string; description?: string }> | undefined) ?? [];
@@ -584,8 +584,13 @@ async execute(
       if (!primaryModel) {
         throw new Error("No model configured: la tarea no especificó un modelo de IA.");
       }
+      // Si falta el provider, derivarlo del prefijo del modelo (ej. openai/... -> openai).
+      // Fallback a openrouter solo si no se puede derivar.
       if (!modelProvider) {
-        throw new Error("No provider configured: la tarea no especificó un proveedor de IA.");
+        const modelPrefix = (primaryModel ?? "").split("/")[0]?.toLowerCase();
+        modelProvider = modelPrefix === "ollama" ? "ollama"
+          : modelPrefix && modelPrefix !== "openai" ? modelPrefix
+          : "openrouter";
       }
 
       const sandboxConfig: SandboxConfig = {
