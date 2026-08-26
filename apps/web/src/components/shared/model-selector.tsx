@@ -208,13 +208,6 @@ export function ModelSelector({
                         return (
                           <CommandItem key={m.id} value={m.id} onSelect={(currentValue) => {
                             onChange(currentValue);
-                            // Si hay un solo proveedor (o el modelo tiene prefijo),
-                            // avisar al padre del provider para que se guarde.
-                            if (onProviderChange) {
-                              const prefix = currentValue.split("/")[0]?.toLowerCase();
-                              const providerToUse = effectiveProvider || prefix;
-                              if (providerToUse) onProviderChange(providerToUse);
-                            }
                             setModelOpen(false);
                           }}>
                             <div className="flex flex-1 items-center justify-between gap-2 min-w-0">

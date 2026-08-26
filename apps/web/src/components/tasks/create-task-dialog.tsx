@@ -140,6 +140,10 @@ export function CreateTaskDialog({
   };
 
   const handleSubmit = () => {
+    // Si no hay proveedor seleccionado (ej. un solo proveedor configurado),
+    // derivarlo del prefijo del modelo elegido.
+    const providerToSend = selectedProvider
+      || (selectedModel?.split("/")[0]?.toLowerCase() ?? "");
     onSubmit({
       requirementId: selectedReqId,
       projectId: selectedRepo?.projectId || "",
@@ -147,7 +151,7 @@ export function CreateTaskDialog({
       type: taskType,
       sourceBranch,
       targetBranch,
-      config: { description: plan || selectedReq?.title, model: selectedModel, provider: selectedProvider, skillIds: selectedSkills, generatePlan: taskType !== "audit" ? generatePlan : false },
+      config: { description: plan || selectedReq?.title, model: selectedModel, provider: providerToSend, skillIds: selectedSkills, generatePlan: taskType !== "audit" ? generatePlan : false },
     });
   };
 
