@@ -49,6 +49,8 @@ export function useRequirements() {
       const res = await apiClient<{ data: Requirement[] }>("/requirements");
       return (res as { data: Requirement[] }).data ?? [];
     },
+    // Autorefresh cada 30s para reflejar cambios de estado/aprobaciones.
+    refetchInterval: 30_000,
   });
 }
 

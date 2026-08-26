@@ -32,6 +32,8 @@ export function usePullRequests(statusFilter?: string) {
       const qs = params.toString();
       return apiClient<PullRequestData[]>(`/pull-requests${qs ? `?${qs}` : ""}`);
     },
+    // Autorefresh cada 30s para reflejar nuevos PRs/checks sin recargar.
+    refetchInterval: 30_000,
   });
 }
 
