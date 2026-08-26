@@ -59,6 +59,7 @@ export type {
   AgentTool,
   AgentPermissions,
   AgentSkill,
+  AgentStepLog,
   TaskContext,
   FileOperation,
   ToolExecution,

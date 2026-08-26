@@ -1,6 +1,7 @@
 import type {
   AgentRuntimeConfig,
   AgentStatus,
+  AgentStepLog,
   CorrelationId,
   RunId,
   TaskContext,
@@ -143,7 +144,7 @@ export class HermesAdapter extends BaseRuntimeAdapter {
     taskId: TaskId,
     runId: RunId,
     _correlationId: CorrelationId,
-  ): Promise<Result<AgentStatus>> {
+  ): Promise<Result<{ status: AgentStatus; stepLog?: AgentStepLog[] }>> {
     try {
       const url = `${hermesBaseUrl()}/status/${taskId}/${runId}`;
 
@@ -159,7 +160,7 @@ export class HermesAdapter extends BaseRuntimeAdapter {
 
       if (!response.ok) {
         if (response.status === 404) {
-          return { ok: true, value: "failed" };
+          return { ok: true, value: { status: "failed" } };
         }
         return {
           ok: false,
@@ -167,8 +168,8 @@ export class HermesAdapter extends BaseRuntimeAdapter {
         };
       }
 
-      const data = (await response.json()) as { status: AgentStatus };
-      return { ok: true, value: data.status };
+      const data = (await response.json()) as { status: AgentStatus; stepLog?: AgentStepLog[] };
+      return { ok: true, value: { status: data.status, stepLog: data.stepLog } };
     } catch (err) {
       return {
         ok: false,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useTask, useTaskRuns, useCancelTask, useRetryTask } from "@/hooks/use-tasks";
-import { useTaskSSE } from "@/hooks/use-task-sse";
+import { useTaskSSE, type AgentStepLog } from "@/hooks/use-task-sse";
 import { TaskProgress } from "@/components/tasks/task-progress";
 import { RunDetails } from "@/components/tasks/run-details";
 
@@ -47,11 +48,15 @@ export default function TaskDetailPage() {
   const { data: runs } = useTaskRuns(params.id);
   const cancelTask = useCancelTask();
   const retryTask = useRetryTask();
+  const [liveSteps, setLiveSteps] = useState<AgentStepLog[]>([]);
 
   useTaskSSE(params.id, (event) => {
     refetch();
-    if (event?.data && (typeof event.data.totalTokens === "number" || typeof event.data.costInCents === "number")) {
+    if (event?.data && typeof event.data.totalTokens === "number") {
       queryClient.invalidateQueries({ queryKey: ["tasks", params.id, "runs"] });
+    }
+    if (event?.data?.steps?.length) {
+      setLiveSteps((prev) => [...prev, ...(event.data?.steps ?? [])]);
     }
   });
 
@@ -172,6 +177,26 @@ export default function TaskDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          {liveSteps.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Actividad del agente (en vivo)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="max-h-72 overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs space-y-1.5">
+                  {liveSteps.map((s, i) => (
+                    <div key={i} className={stepClassName(s.type)}>
+                      <span className="text-muted-foreground mr-1">
+                        {new Date(s.t).toLocaleTimeString()}
+                      </span>
+                      {s.content}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {runs && runs.length > 0 && (
             <Card>
@@ -351,4 +376,21 @@ function formatCost(value: number | undefined | null): string {
   const n = Number(value);
   if (Number.isNaN(n)) return "0.0000";
   return n.toFixed(4);
+}
+
+function stepClassName(type: string): string {
+  switch (type) {
+    case "text":
+      return "text-foreground whitespace-pre-wrap";
+    case "tool-call":
+      return "text-blue-600 dark:text-blue-400";
+    case "tool-execution":
+      return "text-green-600 dark:text-green-400";
+    case "step-start":
+      return "text-amber-600 dark:text-amber-400 font-medium";
+    case "error":
+      return "text-red-600 dark:text-red-400";
+    default:
+      return "text-muted-foreground";
+  }
 }

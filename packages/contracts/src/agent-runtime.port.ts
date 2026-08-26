@@ -32,6 +32,16 @@ export type AgentStatus =
   | "failed"
   | "timed_out";
 
+/** Evento de progreso del agente (paso, texto o herramienta) para streaming en vivo */
+export interface AgentStepLog {
+  /** Timestamp del evento */
+  readonly t: number;
+  /** Tipo de evento: "text", "tool-call", "tool-execution", "step-start", "step-finish", "error" */
+  readonly type: string;
+  /** Contenido legible del evento (texto del agente, nombre de herramienta, etc.) */
+  readonly content: string;
+}
+
 /** Configuración de una herramienta disponible para el agente */
 export interface AgentTool {
   readonly name: string;
@@ -240,18 +250,19 @@ export interface AgentRuntimePort {
   ): Promise<Result<TaskResult>>;
 
   /**
-   * Obtiene el estado actual de una ejecución en curso.
+   * Obtiene el estado actual de una ejecución en curso, incluyendo el log de
+   * progreso (stepLog) para streaming en vivo.
    *
    * @param taskId - ID de la tarea.
    * @param runId - ID de la ejecución.
    * @param correlationId - ID de correlación.
-   * @returns Estado actual del agente.
+   * @returns Estado actual del agente con su log de progreso.
    */
   getStatus(
     taskId: TaskId,
     runId: RunId,
     correlationId: CorrelationId,
-  ): Promise<Result<AgentStatus>>;
+  ): Promise<Result<{ status: AgentStatus; stepLog?: AgentStepLog[] }>>;
 
   /**
    * Obtiene el uso acumulado (tokens y costo) de una ejecución en curso.

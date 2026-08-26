@@ -443,6 +443,8 @@ interface TaskState {
   totalTokens?: number;
   costInCents?: number;
   model?: string;
+  /** Log de progreso del agente (pasos, texto, tool-calls) para streaming en vivo */
+  stepLog?: Array<{ t: number; type: string; content: string }>;
 }
 
 function isoNow(): string {
@@ -690,6 +692,7 @@ async execute(
           logger("opencode_start", { model: candidate, workspacePath, attempt, maxAttempts: MAX_OPENCODE_ATTEMPTS });
           const taskState = this.tasks.get(key);
           let buffer = "";
+          if (taskState) taskState.stepLog = taskState.stepLog ?? [];
           const execResult = await this.sandboxManager.executeCommand(
             sandboxId, "opencode", modelArgs, workspacePath, timeoutMs, correlationId as CorrelationId,
             (chunk) => {
@@ -704,6 +707,9 @@ async execute(
                     taskState.totalTokens = usage.tokens;
                     taskState.costInCents = usage.costInCents;
                     taskState.model = candidate;
+                  }
+                  if (taskState) {
+                    this.captureStepLog(taskState, line);
                   }
                 }
                 idx = buffer.indexOf("\n");
@@ -1295,13 +1301,44 @@ async execute(
     return false;
   }
 
+  private captureStepLog(taskState: TaskState, line: string): void {
+    if (!taskState.stepLog) taskState.stepLog = [];
+    // Limitar el log a los últimos N eventos para no crecer sin límite.
+    if (taskState.stepLog.length > 2000) taskState.stepLog.shift();
+
+    try {
+      const event = JSON.parse(line) as Record<string, any>;
+      const type = event?.type ?? "";
+      const part = event?.part ?? {};
+      const now = Date.now();
+
+      if (type === "text" && typeof part?.text === "string") {
+        taskState.stepLog.push({ t: now, type: "text", content: part.text.slice(0, 2000) });
+      } else if (type === "step_start") {
+        taskState.stepLog.push({ t: now, type: "step-start", content: "Nuevo paso del agente" });
+      } else if (type === "step_finish") {
+        const reason = (part?.reason as string) ?? "fin";
+        taskState.stepLog.push({ t: now, type: "step-finish", content: `Paso finalizado (${reason})` });
+      } else if (type === "tool-call" && typeof part?.tool === "string") {
+        const input = part?.input && typeof part.input === "object"
+          ? JSON.stringify(part.input).slice(0, 1000)
+          : "";
+        taskState.stepLog.push({ t: now, type: "tool-call", content: `Usó herramienta: ${part.tool}${input ? ` ${input}` : ""}` });
+      } else if (type === "tool-execution" && typeof part?.tool === "string") {
+        const ok = part?.ok === true ? "ok" : "error";
+        taskState.stepLog.push({ t: now, type: "tool-execution", content: `Tool ${part.tool}: ${ok}` });
+      }
+    } catch {
+      // línea no-JSON: ignorar para el log de progreso
+    }
+  }
+
   private parseOpenCodeOutput(raw: string): {
     status: "completed" | "failed";    summary: string;
     totalTokensUsed: number;
     totalCostInCents: number;
     error?: string;
-  } {
-    let summary = "";
+  } {    let summary = "";
     let totalTokensUsed = 0;
     let totalCostInCents = 0;
     let error: string | undefined;
@@ -1508,6 +1545,7 @@ async execute(
           totalTokens: task.totalTokens ?? 0,
           costInCents: task.costInCents ?? 0,
           model: task.model,
+          stepLog: task.stepLog ?? [],
         };
       } catch {
         return {
@@ -1518,6 +1556,7 @@ async execute(
           totalTokens: task.totalTokens ?? 0,
           costInCents: task.costInCents ?? 0,
           model: task.model,
+          stepLog: task.stepLog ?? [],
         };
       }
     }
@@ -1529,6 +1568,7 @@ async execute(
       totalTokens: task.totalTokens ?? 0,
       costInCents: task.costInCents ?? 0,
       model: task.model,
+      stepLog: task.stepLog ?? [],
     };
   }
 
