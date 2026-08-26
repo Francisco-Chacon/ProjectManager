@@ -22,10 +22,15 @@ export class SSEController {
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
+        "Access-Control-Allow-Origin": "*",
       });
 
       const subscription = this.events.on(taskId, (event) => {
-        res.write(`data: ${JSON.stringify(event)}\n\n`);
+        try {
+          res.write(`data: ${JSON.stringify(event)}\n\n`);
+        } catch (writeErr) {
+          this.logger.warn(`SSE write failed for task ${taskId}: ${String(writeErr)}`);
+        }
         if (
           event.status === "success" ||
           event.status === "failed" ||
@@ -40,7 +45,10 @@ export class SSEController {
         res.end();
       });
     } catch (err) {
-      this.logger.error({ err, taskId }, "SSE handler error");
+      this.logger.error(
+        { taskId, message: err instanceof Error ? err.message : String(err) },
+        "SSE handler error",
+      );
       if (!res.headersSent) {
         res.status(500).json({ error: true, message: "SSE stream error" });
       } else {
