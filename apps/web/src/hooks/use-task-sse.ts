@@ -26,23 +26,42 @@ export function useTaskSSE(taskId: string | null, onEvent?: (event: TaskStatusUp
   useEffect(() => {
     if (!taskId) return;
 
-    const eventSource = new EventSource(`/api/v1/sse/tasks/${taskId}`);
+    let eventSource: EventSource | null = null;
+    let closed = false;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data) as TaskStatusUpdate;
-        onEventRef.current?.(data);
-      } catch {
-        return;
-      }
+    const connect = () => {
+      if (closed) return;
+      eventSource = new EventSource(`/api/v1/sse/tasks/${taskId}`);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data) as TaskStatusUpdate;
+          onEventRef.current?.(data);
+        } catch {
+          return;
+        }
+      };
+
+      // Si el SSE se corta (error o proxy timeout), reconectar con backoff.
+      eventSource.onerror = () => {
+        eventSource?.close();
+        eventSource = null;
+        if (!closed && !retryTimeout) {
+          retryTimeout = setTimeout(() => {
+            retryTimeout = null;
+            connect();
+          }, 3000);
+        }
+      };
     };
 
-    eventSource.onerror = () => {
-      eventSource.close();
-    };
+    connect();
 
     return () => {
-      eventSource.close();
+      closed = true;
+      if (retryTimeout) clearTimeout(retryTimeout);
+      eventSource?.close();
     };
   }, [taskId]);
 }
