@@ -813,9 +813,12 @@ async execute(
         ok: true,
         taskId, runId,
         status: "completed",
-        // Para auditoría, si no hay summary del agente, NO usar la instrucción
-        // como reporte. Para desarrollo, el fallback a la descripción es aceptable.
-        summary: parsed.summary || (taskType === "audit" ? "El agente de auditoría no generó un reporte de texto." : description.slice(0, 200)),
+        // Para auditoría, validar que el summary sea un análisis real y no la
+        // instrucción repetida. Si es igual a la descripción/instrucción o no
+        // contiene veredicto, mostrar mensaje claro en vez de la instrucción.
+        summary: taskType === "audit"
+          ? this.buildAuditSummary(parsed.summary, description)
+          : (parsed.summary || description.slice(0, 200)),
         fileOperations,
         toolExecutions: [],
         commitSha: undefined,
@@ -1344,6 +1347,27 @@ async execute(
     } catch {
       // línea no-JSON: ignorar para el log de progreso
     }
+  }
+
+  private buildAuditSummary(summary: string | undefined, instruction: string): string {
+    const s = (summary ?? "").trim();
+    if (!s) return "El agente de auditoría no generó un reporte de texto.";
+
+    // Si el summary es (casi) igual a la instrucción, es que el modelo la
+    // repitió en vez de auditar. Eso no es un reporte valido.
+    const norm = (x: string) => x.replace(/\s+/g, " ").trim().toLowerCase();
+    const sNorm = norm(s);
+    const instrNorm = norm(instruction.slice(0, 200));
+    if (sNorm === instrNorm) {
+      return "El agente de auditoría no generó un reporte de texto.";
+    }
+
+    // Si no contiene un veredicto, probablemente repitió el contexto.
+    if (!/VEREDICTO:\s*(APROBADO|CON_OBSERVACIONES|NO_CUMPLE)/i.test(s)) {
+      return "El agente de auditoría no generó un reporte con veredicto. " + s.slice(0, 500);
+    }
+
+    return s;
   }
 
   private parseOpenCodeOutput(raw: string): {
