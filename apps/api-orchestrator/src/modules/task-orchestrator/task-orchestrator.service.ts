@@ -397,6 +397,7 @@ export class TaskOrchestratorService {
         runId,
         agentType: "opencode",
         model: modelOverride || AI_DEFAULTS.chat,
+        provider: taskProvider,
         skills: [] as unknown as Prisma.InputJsonValue,
         tools: [] as unknown as Prisma.InputJsonValue,
         promptTokens: 0,
@@ -786,7 +787,11 @@ export class TaskOrchestratorService {
         data: {
           status: "completed",
           finishedAt: new Date(),
+          provider: taskProvider,
+          model: modelOverride || AI_DEFAULTS.chat,
           totalTokens: result.totalTokensUsed,
+          promptTokens: result.promptTokens,
+          completionTokens: result.completionTokens,
           cost: result.totalCostInCents as unknown as Prisma.Decimal,
           artifacts: {
             prUrl,
