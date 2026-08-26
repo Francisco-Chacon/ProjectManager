@@ -381,7 +381,14 @@ export class TaskOrchestratorService {
 
     const taskConfig = task.config as Record<string, unknown> | undefined;
     const modelOverride = taskConfig?.["model"] as string | undefined;
-    const taskProvider = (taskConfig?.["provider"] as string | undefined) ?? "openrouter";
+    // Deriva el provider del modelo (formato proveedor/modelo) si no viene en config.
+    const configProvider = taskConfig?.["provider"] as string | undefined;
+    const modelPrefix = modelOverride?.split("/")[0]?.toLowerCase();
+    const hasModelPrefix = modelOverride?.includes("/") && modelPrefix !== "openai" && modelPrefix !== "ollama";
+    const taskProvider = configProvider
+      ?? (modelPrefix === "ollama" ? "ollama"
+        : hasModelPrefix ? modelPrefix
+        : "openrouter");
     const taskSkillIds = (taskConfig?.["skillIds"] as string[] | undefined) ?? [];
 
     const agentRun = await this.prisma.agentRun.create({
