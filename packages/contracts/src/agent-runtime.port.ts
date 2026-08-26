@@ -179,6 +179,10 @@ export interface TaskResult {
   readonly durationMs: number;
   /** Tokens consumidos */
   readonly totalTokensUsed: number;
+  /** Tokens de entrada */
+  readonly promptTokens?: number;
+  /** Tokens de salida */
+  readonly completionTokens?: number;
   /** Costo total en centavos de USD */
   readonly totalCostInCents: import("./common.types").CostInCents;
   /** Timestamp de inicio */

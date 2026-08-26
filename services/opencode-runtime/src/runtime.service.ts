@@ -687,6 +687,8 @@ async execute(
         status: "completed",
         summary: "",
         totalTokensUsed: 0,
+        promptTokens: 0,
+        completionTokens: 0,
         totalCostInCents: 0,
       };
       let usedModel = primaryModel;
@@ -818,6 +820,8 @@ async execute(
         toolExecutions: [],
         commitSha: undefined,
         totalTokensUsed: parsed.totalTokensUsed,
+        promptTokens: parsed.promptTokens,
+        completionTokens: parsed.completionTokens,
         totalCostInCents: parsed.totalCostInCents,
         model: usedModel,
         durationMs,
@@ -1345,10 +1349,14 @@ async execute(
   private parseOpenCodeOutput(raw: string): {
     status: "completed" | "failed";    summary: string;
     totalTokensUsed: number;
+    promptTokens: number;
+    completionTokens: number;
     totalCostInCents: number;
     error?: string;
   } {    let summary = "";
     let totalTokensUsed = 0;
+    let promptTokens = 0;
+    let completionTokens = 0;
     let totalCostInCents = 0;
     let error: string | undefined;
 
@@ -1374,6 +1382,8 @@ async execute(
       if (event.type === "message.updated") {
         const part = event.part ?? {};
         if (typeof part.tokens?.total === "number") totalTokensUsed = part.tokens.total;
+        if (typeof part.tokens?.input === "number") promptTokens = part.tokens.input;
+        if (typeof part.tokens?.output === "number") completionTokens = part.tokens.output;
         if (typeof (part.cost ?? event.cost) === "number") totalCostInCents = Math.round((part.cost ?? event.cost) * 100);
 
         if (part.type === "text" && typeof part.text === "string") {
@@ -1384,14 +1394,16 @@ async execute(
       if (event.type === "step_finish") {
         const part = event.part ?? {};
         if (typeof part.tokens?.total === "number") totalTokensUsed = part.tokens.total;
+        if (typeof part.tokens?.input === "number") promptTokens = part.tokens.input;
+        if (typeof part.tokens?.output === "number") completionTokens = part.tokens.output;
         if (typeof (part.cost ?? event.cost) === "number") totalCostInCents = Math.round((part.cost ?? event.cost) * 100);
       }
     }
 
     if (error) {
-      return { status: "failed", summary, totalTokensUsed, totalCostInCents, error };
+      return { status: "failed", summary, totalTokensUsed, promptTokens, completionTokens, totalCostInCents, error };
     }
-    return { status: "completed", summary, totalTokensUsed, totalCostInCents };
+    return { status: "completed", summary, totalTokensUsed, promptTokens, completionTokens, totalCostInCents };
   }
 
   private async detectChangedFiles(

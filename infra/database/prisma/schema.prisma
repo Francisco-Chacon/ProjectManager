@@ -275,6 +275,7 @@ model AgentRun {
   environmentId    String?   @map("environment_id")
   agentType        String    @map("agent_type")
   model            String
+  provider         String?   @map("provider")
   skills           Json      @default("[]")
   tools            Json      @default("[]")
   promptTokens     Int       @default(0) @map("prompt_tokens")
