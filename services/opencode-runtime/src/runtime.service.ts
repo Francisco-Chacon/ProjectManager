@@ -584,14 +584,18 @@ async execute(
       if (!primaryModel) {
         throw new Error("No model configured: la tarea no especificó un modelo de IA.");
       }
-      // Si falta el provider, derivarlo del prefijo del modelo (ej. openai/... -> openai).
-      // Fallback a openrouter solo si no se puede derivar.
-      if (!modelProvider) {
+      // Si falta el provider, derivarlo del prefijo del modelo solo cuando el
+      // modelo tiene formato proveedor/modelo (ej. openai/gpt-4o). Si no hay
+      // "/" (ej. deepseek-v4-flash:0731), el prefijo seria invalido -> openrouter.
+      const derivedProvider: string = (() => {
         const modelPrefix = (primaryModel ?? "").split("/")[0]?.toLowerCase();
-        modelProvider = modelPrefix === "ollama" ? "ollama"
-          : modelPrefix && modelPrefix !== "openai" ? modelPrefix
-          : "openrouter";
-      }
+        const hasProviderPrefix = (primaryModel ?? "").includes("/");
+        if (modelProvider) return modelProvider;
+        if (modelPrefix === "ollama") return "ollama";
+        if (hasProviderPrefix && modelPrefix && modelPrefix !== "openai") return modelPrefix;
+        return "openrouter";
+      })();
+      const resolvedModelProvider = derivedProvider;
 
       const sandboxConfig: SandboxConfig = {
         taskId: taskId as SandboxConfig["taskId"],
@@ -657,7 +661,7 @@ async execute(
         branch,
         description,
         primaryModel,
-        modelProvider,
+        resolvedModelProvider,
         taskSkills,
         taskType,
         generatePlan,
@@ -674,7 +678,7 @@ async execute(
         buildImplementationPrompt(description, taskSkills, taskType, plan),
       ];
 
-      const modelCandidates = modelProvider === "openrouter"
+      const modelCandidates = resolvedModelProvider === "openrouter"
         ? [primaryModel, ...resolveFallbackModels().filter((m) => m !== primaryModel)]
         : [primaryModel];
 
@@ -690,7 +694,7 @@ async execute(
       let succeeded = false;
 
       for (const candidate of modelCandidates) {
-        const routedModel = routeModelByProvider(candidate, modelProvider);
+        const routedModel = routeModelByProvider(candidate, resolvedModelProvider);
         const modelArgs = [...opencodeArgs.slice(0, 4), "--model", routedModel, ...opencodeArgs.slice(4)];
 
         for (let attempt = 1; attempt <= MAX_OPENCODE_ATTEMPTS; attempt++) {
