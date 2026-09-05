@@ -1,34 +1,38 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/hooks/use-auth";
-import { api } from "@/lib/api-client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/hooks/use-toast";
-import { User, Shield, Mail, Calendar, Save } from "lucide-react";
+import { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
+import { api } from '@/lib/api-client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from '@/hooks/use-toast';
+import { User, Shield, Mail, Calendar, Save } from 'lucide-react';
 
 export default function ProfilePage() {
   const { user, isLoading } = useAuth();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState('');
 
   const updateProfile = useMutation({
-    mutationFn: (data: { name: string }) => api.patch("/users/me", data),
+    mutationFn: (data: { name: string }) => api.patch('/users/me', data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["auth"] });
-      toast({ title: "Perfil actualizado" });
+      queryClient.invalidateQueries({ queryKey: ['auth'] });
+      toast({ title: 'Perfil actualizado' });
       setEditing(false);
     },
     onError: (err: any) => {
-      toast({ title: "Error", description: err?.message || "No se pudo actualizar", variant: "destructive" });
+      toast({
+        title: 'Error',
+        description: err?.message || 'No se pudo actualizar',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -36,7 +40,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const handleEdit = () => {
-    setName(user.name || "");
+    setName(user.name || '');
     setEditing(true);
   };
 
@@ -51,10 +55,10 @@ export default function ProfilePage() {
         <CardHeader>
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-2xl font-bold text-primary">
-              {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || "?"}
+              {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || '?'}
             </div>
             <div>
-              <CardTitle>{user.name || "Sin nombre"}</CardTitle>
+              <CardTitle>{user.name || 'Sin nombre'}</CardTitle>
               <CardDescription>{user.email}</CardDescription>
             </div>
           </div>
@@ -69,14 +73,24 @@ export default function ProfilePage() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="name">Nombre</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" />
+              <Input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Tu nombre"
+              />
             </div>
             <div className="flex gap-2">
-              <Button onClick={() => updateProfile.mutate({ name })} disabled={updateProfile.isPending}>
+              <Button
+                onClick={() => updateProfile.mutate({ name })}
+                disabled={updateProfile.isPending}
+              >
                 <Save className="mr-2 h-4 w-4" />
-                {updateProfile.isPending ? "Guardando..." : "Guardar"}
+                {updateProfile.isPending ? 'Guardando...' : 'Guardar'}
               </Button>
-              <Button variant="outline" onClick={() => setEditing(false)}>Cancelar</Button>
+              <Button variant="outline" onClick={() => setEditing(false)}>
+                Cancelar
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -90,7 +104,7 @@ export default function ProfilePage() {
               <User className="h-4 w-4 text-muted-foreground" />
               <div className="flex-1">
                 <span className="text-xs text-muted-foreground">Nombre</span>
-                <p className="text-sm">{user.name || "No definido"}</p>
+                <p className="text-sm">{user.name || 'No definido'}</p>
               </div>
             </div>
             <Separator />
@@ -107,7 +121,11 @@ export default function ProfilePage() {
               <div className="flex-1">
                 <span className="text-xs text-muted-foreground">Roles</span>
                 <div className="flex gap-1 mt-1 flex-wrap">
-                  {user.roles?.map((r) => <Badge key={r} variant="secondary" className="text-xs">{r}</Badge>)}
+                  {user.roles?.map((r) => (
+                    <Badge key={r} variant="secondary" className="text-xs">
+                      {r}
+                    </Badge>
+                  ))}
                 </div>
               </div>
             </div>
@@ -116,7 +134,9 @@ export default function ProfilePage() {
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <div className="flex-1">
                 <span className="text-xs text-muted-foreground">Miembro desde</span>
-                <p className="text-sm">{new Date(user.createdAt).toLocaleDateString("es-AR")}</p>
+                <p className="text-sm">
+                  {user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-AR') : '—'}
+                </p>
               </div>
             </div>
             <div className="pt-2">
