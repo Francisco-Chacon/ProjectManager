@@ -71,7 +71,7 @@ COPY . .
 
 # (4) Generar Prisma Client usando la version 6.2.1 fijada por el repo.
 # Encuentra schema.prisma en el source tree copiado en (3).
-RUN pnpm install --ignore-scripts=false --frozen-lockfile && pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
+RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
 
 # Compilar en orden topologico: workspace packages -> app
 RUN pnpm --filter @inverai/contracts build && \
