@@ -48,3 +48,25 @@ jobs:
           docker compose -f "$COMPOSE_FILE" up -d --force-recreate --remove-orphans
           echo "=== Estado de contenedores ==="
           docker compose -f "$COMPOSE_FILE" ps
+
+      - name: Run database migrations
+        run: |
+          COMPOSE_FILE="/home/inveringnas/inverai/docker-compose.yml"
+          echo "=== Esperando que PostgreSQL este listo ==="
+          for i in $(seq 1 30); do
+            if docker compose -f "$COMPOSE_FILE" exec -T postgres pg_isready -U inverai -d inverai > /dev/null 2>&1; then
+              echo "PostgreSQL listo"
+              break
+            fi
+            echo "  Intento $i/30..."
+            sleep 2
+          done
+
+          echo "=== Ejecutando migraciones ==="
+          docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c "apt-get update -qq && apt-get install -y -qq coreutils > /dev/null 2>&1 || true"
+          docker cp infra/database/run-migrations.sh inverai-postgres:/tmp/run-migrations.sh
+          docker cp infra/database/prisma/migrations/. inverai-postgres:/tmp/migrations/
+          docker compose -f "$COMPOSE_FILE" exec -T \
+            -e DATABASE_URL="postgresql://inverai:inverai@localhost:5432/inverai" \
+            -e MIGRATIONS_DIR="/tmp/migrations" \
+            postgres bash /tmp/run-migrations.sh
