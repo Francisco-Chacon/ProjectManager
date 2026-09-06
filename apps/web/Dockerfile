@@ -67,6 +67,7 @@ RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/domain build
 
 # Build de Next.js (produce .next/standalone + .next/static)
+ENV API_UPSTREAM_URL=http://api-orchestrator:4000
 WORKDIR /app/apps/web
 RUN pnpm build
 
