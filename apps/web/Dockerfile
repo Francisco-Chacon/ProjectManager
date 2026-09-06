@@ -10,42 +10,57 @@
 #   docker build -f apps/web/Dockerfile \
 #     --build-arg API_UPSTREAM_URL=http://api-orchestrator:4000 \
 #     -t inverai/web:0.0.1 .
+#
+# NOTAS DE COMPATIBILIDAD
+#  - Stages deps y builder unificados para evitar el problema de junctions
+#    de Windows que no se traducen correctamente a symlinks Linux durante
+#    COPY entre stages (rompe los symlinks que pnpm crea para workspace deps).
+#  - Re-instalacion defensiva tras COPY . . para restaurar cualquier symlink
+#    que el source tree hubiera podido sobreescribir.
 # =============================================================================
 
-ARG NODE_VERSION=20-alpine
+ARG NODE_VERSION=22-alpine
 ARG PNPM_VERSION=9
 
-# ---------- 1. deps (cache de dependencias) ----------
-FROM node:${NODE_VERSION} AS deps
+# ---------- 1. builder (instala deps + compila) ----------
+FROM node:${NODE_VERSION} AS builder
 WORKDIR /app
+ENV CI=true
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Instalar corepack y pnpm con la version fijada por el repo.
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
+# Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/tsconfig.json apps/web/next.config.ts apps/web/tailwind.config.ts apps/web/postcss.config.mjs ./apps/web/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/domain/package.json ./packages/domain/
 
-RUN pnpm install --frozen-lockfile
+# Instalar dependencias (incluyendo devDeps de los workspace packages).
+RUN pnpm install --frozen-lockfile --prod=false
 
-# ---------- 2. builder (compila web + paquetes workspace) ----------
-FROM node:${NODE_VERSION} AS builder
-WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
-
-COPY --from=deps /app/node_modules /app/node_modules
-COPY --from=deps /app/apps/web/node_modules /app/apps/web/node_modules
+# Copiar el resto del codigo fuente (.dockerignore excluye node_modules).
 COPY . .
 
+# Re-instalar para restaurar symlinks/bins que el source tree (junctions de
+# Windows) pueda haber alterado tras COPY . .
+RUN pnpm install --frozen-lockfile --prod=false --prefer-offline
+
 # Compilar paquetes workspace de los que depende apps/web
-RUN pnpm --filter @inverai/contracts build
-RUN pnpm --filter @inverai/domain build
+RUN pnpm --filter @inverai/contracts build && \
+    pnpm --filter @inverai/domain build
 
 # Build de Next.js (produce .next/standalone + .next/static)
 WORKDIR /app/apps/web
 RUN pnpm build
 
-# ---------- 3. runner (imagen final, non-root) ----------
+# Limpiar caches y archivos no necesarios para runtime.
+WORKDIR /app
+RUN pnpm store prune && \
+    rm -rf /app/packages/*/.git /app/packages/*/src /app/apps/*/src /tmp/*
+
+# ---------- 2. runner (imagen final, non-root) ----------
 FROM node:${NODE_VERSION} AS runner
 WORKDIR /app
 
@@ -55,8 +70,7 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV API_UPSTREAM_URL=http://api-orchestrator:4000
 
-RUN corepack disable && \
-    addgroup -S inverai && adduser -S inverai -G inverai && \
+RUN addgroup -S inverai && adduser -S inverai -G inverai && \
     apk add --no-cache wget ca-certificates
 
 # Next.js standalone incluye el server.js en /app/apps/web y un subset de

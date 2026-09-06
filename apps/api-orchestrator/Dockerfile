@@ -10,20 +10,29 @@
 # Ejemplo:
 #   docker build -f apps/api-orchestrator/Dockerfile \
 #     -t inverai/api-orchestrator:0.0.1 .
+#
+# NOTAS DE COMPATIBILIDAD
+#  - Prisma se ejecuta con `pnpm --filter @inverai/database exec prisma ...`
+#    para usar la version 6.2.1 fijada por el repo. NUNCA `npx prisma ...`
+#    porque descarga Prisma 7.x (incompatible con el schema actual: P1012).
+#  - El stage deps+builder esta unificado para evitar el problema de junctions
+#    de Windows que no se traducen correctamente a symlinks Linux durante
+#    el COPY --from=deps.
 # =============================================================================
 
-ARG NODE_VERSION=20-alpine
+ARG NODE_VERSION=22-alpine
 ARG PNPM_VERSION=9
 
-# ---------- 1. deps (cache de dependencias) ----------
-FROM node:${NODE_VERSION} AS deps
+# ---------- 1. builder (instala deps + compila) ----------
+FROM node:${NODE_VERSION} AS builder
 WORKDIR /app
+ENV CI=true
+
+# Instalar corepack y pnpm con la version fijada por el repo.
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-# Solo package.json para cachear la instalacion de dependencias.
+# Copiar SOLO package.json + lockfile para cachear la instalacion.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
-
-# App objetivo
 COPY apps/api-orchestrator/package.json apps/api-orchestrator/tsconfig.json apps/api-orchestrator/tsconfig.build.json apps/api-orchestrator/nest-cli.json apps/api-orchestrator/.swcrc ./apps/api-orchestrator/
 
 # Paquetes workspace (todos, para que pnpm pueda resolver workspace:*)
@@ -43,25 +52,37 @@ COPY packages/storage-adapters/package.json ./packages/storage-adapters/
 COPY jobs/graphify-job/package.json ./jobs/graphify-job/
 COPY jobs/skillopt-job/package.json ./jobs/skillopt-job/
 
-# Database (Prisma)
+# Database (Prisma) - aqui esta `prisma@6.2.1` como devDep
 COPY infra/database/package.json ./infra/database/
 
-RUN pnpm install --frozen-lockfile
+# Instalar dependencias del workspace (incluyendo devDeps porque `prisma`
+# es devDep de @inverai/database y se necesita para `prisma generate`).
+# Se hace en este stage (no en uno deps separado) para evitar el problema
+# de junctions de Windows que no se traducen correctamente a symlinks
+# Linux durante COPY entre stages.
+RUN pnpm install --frozen-lockfile --prod=false
 
-# ---------- 2. builder (compila api + paquetes workspace) ----------
-FROM node:${NODE_VERSION} AS builder
-WORKDIR /app
-ENV NODE_ENV=production
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+# Copiar el schema de Prisma explícitamente ANTES de generar, para que
+# prisma generate pueda encontrarlo sin necesidad de hacer COPY . . previo.
+COPY infra/database/prisma/schema.prisma /app/infra/database/prisma/schema.prisma
+COPY infra/database/prisma/migrations /app/infra/database/prisma/migrations
 
-COPY --from=deps /app/node_modules /app/node_modules
-COPY --from=deps /app/apps/api-orchestrator/node_modules /app/apps/api-orchestrator/node_modules
+# Generar Prisma Client usando la version 6.2.1 fijada por el repo
+# (declarada como devDep en @inverai/database).
+RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
+
+# Copiar el resto del codigo fuente (.dockerignore excluye node_modules).
 COPY . .
 
-# Generar Prisma Client (necesario para el bundle de runtime)
-RUN npx prisma generate --schema=infra/database/prisma/schema.prisma
+# Re-instalar dependencias para restaurar posibles binarios/links que
+# `COPY . .` haya podido alterar (en Windows+BuildKit, junctions/symlinks
+# del source tree pueden sobreescribir los symlinks que pnpm creo).
+RUN pnpm install --frozen-lockfile --prod=false --prefer-offline
 
-# Compilar en orden: deps -> app
+# Re-generar Prisma Client por la misma razon.
+RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
+
+# Compilar en orden topologico: workspace packages -> app
 RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/domain build && \
     pnpm --filter @inverai/authorization build && \
@@ -73,32 +94,34 @@ RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/storage-adapters build && \
     pnpm --filter @inverai/api-orchestrator build
 
-# ---------- 3. runner (imagen final, non-root) ----------
+# Limpiar caches y archivos no necesarios para runtime (reduce tamano de imagen).
+RUN pnpm store prune && \
+    rm -rf /app/packages/*/.git /app/packages/*/src /app/apps/*/src /app/jobs/*/src /tmp/*
+
+# ---------- 2. runner (imagen final, non-root) ----------
 FROM node:${NODE_VERSION} AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=4000
 
-RUN corepack disable && \
-    addgroup -S inverai && adduser -S inverai -G inverai && \
-    apk add --no-cache git ca-certificates wget tini
+# corepack se mantiene habilitado para regenerar el cliente Prisma contra
+# la version fijada por el repo (no descargar Prisma 7.x dinamicamente).
+RUN addgroup -S inverai && adduser -S inverai -G inverai && \
+    apk add --no-cache git ca-certificates wget tini openssl
 
-# node_modules completo (incluye workspace symlinks hacia /app/packages)
+# Copiar artefactos de produccion desde el builder.
 COPY --from=builder --chown=inverai:inverai /app/node_modules /app/node_modules
-
-# Paquetes workspace compilados (con sus dist/)
 COPY --from=builder --chown=inverai:inverai /app/packages /app/packages
-
-# App compilada
 COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist /app/apps/api-orchestrator/dist
 COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/package.json /app/apps/api-orchestrator/package.json
-
-# Prisma schema + cliente generado
 COPY --from=builder --chown=inverai:inverai /app/infra/database/prisma /app/infra/database/prisma
 
-# Re-generar cliente Prisma en el runner por si la imagen base difiere
-RUN npx prisma generate --schema=infra/database/prisma/schema.prisma
+# Re-generar cliente Prisma en el runner usando la version 6.2.1 fijada
+# por el repo. Garantiza que el cliente generado es compatible con el
+# schema actual aunque la imagen base del runner difiera del builder.
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate && \
+    pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
 
 USER inverai
 EXPOSE 4000
