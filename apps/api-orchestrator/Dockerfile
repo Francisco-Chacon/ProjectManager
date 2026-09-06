@@ -90,7 +90,7 @@ RUN npm pkg delete scripts.prepare && \
     pnpm store prune && \
     rm -rf /tmp/*
 
-RUN chown -R inverai:inverai /app
+# Los archivos de root ya son legibles (644/755). Solo chown dirs que necesiten escritura en runtime.
 USER inverai
 EXPOSE 4000
 
