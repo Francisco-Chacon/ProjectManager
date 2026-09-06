@@ -2,44 +2,26 @@
 # =============================================================================
 # InverAI — apps/api-orchestrator (NestJS Backend) — PRODUCTION IMAGE
 # =============================================================================
-# Multi-stage build que compila la API y todos los paquetes workspace de los
-# que depende en tiempo de ejecucion, dejando una imagen final minima con
-# usuario no-root y healthcheck.
-#
-# Build context: raiz del monorepo.
-# Ejemplo:
-#   docker build -f apps/api-orchestrator/Dockerfile \
-#     -t inverai/api-orchestrator:0.0.1 .
-#
-# NOTAS DE COMPATIBILIDAD
-#  - Prisma se ejecuta con `pnpm --filter @inverai/database exec prisma ...`
-#    para usar la version 6.2.1 fijada por el repo. NUNCA `npx prisma ...`
-#    porque descarga Prisma 7.x (incompatible con el schema actual: P1012).
-#  - Stage unico (no se separan deps/builder) para evitar el problema de
-#    junctions de Windows al cruzar entre stages via COPY --from=.
-#  - El orden de COPY respeta el cache de Docker:
-#      1) package.json + lockfile     -> se cachea salvo cambios en deps
-#      2) pnpm install                -> costoso, se reutiliza si deps no cambian
-#      3) COPY . .                    -> resto del codigo fuente (rapido)
-#      4) prisma generate             -> solo se invalida si cambia el schema
+# Stage unico: instala deps, compila, genera Prisma, limpia devDeps.
+# Evita problemas de symlinks de pnpm entre stages COPY --from=.
 # =============================================================================
 
 ARG NODE_VERSION=22-alpine
 ARG PNPM_VERSION=9
 
-# ---------- 1. builder (instala deps + compila) ----------
-FROM node:${NODE_VERSION} AS builder
+FROM node:${NODE_VERSION}
 WORKDIR /app
 ENV CI=true
+ENV NODE_ENV=production
+ENV PORT=4000
 
-# Instalar corepack y pnpm con la version fijada por el repo.
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate && \
+    addgroup -S inverai && adduser -S inverai -G inverai && \
+    apk add --no-cache git ca-certificates wget tini openssl
 
-# (1) Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
+# (1) Copiar manifiestos para cachear instalacion.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/api-orchestrator/package.json apps/api-orchestrator/tsconfig.json apps/api-orchestrator/tsconfig.build.json apps/api-orchestrator/nest-cli.json apps/api-orchestrator/.swcrc ./apps/api-orchestrator/
-
-# Paquetes workspace (todos, para que pnpm pueda resolver workspace:*)
 COPY packages/agent-runtime-adapters/package.json ./packages/agent-runtime-adapters/
 COPY packages/authorization/package.json ./packages/authorization/
 COPY packages/contracts/package.json ./packages/contracts/
@@ -50,30 +32,22 @@ COPY packages/observability/package.json ./packages/observability/
 COPY packages/provider-adapters/package.json ./packages/provider-adapters/
 COPY packages/secret-manager-adapters/package.json ./packages/secret-manager-adapters/
 COPY packages/storage-adapters/package.json ./packages/storage-adapters/
-
-# Jobs (no requeridos para el build del api, pero su presencia evita
-# re-instalaciones si luego se construyen imagenes en paralelo).
 COPY jobs/graphify-job/package.json ./jobs/graphify-job/
 COPY jobs/skillopt-job/package.json ./jobs/skillopt-job/
-
-# Database (Prisma) - aqui esta `prisma@6.2.1` como devDep
 COPY infra/database/package.json ./infra/database/
 
-# (2) Instalar dependencias del workspace (incluyendo devDeps porque `prisma`
-# es devDep de @inverai/database y se necesita para `prisma generate`).
-# --network-concurrency=4 y --child-concurrency=2 evitan EAGAIN bajo carga.
-RUN pnpm install --frozen-lockfile --prod=false \
+# (2) Instalar TODAS las deps (incluyendo dev) para poder compilar.
+# NODE_ENV=production se setea despues del build.
+RUN NODE_ENV=development pnpm install --frozen-lockfile \
     --network-concurrency=4 --child-concurrency=2
 
-# (3) Copiar el resto del codigo fuente (.dockerignore excluye node_modules,
-# por lo que los symlinks de pnpm no se ven afectados).
+# (3) Copiar codigo fuente.
 COPY . .
 
-# (4) Generar Prisma Client usando la version 6.2.1 fijada por el repo.
-# Encuentra schema.prisma en el source tree copiado en (3).
+# (4) Generar Prisma Client.
 RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
 
-# Compilar en orden topologico: workspace packages -> app
+# (5) Compilar en orden topologico.
 RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/domain build && \
     pnpm --filter @inverai/authorization build && \
@@ -87,49 +61,10 @@ RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/skillopt-job build && \
     pnpm --filter @inverai/api-orchestrator build
 
-# Limpiar caches y archivos no necesarios para runtime (reduce tamano de imagen).
-RUN pnpm store prune && \
-    rm -rf /app/packages/*/.git /app/packages/*/src /app/apps/*/src /app/jobs/*/src /tmp/*
-
-# ---------- 2. runner (imagen final, non-root) ----------
-FROM node:${NODE_VERSION} AS runner
-WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=4000
-
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate && \
-    addgroup -S inverai && adduser -S inverai -G inverai && \
-    apk add --no-cache git ca-certificates wget tini openssl
-
-# Copiar manifiestos para instalar solo dependencias de produccion.
-COPY --from=builder /app/pnpm-lock.yaml /app/pnpm-workspace.yaml /app/package.json ./
-COPY --from=builder /app/apps/api-orchestrator/package.json ./apps/api-orchestrator/
-COPY --from=builder /app/packages/agent-runtime-adapters/package.json ./packages/agent-runtime-adapters/
-COPY --from=builder /app/packages/authorization/package.json ./packages/authorization/
-COPY --from=builder /app/packages/contracts/package.json ./packages/contracts/
-COPY --from=builder /app/packages/domain/package.json ./packages/domain/
-COPY --from=builder /app/packages/forgejo-adapter/package.json ./packages/forgejo-adapter/
-COPY --from=builder /app/packages/github-adapter/package.json ./packages/github-adapter/
-COPY --from=builder /app/packages/observability/package.json ./packages/observability/
-COPY --from=builder /app/packages/provider-adapters/package.json ./packages/provider-adapters/
-COPY --from=builder /app/packages/secret-manager-adapters/package.json ./packages/secret-manager-adapters/
-COPY --from=builder /app/packages/storage-adapters/package.json ./packages/storage-adapters/
-COPY --from=builder /app/jobs/graphify-job/package.json ./jobs/graphify-job/
-COPY --from=builder /app/jobs/skillopt-job/package.json ./jobs/skillopt-job/
-COPY --from=builder /app/infra/database/package.json ./infra/database/
-
-# Instalar solo dependencias de produccion (sin devDeps).
-RUN pnpm install --frozen-lockfile --prod     --network-concurrency=4 --child-concurrency=2
-
-# Copiar codigo compilado y schemas.
-COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist ./apps/api-orchestrator/dist
-COPY --from=builder --chown=inverai:inverai /app/packages ./packages
-COPY --from=builder --chown=inverai:inverai /app/jobs ./jobs
-COPY --from=builder --chown=inverai:inverai /app/infra/database/prisma ./infra/database/prisma
-
-# Generar Prisma Client contra las deps de produccion instaladas.
-RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
+# (6) Eliminar devDeps para reducir imagen final.
+RUN pnpm prune --prod && \
+    pnpm store prune && \
+    rm -rf /tmp/*
 
 RUN chown -R inverai:inverai /app
 USER inverai
