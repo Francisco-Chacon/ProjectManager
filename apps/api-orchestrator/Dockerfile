@@ -98,27 +98,45 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 
-# corepack se mantiene habilitado para regenerar el cliente Prisma contra
-# la version fijada por el repo (no descargar Prisma 7.x dinamicamente).
-RUN addgroup -S inverai && adduser -S inverai -G inverai && \
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate && \
+    addgroup -S inverai && adduser -S inverai -G inverai && \
     apk add --no-cache git ca-certificates wget tini openssl
 
-# Copiar artefactos de produccion desde el builder.
-COPY --from=builder --chown=inverai:inverai /app/node_modules /app/node_modules
-COPY --from=builder --chown=inverai:inverai /app/jobs /app/jobs
-COPY --from=builder --chown=inverai:inverai /app/packages /app/packages
-COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist /app/apps/api-orchestrator/dist
-COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/package.json /app/apps/api-orchestrator/package.json
-# Prisma Client ya fue generado en el builder — se copia directamente.
-# No se re-ejecuta pnpm install ni prisma generate en el runner.
-COPY --from=builder --chown=inverai:inverai /app/infra /app/infra
+# Copiar manifiestos para instalar solo dependencias de produccion.
+COPY --from=builder /app/pnpm-lock.yaml /app/pnpm-workspace.yaml /app/package.json ./
+COPY --from=builder /app/apps/api-orchestrator/package.json ./apps/api-orchestrator/
+COPY --from=builder /app/packages/agent-runtime-adapters/package.json ./packages/agent-runtime-adapters/
+COPY --from=builder /app/packages/authorization/package.json ./packages/authorization/
+COPY --from=builder /app/packages/contracts/package.json ./packages/contracts/
+COPY --from=builder /app/packages/domain/package.json ./packages/domain/
+COPY --from=builder /app/packages/forgejo-adapter/package.json ./packages/forgejo-adapter/
+COPY --from=builder /app/packages/github-adapter/package.json ./packages/github-adapter/
+COPY --from=builder /app/packages/observability/package.json ./packages/observability/
+COPY --from=builder /app/packages/provider-adapters/package.json ./packages/provider-adapters/
+COPY --from=builder /app/packages/secret-manager-adapters/package.json ./packages/secret-manager-adapters/
+COPY --from=builder /app/packages/storage-adapters/package.json ./packages/storage-adapters/
+COPY --from=builder /app/jobs/graphify-job/package.json ./jobs/graphify-job/
+COPY --from=builder /app/jobs/skillopt-job/package.json ./jobs/skillopt-job/
+COPY --from=builder /app/infra/database/package.json ./infra/database/
 
+# Instalar solo dependencias de produccion (sin devDeps).
+RUN pnpm install --frozen-lockfile --prod     --network-concurrency=4 --child-concurrency=2
+
+# Copiar codigo compilado y schemas.
+COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist ./apps/api-orchestrator/dist
+COPY --from=builder --chown=inverai:inverai /app/packages ./packages
+COPY --from=builder --chown=inverai:inverai /app/jobs ./jobs
+COPY --from=builder --chown=inverai:inverai /app/infra/database/prisma ./infra/database/prisma
+
+# Generar Prisma Client contra las deps de produccion instaladas.
+RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
+
+RUN chown -R inverai:inverai /app
 USER inverai
 EXPOSE 4000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:4000/api/v1/health || exit 1
 
-# tini -> PID 1 correcto, reenvia SIGTERM al handler de NestJS
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "apps/api-orchestrator/dist/main.js"]
