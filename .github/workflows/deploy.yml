@@ -1,6 +1,9 @@
 name: Build InverAI
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -30,3 +33,10 @@ jobs:
         run: |
           echo "=== Imágenes InverAI ==="
           docker image ls --filter "reference=inverai/*"
+
+      - name: Deploy
+        run: |
+          echo "=== Desplegando InverAI ==="
+          docker compose -f /home/inveringnas/inverai/docker-compose.yml up -d --remove-orphans
+          echo "=== Estado de contenedores ==="
+          docker compose -f /home/inveringnas/inverai/docker-compose.yml ps
