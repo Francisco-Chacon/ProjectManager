@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, setToken, removeToken, getToken } from '@/lib/api-client';
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -57,24 +57,6 @@ function parseJwt(token: string): JwtPayload | null {
   }
 }
 
-function storeToken(token: string) {
-  localStorage.setItem('inverai_token', token);
-  const payload = parseJwt(token);
-  const maxAge = payload?.exp ? payload.exp - Math.floor(Date.now() / 1000) : 86400;
-  document.cookie = `inverai_token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`;
-}
-
-function clearToken() {
-  localStorage.removeItem('inverai_token');
-  localStorage.removeItem('inverai_user');
-  document.cookie = 'inverai_token=; path=/; max-age=0; SameSite=Lax';
-}
-
-function getStoredToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('inverai_token');
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -82,18 +64,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data: user, isLoading } = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: async () => {
-      const token = getStoredToken();
-      if (!token) return null;
-
+      // Si hay token en memoria lo usa como Bearer; si no, el backend
+      // valida la cookie HttpOnly vía credentials: include (configurado
+      // en api-client). Si ambos fallan, retorna null sin error.
       try {
+        const token = getToken();
         const userData = await api.get<User>('/auth/me');
-        const payload = parseJwt(token);
-        return {
-          ...userData,
-          organizationName: payload?.organizationName ?? undefined,
-        };
+        if (token) {
+          const payload = parseJwt(token);
+          return {
+            ...userData,
+            organizationName: payload?.organizationName ?? undefined,
+          };
+        }
+        return userData;
       } catch {
-        clearToken();
+        removeToken();
         return null;
       }
     },
@@ -107,7 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return data;
     },
     onSuccess: (data) => {
-      storeToken(data.accessToken);
+      // Guardar token sólo en memoria — el backend ya emitió la cookie HttpOnly
+      setToken(data.accessToken);
       const payload = parseJwt(data.accessToken);
       const enrichedUser: User = {
         ...data.user,
@@ -115,7 +102,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         mustChangePassword: data.mustChangePassword,
         organizationName: payload?.organizationName ?? undefined,
       };
-      localStorage.setItem('inverai_user', JSON.stringify(enrichedUser));
       queryClient.setQueryData(['auth', 'me'], enrichedUser);
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
@@ -130,10 +116,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    clearToken();
+    // Limpiar token en memoria y pedir al backend que expire la cookie HttpOnly
+    removeToken();
+    api.post('/auth/logout').catch(() => {});
     queryClient.setQueryData(['auth', 'me'], null);
-    // Cancelar queries activos (ej. polling de tareas) para que no se
-    // re-ejecuten con el token ya borrado y disparen 401 en consola.
     queryClient.cancelQueries();
     queryClient.clear();
     router.push('/login');

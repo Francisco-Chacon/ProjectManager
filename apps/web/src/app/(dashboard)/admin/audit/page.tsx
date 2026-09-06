@@ -25,7 +25,7 @@ export default function AdminAuditPage() {
   const [actionFilter, setActionFilter] = useState("all");
   const [resourceTypeFilter, setResourceTypeFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const [sortKey, setSortKey] = useState("timestamp");
+  const [sortKey, setSortKey] = useState("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [exporting, setExporting] = useState(false);
 
@@ -60,10 +60,10 @@ export default function AdminAuditPage() {
 
   const columns: Column<AuditEvent>[] = [
     {
-      key: "timestamp", header: "Timestamp", sortable: true,
+      key: "createdAt", header: "Timestamp", sortable: true,
       render: (e) => (
         <div>
-          <p className="font-mono text-xs">{new Date(e.timestamp).toLocaleString("es-AR")}</p>
+          <p className="font-mono text-xs">{new Date(e.createdAt).toLocaleString("es-AR")}</p>
         </div>
       ),
     },
@@ -158,7 +158,7 @@ export default function AdminAuditPage() {
               <Card className="hover:bg-accent/50 transition-colors">
                 <CardContent className="pt-4 space-y-2">
                   <div className="font-mono text-xs text-muted-foreground">
-                    {new Date(e.timestamp).toLocaleString("es-AR")}
+                    {new Date(e.createdAt).toLocaleString("es-AR")}
                   </div>
                   <div>
                     <p className="font-medium text-sm font-mono">{e.action}</p>

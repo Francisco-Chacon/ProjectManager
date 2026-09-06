@@ -16,23 +16,22 @@ export class ApiError extends Error {
   }
 }
 
-function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("inverai_token");
+// ── Token en memoria — nunca en localStorage ────────────────────────────────
+// El token vive sólo en esta variable de módulo. Al refrescar la página queda
+// vacío, pero el AuthGuard del backend lee la cookie HttpOnly automáticamente,
+// por lo que la sesión se restaura sin necesidad de exponer el token al DOM.
+let _inMemoryToken: string | null = null;
+
+export function getToken(): string | null {
+  return _inMemoryToken;
 }
 
-function setToken(token: string) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("inverai_token", token);
-  const payload = parseJwt(token);
-  const maxAge = payload?.exp ? payload.exp - Math.floor(Date.now() / 1000) : 86400;
-  document.cookie = `inverai_token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`;
+export function setToken(token: string) {
+  _inMemoryToken = token;
 }
 
-function removeToken() {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("inverai_token");
-  document.cookie = "inverai_token=; path=/; max-age=0; SameSite=Lax";
+export function removeToken() {
+  _inMemoryToken = null;
 }
 
 interface JwtPayload {
@@ -77,6 +76,7 @@ async function refreshToken(): Promise<string | null> {
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ token: currentToken }),
       });
 
@@ -122,15 +122,13 @@ export async function apiClient<T = unknown>(
   const PUBLIC_PATHS = ["/auth/login", "/auth/forgot-password", "/auth/reset-password"];
   const isPublic = PUBLIC_PATHS.some((p) => endpoint.includes(p));
 
-  if (!token && !isPublic) {
-    // Sin token: no hacer la request (evita cascada de 401 al cerrar sesión).
-    throw new ApiError(401, "No autenticado");
-  }
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...((options.headers as Record<string, string>) ?? {}),
   };
+  // Adjuntar Bearer sólo si tenemos el token en memoria.
+  // Si no hay token, `credentials: "include"` envía la cookie HttpOnly y el
+  // AuthGuard del backend la valida directamente — sin exponer el token al JS.
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
@@ -144,23 +142,32 @@ export async function apiClient<T = unknown>(
     return fetch(`${API_BASE_URL}${endpoint}`, {
       ...(options as RequestInit),
       headers: reqHeaders,
+      credentials: "include",
       body: isFormData ? (options.body as BodyInit) : (options.body ? JSON.stringify(options.body) : undefined),
     });
   };
 
   let response = await makeRequest();
 
-  if (response.status === 401 && token && !isRefreshing) {
-    const newToken = await refreshToken();
-    if (newToken) {
-      headers["Authorization"] = `Bearer ${newToken}`;
-      response = await makeRequest();
-    } else {
-      removeToken();
+  if (response.status === 401 && !isPublic) {
+    if (token && !isRefreshing) {
+      const newToken = await refreshToken();
+      if (newToken) {
+        headers["Authorization"] = `Bearer ${newToken}`;
+        response = await makeRequest();
+      } else {
+        removeToken();
+        if (typeof window !== "undefined") {
+          window.location.href = "/login";
+        }
+        throw new ApiError(401, "Sesión expirada. Redirigiendo al login.");
+      }
+    } else if (!token) {
+      // Sin token en memoria y sin cookie válida → redirigir al login
       if (typeof window !== "undefined") {
         window.location.href = "/login";
       }
-      throw new ApiError(401, "Sesión expirada. Redirigiendo al login.");
+      throw new ApiError(401, "No autenticado");
     }
   }
 
@@ -214,6 +221,7 @@ export async function uploadFile<T = unknown>(
     fetch(`${API_BASE_URL}${endpoint}`, {
       method: "POST",
       headers,
+      credentials: "include",
       body: formData,
     });
 
@@ -244,5 +252,3 @@ export async function uploadFile<T = unknown>(
 
   return response.json() as Promise<T>;
 }
-
-export { setToken, removeToken, getToken };

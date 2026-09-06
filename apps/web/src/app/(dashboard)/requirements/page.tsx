@@ -105,7 +105,7 @@ export default function RequirementsPage() {
         <Link href="/chat">
           <Button>
             <Plus className="mr-2 h-4 w-4" />
-            Nueva conversación
+            Nuevo requerimiento
           </Button>
         </Link>
       </div>
@@ -175,7 +175,7 @@ export default function RequirementsPage() {
               {!search && statusFilter === "all" && (
                 <Link href="/chat">
                   <Button variant="outline" size="sm">
-                    Iniciar una nueva conversación
+                    Iniciar nueva conversación de requerimiento
                   </Button>
                 </Link>
               )}

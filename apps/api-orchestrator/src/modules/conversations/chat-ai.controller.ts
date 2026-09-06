@@ -64,7 +64,7 @@ export class ChatAIController {
         makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey }),
       },
       ollama: {
-        keyId: "Ollama_key",
+        keyId: "ollama_key",
         makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey, baseUrl: ollamaBase }),
       },
     };
@@ -73,7 +73,8 @@ export class ChatAIController {
     if (!cfg) return null;
 
     const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", cfg.keyId);
-    if (!apiKey) return null;
+    // Ollama puede funcionar sin API key (instancia local) — solo validamos si no es ollama
+    if (!apiKey && provider !== "ollama") return null;
 
     return { adapter: cfg.makeAdapter(apiKey), keyId: cfg.keyId };
   }

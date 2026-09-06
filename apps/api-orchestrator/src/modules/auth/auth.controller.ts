@@ -1,4 +1,5 @@
-import { Controller, Post, Get, Body, Headers, HttpCode, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
+import { Controller, Post, Get, Body, Headers, Req, Res, HttpCode, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
+import type { Request, Response } from "express";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import escapeHtml from "escape-html";
@@ -26,8 +27,43 @@ export class AuthController {
   @Public()
   @HttpCode(200)
   @ApiOperation({ summary: "Login with email and password" })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto.email, dto.password);
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.login(dto.email, dto.password);
+    // Emitir cookie HttpOnly para que el token nunca sea accesible
+    // desde JavaScript del cliente (mitiga XSS).
+    if (result.accessToken) {
+      const isProduction = process.env["NODE_ENV"] === "production";
+      // Calcular maxAge desde el exp del JWT (fallback: 24 h)
+      try {
+        const payloadB64 = result.accessToken.split(".")[1];
+        const payload = payloadB64 ? JSON.parse(Buffer.from(payloadB64, "base64").toString()) : null;
+        const maxAge = payload?.exp ? (payload.exp - Math.floor(Date.now() / 1000)) * 1000 : 86400000;
+        res.cookie("inverai_token", result.accessToken, {
+          httpOnly: true,
+          secure: isProduction,
+          sameSite: "strict",
+          maxAge,
+          path: "/",
+        });
+      } catch {
+        res.cookie("inverai_token", result.accessToken, {
+          httpOnly: true,
+          secure: isProduction,
+          sameSite: "strict",
+          maxAge: 86400000,
+          path: "/",
+        });
+      }
+    }
+    return result;
+  }
+
+  @Post("logout")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Clear session cookie" })
+  async logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie("inverai_token", { path: "/" });
+    return { message: "Sesión cerrada correctamente" };
   }
 
   @Post("forgot-password")
@@ -92,12 +128,15 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: "Change password after first login or voluntary" })
   async changePassword(
+    @Req() request: Request,
     @Body() body: { currentPassword: string; newPassword: string },
     @Headers("authorization") auth?: string,
     @Headers("x-forwarded-for") forwardedFor?: string,
   ) {
-    const userId = await this.extractUserId(auth);
-    const payload = this.authService.verifyJwt(auth?.slice(7) ?? "");
+    const cookieHeader = request.headers.cookie;
+    const userId = await this.extractUserId(auth, cookieHeader);
+    const token = auth?.startsWith("Bearer ") ? auth.slice(7) : this.extractTokenFromCookie(cookieHeader);
+    const payload = this.authService.verifyJwt(token ?? "");
     const orgId = (payload?.organizationId as string) ?? "";
 
     const ipAddress = forwardedFor?.split(",")[0]?.trim() ?? undefined;
@@ -136,10 +175,12 @@ export class AuthController {
 
   @Get("me")
   @ApiOperation({ summary: "Get current user info from JWT" })
-  async getMe(@Headers("authorization") auth?: string) {
-    const userId = await this.extractUserId(auth);
+  async getMe(@Req() request: Request, @Headers("authorization") auth?: string) {
+    const cookieHeader = request.headers.cookie;
+    const userId = await this.extractUserId(auth, cookieHeader);
 
-    const payload = this.authService.verifyJwt(auth?.slice(7) ?? "");
+    const token = auth?.startsWith("Bearer ") ? auth.slice(7) : this.extractTokenFromCookie(cookieHeader);
+    const payload = this.authService.verifyJwt(token ?? "");
     const tokenVersion = payload?.tokenVersion as number | undefined;
 
     const user = await this.prisma.user.findUnique({
@@ -155,12 +196,24 @@ export class AuthController {
     return { ...me, mustChangePassword: user?.mustChangePassword ?? false };
   }
 
-  private async extractUserId(auth?: string): Promise<string> {
-    if (!auth || !auth.startsWith("Bearer ")) {
-      throw new UnauthorizedException("Token requerido");
-    }
+  private extractTokenFromCookie(cookieHeader?: string): string | null {
+    if (!cookieHeader) return null;
+    const match = cookieHeader.match(/inverai_token=([^;]+)/);
+    return match?.[1] ?? null;
+  }
 
-    const token = auth.slice(7);
+  private async extractUserId(auth?: string, cookieHeader?: string): Promise<string> {
+    let token = "";
+    if (auth?.startsWith("Bearer ")) {
+      token = auth.slice(7);
+    } else {
+      const cookieToken = this.extractTokenFromCookie(cookieHeader);
+      if (cookieToken) {
+        token = cookieToken;
+      } else {
+        throw new UnauthorizedException("Token requerido");
+      }
+    }
     let payload = await this.authService.verifyJwtWithTokenVersion(token);
     if (!payload) {
       payload = this.authService.verifyJwt(token);
