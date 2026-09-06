@@ -105,6 +105,7 @@ RUN addgroup -S inverai && adduser -S inverai -G inverai && \
 
 # Copiar artefactos de produccion desde el builder.
 COPY --from=builder --chown=inverai:inverai /app/node_modules /app/node_modules
+COPY --from=builder --chown=inverai:inverai /app/jobs /app/jobs
 COPY --from=builder --chown=inverai:inverai /app/packages /app/packages
 COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist /app/apps/api-orchestrator/dist
 COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/package.json /app/apps/api-orchestrator/package.json
