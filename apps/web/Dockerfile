@@ -2,22 +2,8 @@
 # =============================================================================
 # InverAI — apps/web (Next.js Frontend) — PRODUCTION IMAGE
 # =============================================================================
-# Multi-stage build que produce la imagen lista para produccion usando el
-# output "standalone" de Next.js (configurado en apps/web/next.config.ts).
-#
+# Multi-stage build con output standalone de Next.js.
 # Build context: raiz del monorepo.
-# Ejemplo:
-#   docker build -f apps/web/Dockerfile \
-#     --build-arg API_UPSTREAM_URL=http://api-orchestrator:4000 \
-#     -t inverai/web:0.0.1 .
-#
-# NOTAS DE COMPATIBILIDAD
-#  - Stage unico (no se separan deps/builder) para evitar el problema de
-#    junctions de Windows al cruzar entre stages via COPY --from=.
-#  - El orden de COPY respeta el cache de Docker:
-#      1) package.json + lockfile -> se cachea salvo cambios en deps
-#      2) pnpm install            -> costoso, se reutiliza si deps no cambian
-#      3) COPY . .                -> resto del codigo fuente (rapido)
 # =============================================================================
 
 ARG NODE_VERSION=22-alpine
@@ -28,23 +14,52 @@ FROM node:${NODE_VERSION} AS builder
 WORKDIR /app
 ENV CI=true
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV HUSKY=0
 
-# Instalar corepack y pnpm con la version fijada por el repo.
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-# (1) Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
+# ─── (1) Copiar TODOS los manifiestos del workspace ─────────────────────
+# pnpm install --frozen-lockfile necesita que CADA importer del lockfile
+# tenga su package.json presente, aunque no sea dependencia directa.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+
+# apps
 COPY apps/web/package.json apps/web/tsconfig.json apps/web/next.config.ts apps/web/tailwind.config.ts apps/web/postcss.config.mjs ./apps/web/
+COPY apps/api-orchestrator/package.json ./apps/api-orchestrator/
+
+# packages
+COPY packages/agent-runtime-adapters/package.json ./packages/agent-runtime-adapters/
+COPY packages/authorization/package.json ./packages/authorization/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/domain/package.json ./packages/domain/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/forgejo-adapter/package.json ./packages/forgejo-adapter/
+COPY packages/github-adapter/package.json ./packages/github-adapter/
+COPY packages/observability/package.json ./packages/observability/
+COPY packages/provider-adapters/package.json ./packages/provider-adapters/
+COPY packages/secret-manager-adapters/package.json ./packages/secret-manager-adapters/
+COPY packages/storage-adapters/package.json ./packages/storage-adapters/
+COPY packages/testing/package.json ./packages/testing/
 
-# (2) Instalar dependencias. --network-concurrency=4 y --child-concurrency=2
-# evitan EAGAIN bajo carga en runners con recursos limitados.
+# jobs
+COPY jobs/graphify-job/package.json ./jobs/graphify-job/
+COPY jobs/skillopt-job/package.json ./jobs/skillopt-job/
+
+# infra
+COPY infra/database/package.json ./infra/database/
+
+# services (no se compilan, pero pnpm necesita sus package.json)
+COPY services/codebase-memory-mcp/package.json ./services/codebase-memory-mcp/
+COPY services/hermes-agent/package.json ./services/hermes-agent/
+COPY services/opencode-runtime/package.json ./services/opencode-runtime/
+COPY services/pi-worker/package.json ./services/pi-worker/
+COPY services/sandbox-manager/package.json ./services/sandbox-manager/
+
+# ─── (2) Instalar dependencias ──────────────────────────────────────────
 RUN pnpm install --frozen-lockfile --prod=false \
     --network-concurrency=4 --child-concurrency=2
 
-# (3) Copiar el resto del codigo fuente (.dockerignore excluye node_modules,
-# por lo que los symlinks de pnpm no se ven afectados).
+# ─── (3) Copiar codigo fuente ──────────────────────────────────────────
 COPY . .
 
 # Compilar paquetes workspace de los que depende apps/web
@@ -55,7 +70,7 @@ RUN pnpm --filter @inverai/contracts build && \
 WORKDIR /app/apps/web
 RUN pnpm build
 
-# Limpiar caches y archivos no necesarios para runtime.
+# Limpiar caches.
 WORKDIR /app
 RUN pnpm store prune && \
     rm -rf /app/packages/*/.git /app/packages/*/src /app/apps/*/src /tmp/*
@@ -73,9 +88,6 @@ ENV API_UPSTREAM_URL=http://api-orchestrator:4000
 RUN addgroup -S inverai && adduser -S inverai -G inverai && \
     apk add --no-cache wget ca-certificates
 
-# Next.js standalone incluye el server.js en /app/apps/web y un subset de
-# node_modules con las deps necesarias. Ademas hay que copiar .next/static
-# y public/ manualmente.
 COPY --from=builder --chown=inverai:inverai /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=inverai:inverai /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=inverai:inverai /app/apps/web/public ./apps/web/public
