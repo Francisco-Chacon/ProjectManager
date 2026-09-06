@@ -110,6 +110,10 @@ COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/dist /app
 COPY --from=builder --chown=inverai:inverai /app/apps/api-orchestrator/package.json /app/apps/api-orchestrator/package.json
 COPY --from=builder --chown=inverai:inverai /app/infra/database/prisma /app/infra/database/prisma
 
+# Copiar pnpm-lock.yaml para que pnpm pueda regenerar Prisma Client
+COPY --from=builder /app/pnpm-lock.yaml /app/pnpm-lock.yaml
+COPY --from=builder /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+
 # Re-generar cliente Prisma en el runner usando la version 6.2.1 fijada
 # por el repo. Garantiza que el cliente generado es compatible con el
 # schema actual aunque la imagen base del runner difiera del builder.
