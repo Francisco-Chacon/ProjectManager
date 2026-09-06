@@ -14,6 +14,7 @@ WORKDIR /app
 ENV CI=true
 ENV NODE_ENV=production
 ENV PORT=4000
+ENV HUSKY=0
 
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate && \
     addgroup -S inverai && adduser -S inverai -G inverai && \
