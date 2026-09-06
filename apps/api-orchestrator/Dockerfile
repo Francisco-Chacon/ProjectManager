@@ -83,6 +83,7 @@ RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/forgejo-adapter build && \
     pnpm --filter @inverai/agent-runtime-adapters build && \
     pnpm --filter @inverai/storage-adapters build && \
+    pnpm --filter @inverai/skillopt-job build && \
     pnpm --filter @inverai/api-orchestrator build
 
 # Limpiar caches y archivos no necesarios para runtime (reduce tamano de imagen).
