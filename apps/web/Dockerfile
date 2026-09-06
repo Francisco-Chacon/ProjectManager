@@ -12,11 +12,12 @@
 #     -t inverai/web:0.0.1 .
 #
 # NOTAS DE COMPATIBILIDAD
-#  - Stages deps y builder unificados para evitar el problema de junctions
-#    de Windows que no se traducen correctamente a symlinks Linux durante
-#    COPY entre stages (rompe los symlinks que pnpm crea para workspace deps).
-#  - Re-instalacion defensiva tras COPY . . para restaurar cualquier symlink
-#    que el source tree hubiera podido sobreescribir.
+#  - Stage unico (no se separan deps/builder) para evitar el problema de
+#    junctions de Windows al cruzar entre stages via COPY --from=.
+#  - El orden de COPY respeta el cache de Docker:
+#      1) package.json + lockfile -> se cachea salvo cambios en deps
+#      2) pnpm install            -> costoso, se reutiliza si deps no cambian
+#      3) COPY . .                -> resto del codigo fuente (rapido)
 # =============================================================================
 
 ARG NODE_VERSION=22-alpine
@@ -31,21 +32,20 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Instalar corepack y pnpm con la version fijada por el repo.
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-# Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
+# (1) Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/tsconfig.json apps/web/next.config.ts apps/web/tailwind.config.ts apps/web/postcss.config.mjs ./apps/web/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/domain/package.json ./packages/domain/
 
-# Instalar dependencias (incluyendo devDeps de los workspace packages).
-RUN pnpm install --frozen-lockfile --prod=false
+# (2) Instalar dependencias. --network-concurrency=4 y --child-concurrency=2
+# evitan EAGAIN bajo carga en runners con recursos limitados.
+RUN pnpm install --frozen-lockfile --prod=false \
+    --network-concurrency=4 --child-concurrency=2
 
-# Copiar el resto del codigo fuente (.dockerignore excluye node_modules).
+# (3) Copiar el resto del codigo fuente (.dockerignore excluye node_modules,
+# por lo que los symlinks de pnpm no se ven afectados).
 COPY . .
-
-# Re-instalar para restaurar symlinks/bins que el source tree (junctions de
-# Windows) pueda haber alterado tras COPY . .
-RUN pnpm install --frozen-lockfile --prod=false --prefer-offline
 
 # Compilar paquetes workspace de los que depende apps/web
 RUN pnpm --filter @inverai/contracts build && \

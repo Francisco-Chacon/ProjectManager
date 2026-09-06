@@ -15,9 +15,13 @@
 #  - Prisma se ejecuta con `pnpm --filter @inverai/database exec prisma ...`
 #    para usar la version 6.2.1 fijada por el repo. NUNCA `npx prisma ...`
 #    porque descarga Prisma 7.x (incompatible con el schema actual: P1012).
-#  - El stage deps+builder esta unificado para evitar el problema de junctions
-#    de Windows que no se traducen correctamente a symlinks Linux durante
-#    el COPY --from=deps.
+#  - Stage unico (no se separan deps/builder) para evitar el problema de
+#    junctions de Windows al cruzar entre stages via COPY --from=.
+#  - El orden de COPY respeta el cache de Docker:
+#      1) package.json + lockfile     -> se cachea salvo cambios en deps
+#      2) pnpm install                -> costoso, se reutiliza si deps no cambian
+#      3) COPY . .                    -> resto del codigo fuente (rapido)
+#      4) prisma generate             -> solo se invalida si cambia el schema
 # =============================================================================
 
 ARG NODE_VERSION=22-alpine
@@ -31,7 +35,7 @@ ENV CI=true
 # Instalar corepack y pnpm con la version fijada por el repo.
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-# Copiar SOLO package.json + lockfile para cachear la instalacion.
+# (1) Copiar SOLO package.json + lockfile + configs para cachear la instalacion.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/api-orchestrator/package.json apps/api-orchestrator/tsconfig.json apps/api-orchestrator/tsconfig.build.json apps/api-orchestrator/nest-cli.json apps/api-orchestrator/.swcrc ./apps/api-orchestrator/
 
@@ -55,31 +59,18 @@ COPY jobs/skillopt-job/package.json ./jobs/skillopt-job/
 # Database (Prisma) - aqui esta `prisma@6.2.1` como devDep
 COPY infra/database/package.json ./infra/database/
 
-# Instalar dependencias del workspace (incluyendo devDeps porque `prisma`
+# (2) Instalar dependencias del workspace (incluyendo devDeps porque `prisma`
 # es devDep de @inverai/database y se necesita para `prisma generate`).
-# Se hace en este stage (no en uno deps separado) para evitar el problema
-# de junctions de Windows que no se traducen correctamente a symlinks
-# Linux durante COPY entre stages.
-RUN pnpm install --frozen-lockfile --prod=false
+# --network-concurrency=4 y --child-concurrency=2 evitan EAGAIN bajo carga.
+RUN pnpm install --frozen-lockfile --prod=false \
+    --network-concurrency=4 --child-concurrency=2
 
-# Copiar el schema de Prisma explícitamente ANTES de generar, para que
-# prisma generate pueda encontrarlo sin necesidad de hacer COPY . . previo.
-COPY infra/database/prisma/schema.prisma /app/infra/database/prisma/schema.prisma
-COPY infra/database/prisma/migrations /app/infra/database/prisma/migrations
-
-# Generar Prisma Client usando la version 6.2.1 fijada por el repo
-# (declarada como devDep en @inverai/database).
-RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
-
-# Copiar el resto del codigo fuente (.dockerignore excluye node_modules).
+# (3) Copiar el resto del codigo fuente (.dockerignore excluye node_modules,
+# por lo que los symlinks de pnpm no se ven afectados).
 COPY . .
 
-# Re-instalar dependencias para restaurar posibles binarios/links que
-# `COPY . .` haya podido alterar (en Windows+BuildKit, junctions/symlinks
-# del source tree pueden sobreescribir los symlinks que pnpm creo).
-RUN pnpm install --frozen-lockfile --prod=false --prefer-offline
-
-# Re-generar Prisma Client por la misma razon.
+# (4) Generar Prisma Client usando la version 6.2.1 fijada por el repo.
+# Encuentra schema.prisma en el source tree copiado en (3).
 RUN pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma
 
 # Compilar en orden topologico: workspace packages -> app
