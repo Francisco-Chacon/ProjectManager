@@ -76,7 +76,7 @@ export class ChatAIController {
     // Ollama puede funcionar sin API key (instancia local) — solo validamos si no es ollama
     if (!apiKey && provider !== "ollama") return null;
 
-    return { adapter: cfg.makeAdapter(apiKey), keyId: cfg.keyId };
+    return { adapter: cfg.makeAdapter(apiKey ?? ""), keyId: cfg.keyId };
   }
   @Post(":id/upload")
   @UseInterceptors(FileInterceptor("file"))
