@@ -81,14 +81,10 @@ RUN pnpm --filter @inverai/contracts build && \
     pnpm --filter @inverai/skillopt-job build && \
     pnpm --filter @inverai/api-orchestrator build
 
-# ─── (6) Eliminar devDeps ───────────────────────────────────────────────
-# IMPORTANTE: borrar el script prepare ANTES de prune, porque prune
-# elimina husky (devDep) y luego intenta ejecutar "prepare": "husky"
-# que ya no existe → ELIFECYCLE crash.
-RUN npm pkg delete scripts.prepare && \
-    pnpm prune --prod && \
-    pnpm store prune && \
-    rm -rf /tmp/*
+# ─── (6) Limpiar caches ──────────────────────────────────────────────────
+# NO usar pnpm prune --prod: rompe los symlinks del workspace y deja
+# modulos de produccion (reflect-metadata, etc.) inaccesibles.
+RUN pnpm store prune && rm -rf /tmp/*
 
 # Los archivos de root ya son legibles (644/755). Solo chown dirs que necesiten escritura en runtime.
 USER inverai
