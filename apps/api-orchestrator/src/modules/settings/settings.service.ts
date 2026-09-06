@@ -156,7 +156,7 @@ export class SettingsService {
       {
         group: "email",
         key: "ssl",
-        value: "true",
+        value: "false",
         label: "SSL",
         type: "boolean",
         isSensitive: false,
