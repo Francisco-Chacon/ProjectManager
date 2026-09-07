@@ -20,20 +20,6 @@ function parseToken(token: string): JwtPayload | null {
   }
 }
 
-function extractTokenFromRequest(request: NextRequest): string | null {
-  // Primero intentar obtener la cookie HttpOnly
-  const cookieToken = request.cookies.get('inverai_token')?.value;
-  if (cookieToken) return cookieToken;
-
-  // Fallback: intentar obtener el token del header Authorization
-  const authHeader = request.headers.get('authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7);
-  }
-
-  return null;
-}
-
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -46,7 +32,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = extractTokenFromRequest(request);
+  const token = request.cookies.get('inverai_token')?.value;
 
   if (
     pathname.startsWith('/login') ||

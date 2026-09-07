@@ -1,6 +1,6 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api/v1';
 
-type RequestOptions = Omit<RequestInit, "body"> & {
+type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
 };
 
@@ -10,7 +10,7 @@ export class ApiError extends Error {
 
   constructor(status: number, message: string, data?: unknown) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.data = data;
   }
@@ -46,7 +46,7 @@ interface JwtPayload {
 
 function parseJwt(token: string): JwtPayload | null {
   try {
-    const payload = token.split(".")[1];
+    const payload = token.split('.')[1];
     if (!payload) return null;
     const decoded = atob(payload);
     return JSON.parse(decoded) as JwtPayload;
@@ -74,9 +74,9 @@ async function refreshToken(): Promise<string | null> {
       if (!currentToken) return null;
 
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ token: currentToken }),
       });
 
@@ -100,11 +100,11 @@ async function refreshToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-async function showToast(message: string, variant: "default" | "destructive" = "destructive") {
+async function showToast(message: string, variant: 'default' | 'destructive' = 'destructive') {
   try {
-    const { toast } = await import("@/hooks/use-toast");
+    const { toast } = await import('@/hooks/use-toast');
     toast({
-      title: variant === "destructive" ? "Error" : "Aviso",
+      title: variant === 'destructive' ? 'Error' : 'Aviso',
       description: message,
       variant,
     });
@@ -119,69 +119,72 @@ export async function apiClient<T = unknown>(
 ): Promise<T> {
   const token = getToken();
   // Endpoints públicos que no requieren token (login, recovery).
-  const PUBLIC_PATHS = ["/auth/login", "/auth/forgot-password", "/auth/reset-password"];
+  const PUBLIC_PATHS = ['/auth/login', '/auth/forgot-password', '/auth/reset-password'];
   const isPublic = PUBLIC_PATHS.some((p) => endpoint.includes(p));
 
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) ?? {}),
   };
   // Adjuntar Bearer sólo si tenemos el token en memoria.
   // Si no hay token, `credentials: "include"` envía la cookie HttpOnly y el
   // AuthGuard del backend la valida directamente — sin exponer el token al JS.
   if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   const makeRequest = () => {
-    const isFormData = typeof options.body === "object" && options.body !== null && "append" in options.body;
+    const isFormData =
+      typeof options.body === 'object' && options.body !== null && 'append' in options.body;
     const reqHeaders = { ...headers };
     if (isFormData) {
-      delete reqHeaders["Content-Type"];
+      delete reqHeaders['Content-Type'];
     }
     return fetch(`${API_BASE_URL}${endpoint}`, {
       ...(options as RequestInit),
       headers: reqHeaders,
-      credentials: "include",
-      body: isFormData ? (options.body as BodyInit) : (options.body ? JSON.stringify(options.body) : undefined),
+      credentials: 'include',
+      body: isFormData
+        ? (options.body as BodyInit)
+        : options.body
+          ? JSON.stringify(options.body)
+          : undefined,
     });
   };
 
   let response = await makeRequest();
 
   if (response.status === 401 && !isPublic) {
+    const isLoginPage = typeof window !== 'undefined' && window.location.pathname === '/login';
+
     if (token && !isRefreshing) {
       const newToken = await refreshToken();
       if (newToken) {
-        headers["Authorization"] = `Bearer ${newToken}`;
+        headers['Authorization'] = `Bearer ${newToken}`;
         response = await makeRequest();
       } else {
         removeToken();
-        if (typeof window !== "undefined") {
-          window.location.href = "/login";
+        if (!isLoginPage && typeof window !== 'undefined') {
+          window.location.href = '/login';
         }
-        throw new ApiError(401, "Sesión expirada. Redirigiendo al login.");
+        throw new ApiError(401, 'Sesión expirada. Redirigiendo al login.');
       }
     } else if (!token) {
       // Sin token en memoria y sin cookie válida → redirigir al login
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
+      if (!isLoginPage && typeof window !== 'undefined') {
+        window.location.href = '/login';
       }
-      throw new ApiError(401, "No autenticado");
+      throw new ApiError(401, 'No autenticado');
     }
   }
 
   if (response.status === 403) {
-    await showToast("No tenés permisos para realizar esta acción.");
+    await showToast('No tenés permisos para realizar esta acción.');
   }
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new ApiError(
-      response.status,
-      data?.message ?? data?.error ?? response.statusText,
-      data,
-    );
+    throw new ApiError(response.status, data?.message ?? data?.error ?? response.statusText, data);
   }
 
   if (response.status === 204) {
@@ -193,35 +196,35 @@ export async function apiClient<T = unknown>(
 
 export const api = {
   get: <T = unknown>(endpoint: string, options?: RequestOptions) =>
-    apiClient<T>(endpoint, { ...options, method: "GET" }),
+    apiClient<T>(endpoint, { ...options, method: 'GET' }),
 
   post: <T = unknown>(endpoint: string, body?: unknown, options?: RequestOptions) =>
-    apiClient<T>(endpoint, { ...options, method: "POST", body }),
+    apiClient<T>(endpoint, { ...options, method: 'POST', body }),
 
   patch: <T = unknown>(endpoint: string, body?: unknown, options?: RequestOptions) =>
-    apiClient<T>(endpoint, { ...options, method: "PATCH", body }),
+    apiClient<T>(endpoint, { ...options, method: 'PATCH', body }),
 
   delete: <T = unknown>(endpoint: string, options?: RequestOptions) =>
-    apiClient<T>(endpoint, { ...options, method: "DELETE" }),
+    apiClient<T>(endpoint, { ...options, method: 'DELETE' }),
 };
 
 export async function uploadFile<T = unknown>(
   endpoint: string,
   file: File,
-  fieldName = "file",
+  fieldName = 'file',
 ): Promise<T> {
   const token = getToken();
   const formData = new FormData();
   formData.append(fieldName, file);
 
   const headers: Record<string, string> = {};
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const makeRequest = () =>
     fetch(`${API_BASE_URL}${endpoint}`, {
-      method: "POST",
+      method: 'POST',
       headers,
-      credentials: "include",
+      credentials: 'include',
       body: formData,
     });
 
@@ -230,24 +233,20 @@ export async function uploadFile<T = unknown>(
   if (response.status === 401 && token && !isRefreshing) {
     const newToken = await refreshToken();
     if (newToken) {
-      headers["Authorization"] = `Bearer ${newToken}`;
+      headers['Authorization'] = `Bearer ${newToken}`;
       response = await makeRequest();
     } else {
       removeToken();
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
       }
-      throw new ApiError(401, "Sesión expirada. Redirigiendo al login.");
+      throw new ApiError(401, 'Sesión expirada. Redirigiendo al login.');
     }
   }
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new ApiError(
-      response.status,
-      data?.message ?? data?.error ?? response.statusText,
-      data,
-    );
+    throw new ApiError(response.status, data?.message ?? data?.error ?? response.statusText, data);
   }
 
   return response.json() as Promise<T>;
