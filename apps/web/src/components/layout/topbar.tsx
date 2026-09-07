@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { Bell } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Bell } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,31 +12,30 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { useAuth } from "@/hooks/use-auth";
-import { useTasks } from "@/hooks/use-tasks";
-import { useRouter } from "next/navigation";
+} from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/hooks/use-auth';
+import { useTasks } from '@/hooks/use-tasks';
+import { useRouter } from 'next/navigation';
 
 export function Topbar() {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const { data: activeTasks } = useTasks({ status: "running" });
+  const { data: activeTasks } = useTasks({ status: 'running' });
   const notificationCount = activeTasks?.length ?? 0;
 
   const initials = user?.name
     ? user.name
-        .split(" ")
+        .split(' ')
         .map((n) => n[0])
-        .join("")
+        .join('')
         .toUpperCase()
         .slice(0, 2)
-    : "??";
+    : '??';
 
   const primaryRole = user?.roles[0] ?? null;
 
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
+  const handleLogout = async () => {
+    await logout();
   };
 
   return (
@@ -79,9 +78,7 @@ export function Topbar() {
                 onClick={() => router.push(`/tasks/${task.id}`)}
               >
                 <span className="text-sm font-medium">{task.id?.slice(0, 8)}...</span>
-                <span className="text-xs text-muted-foreground">
-                  Estado: {task.status}
-                </span>
+                <span className="text-xs text-muted-foreground">Estado: {task.status}</span>
               </DropdownMenuItem>
             ))
           )}
@@ -89,7 +86,11 @@ export function Topbar() {
       </DropdownMenu>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="relative h-9 w-9 rounded-full" aria-label="Menú de usuario">
+          <Button
+            variant="ghost"
+            className="relative h-9 w-9 rounded-full"
+            aria-label="Menú de usuario"
+          >
             <Avatar className="h-9 w-9">
               <AvatarFallback className="text-xs">{initials}</AvatarFallback>
             </Avatar>
@@ -101,7 +102,9 @@ export function Topbar() {
               <p className="text-sm font-medium leading-none">{user?.name}</p>
               <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
               {user?.organizationName && (
-                <p className="text-xs leading-none text-muted-foreground">{user.organizationName}</p>
+                <p className="text-xs leading-none text-muted-foreground">
+                  {user.organizationName}
+                </p>
               )}
             </div>
           </DropdownMenuLabel>

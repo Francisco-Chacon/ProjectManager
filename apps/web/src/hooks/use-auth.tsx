@@ -26,7 +26,7 @@ interface AuthContextValue {
   permissions: string[];
   can: (permission: string) => boolean;
   login: (email: string, password: string) => Promise<{ mustChangePassword: boolean }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -115,14 +115,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [loginMutation],
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     // Limpiar token en memoria y pedir al backend que expire la cookie HttpOnly
     removeToken();
-    api.post('/auth/logout').catch(() => {});
     queryClient.setQueryData(['auth', 'me'], null);
     queryClient.cancelQueries();
     queryClient.clear();
-    router.push('/login');
+
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      router.replace('/login');
+    }
   }, [queryClient, router]);
 
   const permissions = useMemo(() => user?.permissions ?? [], [user?.permissions]);
