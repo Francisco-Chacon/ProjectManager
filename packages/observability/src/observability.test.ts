@@ -2,14 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert";
 
 describe("observability package", () => {
-  it("placeholder returns expected string", async () => {
-    const { placeholder } = await import("./index");
-    assert.strictEqual(
-      placeholder(),
-      "Observability package — real implementation with Pino, OpenTelemetry, and Prometheus",
-    );
-  });
-
   it("redactSecrets redacts API keys", async () => {
     const { redactSecrets } = await import("./index");
     const result = redactSecrets({ apiKey: "sk-proj-1234567890123456789012345678901234567890" }) as Record<string, unknown>;
