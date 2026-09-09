@@ -2,11 +2,11 @@ import { Controller, Post, Get, Param, Body, ForbiddenException, UploadedFile, U
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
 import type { Response } from "express";
-import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
 import type { ChatMessage, ChatRole, ChatOptions, ChatResponse, CorrelationId, Result } from "@inverai/contracts";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { SettingsService } from "../settings/settings.service";
+import { ProviderService } from "../providers/provider.service";
+import { ModelProviderRegistry } from "../provider-access/model-provider.registry";
 import { BudgetService } from "../budgets/budget.service";
 import { FileUploadService } from "./file-upload.service";
 
@@ -25,8 +25,6 @@ function estimateMaxCostCents(model: string): number {
   return getModelCostCents(model);
 }
 
-const OLLAMA_DEFAULT_BASE = "https://ollama.com/v1";
-
 @ApiTags("Chat")
 @Controller("conversations")
 export class ChatAIController {
@@ -34,17 +32,14 @@ export class ChatAIController {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly settingsService: SettingsService,
+    private readonly providerService: ProviderService,
+    private readonly modelProviderRegistry: ModelProviderRegistry,
     private readonly budgetService: BudgetService,
     private readonly fileUploadService: FileUploadService,
   ) {}
 
   private async ollamaBaseUrl(orgId: string): Promise<string> {
-    const provider = await this.prisma.provider.findFirst({
-      where: { organizationId: orgId, name: { equals: "Ollama", mode: "insensitive" } },
-      select: { baseUrl: true },
-    });
-    return provider?.baseUrl?.trim() || OLLAMA_DEFAULT_BASE;
+    return this.providerService.getBaseUrl(orgId, "ollama") || "https://ollama.com/v1";
   }
 
   private async resolveChatAdapter(
@@ -52,30 +47,15 @@ export class ChatAIController {
     providerName: string,
   ): Promise<{ adapter: ChatAdapter; keyId: string } | null> {
     const provider = providerName.toLowerCase();
-    const ollamaBase = provider === "ollama" ? await this.ollamaBaseUrl(orgId) : "";
+    const factory = this.modelProviderRegistry.resolve(provider);
+    if (!factory) return null;
 
-    const configs: Record<string, { keyId: string; makeAdapter: (key: string) => ChatAdapter }> = {
-      openrouter: {
-        keyId: "openrouter_key",
-        makeAdapter: (apiKey) => new OpenRouterAdapter({ apiKey }),
-      },
-      openai: {
-        keyId: "openai_key",
-        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey }),
-      },
-      ollama: {
-        keyId: "Ollama_key",
-        makeAdapter: (apiKey) => new OpenAIDirectAdapter({ apiKey, baseUrl: ollamaBase }),
-      },
-    };
-
-    const cfg = configs[provider];
-    if (!cfg) return null;
-
-    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", cfg.keyId);
+    const keyId = provider === "ollama" ? "ollama" : provider;
+    const apiKey = await this.providerService.getApiKey(orgId, keyId);
     if (!apiKey) return null;
 
-    return { adapter: cfg.makeAdapter(apiKey), keyId: cfg.keyId };
+    const baseUrl = provider === "ollama" ? await this.ollamaBaseUrl(orgId) : undefined;
+    return { adapter: factory.makeAdapter({ apiKey, baseUrl }) as ChatAdapter, keyId };
   }
   @Post(":id/upload")
   @UseInterceptors(FileInterceptor("file"))
@@ -201,7 +181,9 @@ export class ChatAIController {
 
         // Try to generate a draft requirement
         try {
-          const reqProvider = (conversation.model?.split("/")[0] ?? "openrouter").toLowerCase();
+          const modelParts = conversation.model?.split("/");
+          const reqProvider = modelParts && modelParts[0] ? modelParts[0].toLowerCase() : null;
+          if (!reqProvider || !conversation.model) return;
           const resolved = await this.resolveChatAdapter(conversation.organizationId, reqProvider);
           if (resolved) {
             const { adapter } = resolved;
@@ -210,7 +192,7 @@ export class ChatAIController {
                 { role: "system", content: `Eres un analista de requerimientos. Convierte solicitudes informales en requerimientos formales. Responde SOLO con JSON válido:\n{\n  "title": "título corto",\n  "description": "descripción detallada",\n  "scope": "alcance incluido y excluido",\n  "acceptanceCriteria": ["criterio 1", "criterio 2"],\n  "priority": "low|medium|high|critical",\n  "pendingQuestions": ["pregunta si falta info"],\n  "confidence": "high|medium|low"\n}` },
                 { role: "user", content: `Genera un requerimiento formal basado en estas solicitudes del cliente:\n\n${combinedContent}` },
               ],
-              { model: AI_DEFAULTS.requirementGeneration.model, maxTokens: AI_DEFAULTS.requirementGeneration.maxTokens, temperature: AI_DEFAULTS.requirementGeneration.temperature },
+              { model: conversation.model, maxTokens: AI_DEFAULTS.requirementGeneration.maxTokens, temperature: AI_DEFAULTS.requirementGeneration.temperature },
               id as CorrelationId,
             );
             if (!result.ok) throw new Error(result.error.message);
@@ -255,13 +237,20 @@ export class ChatAIController {
       data: { conversationId: id, role: "user", content: dto.message },
     });
 
-    const provider = (dto.provider ?? "openrouter").toLowerCase();
+    const provider = (dto.provider ?? "").toLowerCase();
+    if (!provider) {
+      return { error: "No se especificó un proveedor. Seleccioná un proveedor para continuar.", userMessage: userMsg };
+    }
 
     const resolved = await this.resolveChatAdapter(orgId, provider);
     if (!resolved) {
       return { error: `Proveedor "${dto.provider}" no soportado o key no configurada.`, userMessage: userMsg };
     }
     const { adapter, keyId } = resolved;
+
+    if (!dto.model) {
+      return { error: "No se especificó un modelo para el proveedor seleccionado.", userMessage: userMsg };
+    }
 
     let generatedTitle: string | undefined;
     if (existingMessageCount === 0) {
@@ -271,7 +260,7 @@ export class ChatAIController {
             { role: "system", content: "Eres un experto en nombrar conversaciones. Genera un título corto y descriptivo (máximo 6 palabras, sin puntuación final, en el idioma del usuario) para esta conversación. Responde SOLO con el título, sin comillas ni texto extra." },
             { role: "user", content: dto.message },
           ],
-          { model: dto.model || AI_DEFAULTS.chat, maxTokens: 20, temperature: 0.3 },
+          { model: dto.model, maxTokens: 20, temperature: 0.3 },
           id as CorrelationId,
         );
         if (titleResult.ok) {
@@ -321,7 +310,7 @@ export class ChatAIController {
       take: 20,
     });
 
-    const activeModel = dto.model || AI_DEFAULTS.chat;
+    const activeModel = dto.model;
     const maxCost = estimateMaxCostCents(activeModel);
 
     const budgetCheck = await this.budgetService.checkBudget(orgId, maxCost);

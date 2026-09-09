@@ -17,12 +17,16 @@ function toAppError(code: string, message: string, error?: unknown): AppError {
 }
 
 function buildOpenCodeCommand(context: TaskContext, config: AgentRuntimeConfig): string {
+  const model = context.model;
+  if (!model) {
+    throw new Error("No se especificó un modelo para la ejecución del agente.");
+  }
   const args = [
     "opencode",
     "run",
     "--format", "json",
     "--auto",
-    "--model", context.model ?? "openai/gpt-4o",
+    "--model", model,
     "--dir", config.permissions.allowedPaths[0] ?? "/workspace",
   ];
 
@@ -146,6 +150,7 @@ export class OpenCodeAdapter extends BaseRuntimeAdapter {
               provider: context.provider,
               skills: context.skills ?? [],
               repositoryUrl: context.repositoryUrl,
+              taskType: context.taskType,
             },
           }),
           signal: controller.signal,

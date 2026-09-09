@@ -8,16 +8,12 @@ import { BudgetService } from "../budgets/budget.service";
 import { CheckpointService } from "../checkpoint/checkpoint.service";
 import { NotificationService } from "../notifications/notification.service";
 import { createRuntimeAdapter, getRuntimeEntry } from "./runtime-factory";
-import {
-  GitHubAdapter,
-  GitHubAdapterConfig,
-  GitHubTokenResolver,
-  buildPRBody,
-} from "@inverai/github-adapter";
-import { ForgejoAdapter, ForgejoAdapterConfig } from "@inverai/forgejo-adapter";
+import { buildPRBody } from "@inverai/github-adapter";
 import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
 import { SettingsService } from "../settings/settings.service";
+import { CryptoService } from "../../common/crypto.service";
 import { AI_DEFAULTS } from "../../common/ai-config";
+import { GitProviderRegistry } from "./git-provider.registry";
 import type {
   AgentRuntimePort,
   GitHostingPort,
@@ -28,7 +24,6 @@ import type {
   AgentSkill,
   AgentTool,
   FileOperation,
-  GitHostingProvider,
   TaskId,
   RunId,
   CorrelationId,
@@ -53,8 +48,6 @@ const DEFAULT_ESTIMATED_COST_CENTS = 500;
 @Injectable()
 export class TaskOrchestratorService {
   private readonly logger = new Logger(TaskOrchestratorService.name);
-  private gitHostingAdapter: GitHostingPort | null = null;
-  private forgejoAdapter: ForgejoAdapter | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -65,88 +58,26 @@ export class TaskOrchestratorService {
     private readonly notificationService: NotificationService,
     private readonly githubUserTokenSource: GitHubUserTokenSource,
     private readonly settingsService: SettingsService,
-    @Optional() @Inject(GIT_HOSTING_PORT_TOKEN) injectedGitHosting?: GitHostingPort,
+    private readonly crypto: CryptoService,
+    private readonly gitProviderRegistry: GitProviderRegistry,
     @Optional() @Inject(RUNTIME_PORT_TOKEN) private readonly injectedRuntime?: AgentRuntimePort,
     @Optional() @Inject(SANDBOX_PORT_TOKEN) private readonly sandbox?: SandboxPort,
     @Optional() @InjectQueue("graphify-analysis") private readonly graphifyQueue?: Queue,
     @Optional() @InjectQueue("task-execution") private readonly taskQueue?: Queue,
-  ) {
-    if (injectedGitHosting) {
-      this.gitHostingAdapter = injectedGitHosting;
-    }
-  }
+  ) {}
 
   private async getGitHosting(
     repository?: { platform?: string; fullName?: string; organizationId?: string },
     userId?: string,
   ): Promise<GitHostingPort> {
-    const platform: GitHostingProvider = (repository?.platform || "github") as GitHostingProvider;
+    const platform = (repository?.platform || "github").toLowerCase();
+    const orgId = repository?.organizationId;
 
-    if (platform === "forgejo") {
-      if (!this.forgejoAdapter) {
-        const orgId = repository?.organizationId;
-        let forgejoUrl = process.env["FORGEJO_URL"] ?? "";
-        let forgejoToken = process.env["FORGEJO_TOKEN"] ?? "";
-
-        if (orgId) {
-          const dbUrl = (await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_url"))?.trim();
-          const dbToken = (await this.settingsService.getRawValue(orgId, "git_hosting", "forgejo_token"))?.trim();
-          if (dbUrl) forgejoUrl = dbUrl;
-          if (dbToken) forgejoToken = dbToken;
-        }
-
-        if (!forgejoUrl || !forgejoToken) {
-          throw new Error(
-            "Repository configured with platform=forgejo but Forgejo URL and token are not set. " +
-            "Configure them in Admin > Settings > Forgejo or via FORGEJO_URL/FORGEJO_TOKEN env vars.",
-          );
-        }
-        this.forgejoAdapter = new ForgejoAdapter({
-          baseUrl: forgejoUrl,
-          token: forgejoToken,
-        });
-      }
-      return this.forgejoAdapter;
-    }
-
-    // GitHub (default)
-    if (!this.gitHostingAdapter) {
-      const orgId = repository?.organizationId;
-
-      let appId = process.env["GITHUB_APP_ID"] ?? "";
-      let privateKey = (process.env["GITHUB_APP_PRIVATE_KEY"] ?? "").replace(/\\n/g, "\n");
-      let clientId = process.env["GITHUB_APP_CLIENT_ID"] ?? undefined;
-      let clientSecret = process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined;
-      let orgPat = process.env["GITHUB_ORG_PAT"] ?? null;
-
-      if (orgId) {
-        const dbAppId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_id");
-        const dbPrivateKey = await this.settingsService.getRawValue(orgId, "api_keys", "github_private_key");
-        const dbClientId = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_id");
-        const dbClientSecret = await this.settingsService.getRawValue(orgId, "api_keys", "github_app_client_secret");
-        const dbOrgPat = await this.settingsService.getRawValue(orgId, "git_hosting", "github_org_pat");
-        if (dbAppId) appId = dbAppId;
-        if (dbPrivateKey) privateKey = dbPrivateKey.replace(/\\n/g, "\n");
-        if (dbClientId) clientId = dbClientId;
-        if (dbClientSecret) clientSecret = dbClientSecret;
-        if (dbOrgPat) orgPat = dbOrgPat;
-      }
-
-      const config: GitHubAdapterConfig = {
-        appId,
-        privateKey,
-        clientId,
-        clientSecret,
-      };
-      const adapter = new GitHubAdapter(config);
-      const resolver = new GitHubTokenResolver(orgPat, this.githubUserTokenSource);
-      adapter.setTokenResolver(resolver);
-      this.gitHostingAdapter = adapter;
-    }
-
-    const adapter = this.gitHostingAdapter!;
-    if (typeof (adapter as any).setCurrentUser === "function") {
-      (adapter as GitHubAdapter).setCurrentUser(userId);
+    const adapter = await this.gitProviderRegistry.resolve(platform, orgId, userId);
+    if (!adapter) {
+      throw new Error(
+        `Proveedor git "${platform}" no configurado o no soportado. Configurá sus credenciales en Proveedores.`,
+      );
     }
     return adapter;
   }
@@ -284,34 +215,27 @@ export class TaskOrchestratorService {
   }
 
   private async loadProviderEnv(orgId: string): Promise<Record<string, string>> {
-    const providerKeys = [
-      "openrouter_key",
-      "openai_key",
-      "anthropic_key",
-      "google_key",
-      "mistral_key",
-      "groq_key",
-      "deepseek_key",
-      "Ollama_key",
-    ];
-
     const providerEnvVar: Record<string, string> = {
-      openrouter_key: "OPENROUTER_API_KEY",
-      openai_key: "OPENAI_API_KEY",
-      anthropic_key: "ANTHROPIC_API_KEY",
-      google_key: "GOOGLE_GENERATIVE_AI_API_KEY",
-      mistral_key: "MISTRAL_API_KEY",
-      groq_key: "GROQ_API_KEY",
-      deepseek_key: "DEEPSEEK_API_KEY",
-      Ollama_key: "OLLAMA_API_KEY",
+      openrouter: "OPENROUTER_API_KEY",
+      openai: "OPENAI_API_KEY",
+      anthropic: "ANTHROPIC_API_KEY",
+      google: "GOOGLE_GENERATIVE_AI_API_KEY",
+      mistral: "MISTRAL_API_KEY",
+      groq: "GROQ_API_KEY",
+      deepseek: "DEEPSEEK_API_KEY",
+      ollama: "OLLAMA_API_KEY",
     };
 
+    const providers = await this.prisma.provider.findMany({
+      where: { organizationId: orgId, status: "active" },
+    });
+
     const env: Record<string, string> = {};
-    for (const key of providerKeys) {
-      const raw = await this.settingsService.getRawValue(orgId, "api_keys", key);
-      if (!raw) continue;
-      const envVar = providerEnvVar[key];
-      if (envVar) env[envVar] = raw;
+    for (const provider of providers) {
+      const envVar = providerEnvVar[provider.name.toLowerCase()];
+      if (!envVar || !provider.apiKeyEncrypted) continue;
+      const raw = this.crypto.decrypt(provider.apiKeyEncrypted);
+      if (raw) env[envVar] = raw;
     }
 
     const openRouterGlobal = process.env["OPENROUTER_API_KEY"];
@@ -381,6 +305,7 @@ export class TaskOrchestratorService {
 
     const taskConfig = task.config as Record<string, unknown> | undefined;
     const modelOverride = taskConfig?.["model"] as string | undefined;
+    const resolvedModel = modelOverride || AI_DEFAULTS.chat;
     // Deriva el provider del modelo (formato proveedor/modelo) si no viene en config.
     const configProvider = taskConfig?.["provider"] as string | undefined;
     const modelPrefix = modelOverride?.split("/")[0]?.toLowerCase();
@@ -388,7 +313,21 @@ export class TaskOrchestratorService {
     const taskProvider = configProvider
       ?? (modelPrefix === "ollama" ? "ollama"
         : hasModelPrefix ? modelPrefix
-        : "openrouter");
+        : "");
+    if (!taskProvider || !resolvedModel) {
+      await this.failTask(
+        task.id,
+        task.organizationId,
+        "La tarea no especificó proveedor y modelo. Configurá ambos antes de ejecutarla.",
+      );
+      this.eventService.emit({
+        taskId,
+        runId,
+        status: "failed",
+        error: "No se especificó proveedor o modelo para la tarea",
+      });
+      return;
+    }
     const taskSkillIds = (taskConfig?.["skillIds"] as string[] | undefined) ?? [];
 
     const agentRun = await this.prisma.agentRun.create({
@@ -396,7 +335,7 @@ export class TaskOrchestratorService {
         taskId,
         runId,
         agentType: "opencode",
-        model: modelOverride || AI_DEFAULTS.chat,
+        model: resolvedModel,
         provider: taskProvider,
         skills: [] as unknown as Prisma.InputJsonValue,
         tools: [] as unknown as Prisma.InputJsonValue,
@@ -545,7 +484,7 @@ export class TaskOrchestratorService {
         baseCommit: baseSha,
         timeoutSeconds: sandboxLimits.maxTimeoutSeconds,
         maxBudgetInCents: maxBudgetInCents as any,
-        model: modelOverride || AI_DEFAULTS.chat,
+        model: resolvedModel,
         provider: taskProvider,
         repositoryUrl: cloneResult.value.cloneUrl,
         environmentVariables: providerEnv,
@@ -739,7 +678,7 @@ export class TaskOrchestratorService {
             "Run tests locally if applicable",
             "Verify no sensitive information is exposed",
           ],
-          model: modelOverride || AI_DEFAULTS.chat,
+          model: resolvedModel,
           skills: [],
           tools: (result.toolExecutions ?? []).map((t) => t.toolName),
           evidence: [],
@@ -788,7 +727,7 @@ export class TaskOrchestratorService {
           status: "completed",
           finishedAt: new Date(),
           provider: taskProvider,
-          model: modelOverride || AI_DEFAULTS.chat,
+          model: resolvedModel,
           totalTokens: result.totalTokensUsed,
           promptTokens: result.promptTokens,
           completionTokens: result.completionTokens,

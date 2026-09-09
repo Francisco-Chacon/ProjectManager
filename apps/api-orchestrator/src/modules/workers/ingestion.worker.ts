@@ -2,8 +2,9 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import { Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
-import { OpenRouterAdapter } from "@inverai/provider-adapters";
-import { AI_DEFAULTS } from "../../common/ai-config";
+import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
+import { CryptoService } from "../../common/crypto.service";
+import { ModelProviderRegistry } from "../provider-access/model-provider.registry";
 import type { CorrelationId } from "@inverai/contracts";
 
 interface IngestionJobData {
@@ -40,16 +41,13 @@ const EMBEDDING_BATCH_SIZE = 100;
 @Processor("document-ingestion")
 export class IngestionWorker extends WorkerHost {
   private readonly logger = new Logger(IngestionWorker.name);
-  private readonly embeddingAdapter: OpenRouterAdapter | null;
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+    private readonly modelProviderRegistry: ModelProviderRegistry,
+  ) {
     super();
-    try {
-      this.embeddingAdapter = new OpenRouterAdapter();
-    } catch {
-      this.embeddingAdapter = null;
-      this.logger.warn("OpenRouterAdapter no disponible — ingesta sin embeddings");
-    }
   }
 
   private correlationId(job?: Job<IngestionJobData>): CorrelationId {
@@ -57,16 +55,49 @@ export class IngestionWorker extends WorkerHost {
     return `${base}-${Math.random().toString(36).slice(2, 7)}` as unknown as CorrelationId;
   }
 
-  private async generateEmbeddings(texts: string[]): Promise<number[][] | null> {
-    if (!this.embeddingAdapter || texts.length === 0) return null;
+  private async resolveEmbeddingAdapter(
+    orgId: string,
+  ): Promise<{ adapter: OpenRouterAdapter | OpenAIDirectAdapter; model: string } | null> {
+    const model = process.env["AI_EMBEDDING_MODEL"]?.trim();
+    if (!model) {
+      this.logger.warn("AI_EMBEDDING_MODEL no configurado — ingesta sin embeddings");
+      return null;
+    }
+
+    const providerRec = await this.prisma.provider.findFirst({
+      where: { organizationId: orgId, status: "active" },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (!providerRec?.apiKeyEncrypted) {
+      this.logger.warn("Sin proveedor activo con API key — ingesta sin embeddings");
+      return null;
+    }
+
+    const apiKey = this.crypto.decrypt(providerRec.apiKeyEncrypted);
+    const baseUrl = providerRec.baseUrl ?? undefined;
+    const provider = providerRec.name.trim().toLowerCase();
+    const factory = this.modelProviderRegistry.resolve(provider);
+    if (!factory) {
+      this.logger.warn(`Proveedor de embeddings "${provider}" no soportado — ingesta sin embeddings`);
+      return null;
+    }
+    return { adapter: factory.makeAdapter({ apiKey, baseUrl }) as OpenRouterAdapter | OpenAIDirectAdapter, model };
+  }
+
+  private async generateEmbeddings(texts: string[], orgId: string): Promise<number[][] | null> {
+    if (texts.length === 0) return null;
+    const resolved = await this.resolveEmbeddingAdapter(orgId);
+    if (!resolved) return null;
+    const { adapter, model } = resolved;
 
     const allEmbeddings: number[][] = [];
     for (let i = 0; i < texts.length; i += EMBEDDING_BATCH_SIZE) {
       const batch = texts.slice(i, i + EMBEDDING_BATCH_SIZE);
       try {
-        const result = await this.embeddingAdapter.generateEmbedding(
+        const result = await adapter.generateEmbedding(
           batch,
-          { model: AI_DEFAULTS.embedding },
+          { model },
           this.correlationId(),
         );
         if (!result.ok) {
@@ -84,7 +115,7 @@ export class IngestionWorker extends WorkerHost {
   }
 
   async process(job: Job<IngestionJobData>): Promise<{ processed: boolean; chunks: number; hasEmbeddings: boolean; documentId: string }> {
-    const { documentId, content } = job.data;
+    const { documentId, content, orgId } = job.data;
 
     if (!content) {
       return { processed: false, chunks: 0, hasEmbeddings: false, documentId };
@@ -95,7 +126,7 @@ export class IngestionWorker extends WorkerHost {
     });
 
     const rawChunks = chunkText(content);
-    const embeddings = await this.generateEmbeddings(rawChunks);
+    const embeddings = await this.generateEmbeddings(rawChunks, orgId);
 
     let inserted = 0;
     for (let i = 0; i < rawChunks.length; i++) {

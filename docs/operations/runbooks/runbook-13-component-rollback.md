@@ -125,8 +125,8 @@ curl -X PATCH http://localhost:4000/admin/provider-policies/<POLICY_ID> \
   -H "Authorization: Bearer $ADMIN_JWT" \
   -d '{
     "rules": {
-      "default": "gpt-4o-2024-08-06",  # Versión anterior
-      "fallback": "claude-3.5-sonnet"
+      "default": "<MODELO_ANTERIOR>",  # Reemplazar con el ID del modelo a restaurar
+      "fallback": "<MODELO_FALLBACK>"
     }
   }'
 

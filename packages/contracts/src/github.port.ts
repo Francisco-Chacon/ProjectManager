@@ -430,5 +430,5 @@ export interface GitHostingPort {
 /** @deprecated Use GitHostingPort instead. GitHostingPort is provider-agnostic. */
 export type GitHubPort = GitHostingPort;
 
-/** Supported Git hosting providers */
-export type GitHostingProvider = "github" | "forgejo";
+/** Supported Git hosting providers (extensible — agregar proveedores no requiere cambiar este tipo) */
+export type GitHostingProvider = string;

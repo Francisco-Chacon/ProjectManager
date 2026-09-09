@@ -1,11 +1,12 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ForbiddenException } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { ProviderService } from "./provider.service";
-import { SettingsService } from "../settings/settings.service";
 import { PrismaService } from "../../common/database/prisma.service";
+import { CryptoService } from "../../common/crypto.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permissions } from "../../common/decorators/permissions.decorator";
 import { CreateProviderDto, UpdateProviderDto } from "./dto/create-provider.dto";
+import { getProviderPreset } from "./provider-presets";
 
 @ApiTags("Providers")
 @Controller("providers")
@@ -13,8 +14,8 @@ import { CreateProviderDto, UpdateProviderDto } from "./dto/create-provider.dto"
 export class ProviderController {
   constructor(
     private readonly providerService: ProviderService,
-    private readonly settingsService: SettingsService,
     private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
   ) {}
 
   @Post()
@@ -23,7 +24,7 @@ export class ProviderController {
     @CurrentUser("organizationId") orgId: string,
     @Body() dto: CreateProviderDto,
   ) {
-    return this.providerService.create(orgId, dto.name, dto.baseUrl, dto.apiKey, dto.config);
+    return this.providerService.create(orgId, dto.name, dto.baseUrl ?? "", dto.apiKey, dto.config);
   }
 
   @Get()
@@ -38,18 +39,18 @@ export class ProviderController {
     @CurrentUser("organizationId") orgId: string,
     @Query("provider") provider: string,
   ) {
-    const apiKey = await this.settingsService.getRawValue(orgId, "api_keys", `${provider}_key`);
-
     const registered = await this.providerService.findByName(orgId, provider);
     const providerName = provider.toLowerCase();
-    const defaultBaseUrl: Record<string, string> = {
-      openrouter: "https://openrouter.ai/api/v1",
-      openai: "https://api.openai.com/v1",
-      anthropic: "https://api.anthropic.com/v1",
-      google: "https://generativelanguage.googleapis.com/v1beta",
-      ollama: "https://ollama.com/v1",
-    };
-    const baseUrl = registered?.baseUrl || defaultBaseUrl[providerName] || "https://openrouter.ai/api/v1";
+    const preset = getProviderPreset(providerName);
+
+    const baseUrl = registered?.baseUrl?.trim() || preset?.baseUrl || "";
+    if (!baseUrl) {
+      return { error: `No hay baseUrl configurada para el proveedor "${provider}" y no existe preset conocido. Configurá la baseUrl en Proveedores.` };
+    }
+
+    const apiKey = registered?.apiKeyEncrypted
+      ? this.crypto.decrypt(registered.apiKeyEncrypted)
+      : null;
 
     if (providerName === "ollama") {
       return this.discoverOllamaModels(baseUrl, apiKey);
@@ -103,30 +104,58 @@ export class ProviderController {
 
   @Get("keys")
   async listKeys(@CurrentUser("organizationId") orgId: string) {
-    const settings = await this.prisma.systemSetting.findMany({
-      where: { organizationId: orgId, group: "api_keys" },
+    const providers = await this.prisma.provider.findMany({
+      where: { organizationId: orgId },
+      orderBy: { createdAt: "asc" },
     });
-    return settings.map((s) => ({
-      id: s.id, key: s.key, label: s.label || s.key,
-      provider: s.key.replace(/_key$/, ""),
-      hasValue: !!s.value, isSensitive: s.isSensitive,
+    return providers.map((p) => ({
+      id: p.id,
+      key: p.id,
+      label: p.name,
+      provider: p.name,
+      baseUrl: p.baseUrl,
+      hasValue: !!p.apiKeyEncrypted,
+      isSensitive: true,
     }));
   }
 
   @Post("keys")
-  async addKey(@CurrentUser("organizationId") orgId: string, @Body() dto: { provider: string; label: string; key: string }) {
-    const settingKey = `${dto.provider}_key`;
-    await this.prisma.systemSetting.upsert({
-      where: { organizationId_group_key: { organizationId: orgId, group: "api_keys", key: settingKey } },
-      update: { value: dto.key, label: dto.label },
-      create: { organizationId: orgId, group: "api_keys", key: settingKey, value: dto.key, label: dto.label, type: "string", isSensitive: true },
+  async addKey(@CurrentUser("organizationId") orgId: string, @Body() dto: { provider: string; label?: string; key: string }) {
+    const name = dto.provider.trim();
+    if (!name) throw new ForbiddenException("Provider requerido");
+
+    const existing = await this.providerService.findByName(orgId, name);
+    const preset = getProviderPreset(name);
+
+    if (existing) {
+      const updated = await this.prisma.provider.updateMany({
+        where: { id: existing.id, organizationId: orgId },
+        data: { apiKeyEncrypted: this.crypto.encrypt(dto.key) },
+      });
+      if (updated.count === 0) throw new ForbiddenException("No se pudo actualizar el proveedor");
+      return { ok: true, provider: name };
+    }
+
+    const baseUrl = preset?.baseUrl ?? "";
+    await this.prisma.provider.create({
+      data: {
+        organizationId: orgId,
+        name,
+        baseUrl,
+        apiKeyEncrypted: this.crypto.encrypt(dto.key),
+      },
     });
-    return { ok: true, provider: dto.provider };
+    return { ok: true, provider: name };
   }
 
   @Delete("keys/:key")
   async deleteKey(@CurrentUser("organizationId") orgId: string, @Param("key") key: string) {
-    await this.prisma.systemSetting.deleteMany({ where: { organizationId: orgId, group: "api_keys", key } });
+    const provider = await this.prisma.provider.findFirst({
+      where: { organizationId: orgId, OR: [{ id: key }, { name: key }] },
+    });
+    if (provider) {
+      await this.providerService.remove(provider.id, orgId);
+    }
     return { ok: true };
   }
 

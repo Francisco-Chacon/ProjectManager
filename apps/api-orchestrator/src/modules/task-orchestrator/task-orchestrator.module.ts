@@ -1,4 +1,4 @@
-import { Module, Global, FactoryProvider } from "@nestjs/common";
+import { Module, Global } from "@nestjs/common";
 import { BullModule } from "@nestjs/bullmq";
 import { PrismaModule } from "../../common/database/prisma.module";
 import { BudgetModule } from "../budgets/budget.module";
@@ -7,46 +7,13 @@ import { NotificationsModule } from "../notifications/notification.module";
 import { SettingsModule } from "../settings/settings.module";
 import {
   TaskOrchestratorService,
-  GIT_HOSTING_PORT_TOKEN,
 } from "./task-orchestrator.service";
 import { TaskExecutionWorker } from "./task-execution.worker";
 import { RedisLockService } from "./redis-lock.service";
 import { EventService } from "./event.service";
-import { GitHubAdapter, GitHubTokenResolver } from "@inverai/github-adapter";
-import { ForgejoAdapter } from "@inverai/forgejo-adapter";
+import { GitProviderRegistry } from "./git-provider.registry";
 import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
 import { CryptoService } from "../../common/crypto.service";
-
-const GitHostingPortProvider: FactoryProvider = {
-  provide: GIT_HOSTING_PORT_TOKEN,
-  useFactory: (userTokenSource: GitHubUserTokenSource) => {
-    const appId = process.env["GITHUB_APP_ID"];
-    const privateKey = process.env["GITHUB_APP_PRIVATE_KEY"];
-
-    if (appId && privateKey) {
-      // GitHub (primary)
-      const adapter = new GitHubAdapter({
-        appId,
-        privateKey: privateKey.replace(/\\n/g, "\n"),
-        clientId: process.env["GITHUB_APP_CLIENT_ID"] ?? undefined,
-        clientSecret: process.env["GITHUB_APP_CLIENT_SECRET"] ?? undefined,
-      });
-      const resolver = new GitHubTokenResolver(null, userTokenSource);
-      adapter.setTokenResolver(resolver);
-      return adapter;
-    }
-
-    const forgejoUrl = process.env["FORGEJO_URL"];
-    const forgejoToken = process.env["FORGEJO_TOKEN"];
-    if (forgejoUrl && forgejoToken) {
-      // Forgejo (fallback)
-      return new ForgejoAdapter({ baseUrl: forgejoUrl, token: forgejoToken });
-    }
-
-    return undefined;
-  },
-  inject: [GitHubUserTokenSource],
-};
 
 @Global()
 @Module({
@@ -63,10 +30,10 @@ const GitHostingPortProvider: FactoryProvider = {
     TaskExecutionWorker,
     RedisLockService,
     EventService,
-    GitHostingPortProvider,
+    GitProviderRegistry,
     GitHubUserTokenSource,
     CryptoService,
   ],
-  exports: [EventService, TaskOrchestratorService, RedisLockService],
+  exports: [EventService, TaskOrchestratorService, RedisLockService, GitProviderRegistry],
 })
 export class TaskOrchestratorModule {}

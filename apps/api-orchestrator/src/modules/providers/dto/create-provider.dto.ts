@@ -6,9 +6,10 @@ export class CreateProviderDto {
   @IsString()
   name: string;
 
-  @ApiProperty()
+  @ApiProperty({ required: false, description: "Base URL del proveedor. Si se omite y el proveedor tiene preset conocido, se usa el preset." })
   @IsString()
-  baseUrl: string;
+  @IsOptional()
+  baseUrl?: string;
 
   @ApiProperty()
   @IsString()

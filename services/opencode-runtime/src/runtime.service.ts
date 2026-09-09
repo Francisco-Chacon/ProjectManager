@@ -43,7 +43,7 @@ export function toOpenRouterModel(model: string): string {
 
 export function routeModelByProvider(model: string, provider?: string): string {
   if (!model) return model;
-  const p = (provider ?? "openrouter").toLowerCase();
+  const p = (provider ?? "").toLowerCase();
 
   // OpenRouter SIEMPRE lleva prefijo openrouter/ (aunque el modelo traiga
   // vendor/, ej poolside/laguna-s-2.1:free) para que opencode no caiga a su cloud.
@@ -57,7 +57,12 @@ export function routeModelByProvider(model: string, provider?: string): string {
     deepseek: "deepseek",
   };
   const prefix = prefixMap[p];
-  if (!prefix) return toOpenRouterModel(model);
+  // Sin proveedor o proveedor desconocido: fallar en vez de inventar openrouter.
+  if (!prefix) {
+    throw new Error(
+      `No se pudo resolver el proveedor para el modelo "${model}". Configurá un proveedor válido (${Object.keys(prefixMap).join(", ")} o openrouter).`,
+    );
+  }
 
   // Si ya trae el prefijo correcto, no duplicar.
   if (model.startsWith(`${prefix}/`)) return model;
@@ -586,14 +591,16 @@ async execute(
       }
       // Si falta el provider, derivarlo del prefijo del modelo solo cuando el
       // modelo tiene formato proveedor/modelo (ej. openai/gpt-4o). Si no hay
-      // "/" (ej. deepseek-v4-flash:0731), el prefijo seria invalido -> openrouter.
+      // "/" ni provider explícito, fallar en vez de inventar openrouter.
       const derivedProvider: string = (() => {
         const modelPrefix = (primaryModel ?? "").split("/")[0]?.toLowerCase();
         const hasProviderPrefix = (primaryModel ?? "").includes("/");
         if (modelProvider) return modelProvider;
         if (modelPrefix === "ollama") return "ollama";
         if (hasProviderPrefix && modelPrefix && modelPrefix !== "openai") return modelPrefix;
-        return "openrouter";
+        throw new Error(
+          `No se pudo derivar el proveedor para el modelo "${primaryModel}". Especificá un proveedor en la configuración de la tarea.`,
+        );
       })();
       const resolvedModelProvider = derivedProvider;
 
@@ -678,9 +685,7 @@ async execute(
         buildImplementationPrompt(description, taskSkills, taskType, plan),
       ];
 
-      const modelCandidates = resolvedModelProvider === "openrouter"
-        ? [primaryModel, ...resolveFallbackModels().filter((m) => m !== primaryModel)]
-        : [primaryModel];
+      const modelCandidates = [primaryModel, ...resolveFallbackModels().filter((m) => m !== primaryModel)];
 
       let raw = "";
       let parsed: ReturnType<OpenCodeRuntimeService["parseOpenCodeOutput"]> = {

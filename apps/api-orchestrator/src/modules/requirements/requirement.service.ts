@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException, Inject, Optional, Logger } from "@nestjs/common";
+import { Injectable, NotFoundException, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/database/prisma.service";
 import { normalizeToMarkdown } from "../../common/html-to-markdown";
 import type { GitHostingPort, CorrelationId } from "@inverai/contracts";
-import { GIT_HOSTING_PORT_TOKEN } from "../task-orchestrator/task-orchestrator.service";
+import { GitProviderRegistry } from "../task-orchestrator/git-provider.registry";
 
 @Injectable()
 export class RequirementService {
@@ -11,10 +11,19 @@ export class RequirementService {
 
   constructor(
     private readonly prisma: PrismaService,
-    @Optional()
-    @Inject(GIT_HOSTING_PORT_TOKEN)
-    private readonly gitHosting?: GitHostingPort,
+    private readonly gitProviderRegistry: GitProviderRegistry,
   ) {}
+
+  private async resolveGitHosting(
+    orgId: string,
+    repositoryFullName: string,
+  ): Promise<GitHostingPort | null> {
+    const repo = await this.prisma.repository.findFirst({
+      where: { organizationId: orgId, fullName: repositoryFullName },
+      select: { platform: true },
+    });
+    return this.gitProviderRegistry.resolve(repo?.platform ?? "github", orgId);
+  }
 
   async create(
     orgId: string,
@@ -152,7 +161,7 @@ export class RequirementService {
       effectiveRepo = await this.getRepositoryFullName(repositoryId);
     }
 
-    if (effectiveRepo && this.gitHosting) {
+    if (effectiveRepo) {
       await this.linkToGitHubIssue(updated, effectiveRepo, orgId);
     }
 
@@ -197,7 +206,8 @@ export class RequirementService {
     repositoryFullName: string,
     orgId: string,
   ) {
-    if (!this.gitHosting) return;
+    const gitHosting = await this.resolveGitHosting(orgId, repositoryFullName);
+    if (!gitHosting) return;
 
     const [owner, repo] = repositoryFullName.split("/");
     if (!owner || !repo) {
@@ -235,7 +245,7 @@ export class RequirementService {
     ].join("\n");
 
     try {
-      const result = await this.gitHosting.createIssue(
+      const result = await gitHosting.createIssue(
         owner,
         repo,
         {
@@ -278,7 +288,8 @@ export class RequirementService {
   ) {
     const requirement = await this.findOne(id, orgId);
 
-    if (!this.gitHosting) {
+    const gitHosting = await this.resolveGitHosting(orgId, repositoryFullName);
+    if (!gitHosting) {
       throw new Error("Git hosting no configurado");
     }
 
@@ -287,7 +298,7 @@ export class RequirementService {
       throw new Error(`Repositorio inválido: ${repositoryFullName}`);
     }
 
-    const issueResult = await this.gitHosting.getIssue(
+    const issueResult = await gitHosting.getIssue(
       owner,
       repo,
       issueNumber,
@@ -317,7 +328,8 @@ export class RequirementService {
     repositoryFullName: string,
     query?: string,
   ) {
-    if (!this.gitHosting) {
+    const gitHosting = await this.resolveGitHosting(orgId, repositoryFullName);
+    if (!gitHosting) {
       throw new Error("Git hosting no configurado");
     }
 
@@ -333,7 +345,7 @@ export class RequirementService {
       throw new Error(`Repositorio no autorizado: ${repositoryFullName}`);
     }
 
-    const result = await this.gitHosting.searchIssues(
+    const result = await gitHosting.searchIssues(
       owner,
       repo,
       query,

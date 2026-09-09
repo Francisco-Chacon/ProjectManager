@@ -1,11 +1,10 @@
 import { Controller, Get, Post, Body, Query, HttpException, HttpStatus } from "@nestjs/common";
 import { ApiOperation } from "@nestjs/swagger";
-import { Octokit } from "octokit";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
 import { CryptoService } from "../../common/crypto.service";
 import { SettingsService } from "../settings/settings.service";
-import { ForgejoAdapter } from "@inverai/forgejo-adapter";
+import { GitProviderRegistry } from "../task-orchestrator/git-provider.registry";
 import type { CorrelationId } from "@inverai/contracts";
 
 const GITHUB_API_BASE = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
@@ -27,6 +26,7 @@ export class GitHubDiscoverController {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     private readonly settings: SettingsService,
+    private readonly gitProviderRegistry: GitProviderRegistry,
   ) {}
 
   private async getToken(userId: string, orgId?: string): Promise<string | null> {
@@ -179,66 +179,12 @@ export class GitHubDiscoverController {
       // Si la consulta falla, usar el default
     }
 
-    if (resolvedPlatform === "forgejo") {
-      return this.listBranchesForgejo(owner, repo, orgId);
-    }
+    const adapter = await this.gitProviderRegistry.resolve(resolvedPlatform, orgId, userId);
+    if (!adapter) return [];
 
-    return this.listBranchesGitHub(userId, owner, repo, orgId);
-  }
-
-  private async listBranchesGitHub(
-    userId: string,
-    owner: string,
-    repo: string,
-    orgId?: string,
-  ): Promise<Array<{ name: string }>> {
-    const token = await this.getToken(userId, orgId);
-    if (!token) return [];
-
-    try {
-      const octokit = new Octokit({ auth: token });
-      const { data: branches } = await octokit.rest.repos.listBranches({
-        owner,
-        repo,
-        per_page: 100,
-      });
-      return branches.map((b) => ({ name: b.name }));
-    } catch (err: any) {
-      console.error("GitHub branches error:", err.message || err);
-      return [];
-    }
-  }
-
-  private async listBranchesForgejo(
-    owner: string,
-    repo: string,
-    orgId?: string,
-  ): Promise<Array<{ name: string }>> {
-    const config = await this.getForgejoConfig(orgId);
-    if (!config) {
-      console.error("Forgejo branches error: Forgejo config not found");
-      return [];
-    }
-
-    try {
-      const adapter = new ForgejoAdapter({
-        baseUrl: config.url,
-        token: config.token,
-      });
-      const result = await adapter.listBranches(
-        owner,
-        repo,
-        "discover-branches" as CorrelationId,
-      );
-      if (!result.ok) {
-        console.error("Forgejo branches error:", result.error?.message);
-        return [];
-      }
-      return result.value.map((b) => ({ name: b.name }));
-    } catch (err: any) {
-      console.error("Forgejo branches error:", err.message || err);
-      return [];
-    }
+    const result = await adapter.listBranches(owner, repo, "discover-branches" as CorrelationId);
+    if (!result.ok) return [];
+    return result.value.map((b) => ({ name: b.name }));
   }
 
   async getForgejoConfig(

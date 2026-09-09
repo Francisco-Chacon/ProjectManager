@@ -108,8 +108,8 @@ export default function ChatPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedModel, setSelectedModel] = useState("openai/gpt-4o");
-  const [selectedProvider, setSelectedProvider] = useState("openrouter");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [selectedProvider, setSelectedProvider] = useState("");
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -217,7 +217,7 @@ export default function ChatPage() {
         const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: selectedProvider, model: selectedModel || "openai/gpt-4o", message: content }),
+          body: JSON.stringify({ provider: selectedProvider, model: selectedModel, message: content }),
         });
         if (!response.ok) {
           throw new Error(`El servidor respondió con estado ${response.status}`);

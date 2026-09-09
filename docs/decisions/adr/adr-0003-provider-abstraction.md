@@ -122,7 +122,7 @@ Cada modelo disponible se registra en base de datos (`model_registry`):
 
 | Campo | Descripción |
 |---|---|
-| `model_id` | Identificador único (ej: `openai/gpt-4o`) |
+| `model_id` | Identificador único (ej: `<proveedor>/<modelo>`) |
 | `provider` | Proveedor (OpenRouter, OpenAI, Anthropic) |
 | `variant` | Variante específica (`gpt-4o-2024-08-06`) |
 | `capabilities` | `completion`, `embedding`, `transcription`, `multimodal` |
@@ -138,7 +138,7 @@ Cada modelo disponible se registra en base de datos (`model_registry`):
 ### Positivas
 
 - **Independencia de proveedor:** cambiar de OpenAI a Anthropic o a un modelo local es un cambio de configuración (base de datos o variable de entorno), no de código.
-- **Estrategia por tenant:** una organización puede usar GPT-4o para tareas públicas y un modelo local para código propietario confidencial.
+- **Estrategia por tenant:** una organización puede usar un modelo potente para tareas públicas y un modelo local para código propietario confidencial.
 - **Negociación de precios:** al no estar acoplado a un proveedor, InverAI puede negociar tarifas con múltiples proveedores y seleccionar el más económico por tipo de tarea.
 - **Resiliencia:** si OpenRouter está caído, el `ModelRouter` puede fallback a OpenAI directo o a un modelo local, manteniendo la plataforma operativa.
 - **Auditoría granular:** cada llamada registra `organization_id`, `project_id`, `task_id`, `provider`, `model`, `tokens`, `cost_usd`, `latency_ms`, `success`, `error`, `retry_count`.

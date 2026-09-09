@@ -2,12 +2,12 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsOptional, IsString, IsNumber, IsEnum } from "class-validator";
 
 export class TranscribeAudioDto {
-  @ApiProperty({ description: "Model ID (default: openai/whisper-1)" })
+  @ApiProperty({ description: "Model ID a utilizar" })
   @IsOptional()
   @IsString()
   model?: string;
 
-  @ApiProperty({ description: "Provider (openrouter, openai, ollama)" })
+  @ApiProperty({ description: "Proveedor para la transcripción" })
   @IsOptional()
   @IsString()
   provider?: string;

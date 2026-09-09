@@ -3,10 +3,9 @@ import { exec } from "node:child_process";
 import { writeFile, readFile, unlink, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
 import type { TranscriptionResult, CorrelationId, CostInCents } from "@inverai/contracts";
-import { SettingsService } from "../settings/settings.service";
-import { AI_DEFAULTS } from "../../common/ai-config";
+import { ProviderService } from "../providers/provider.service";
+import { ModelProviderRegistry } from "../provider-access/model-provider.registry";
 
 const ALLOWED_MIME_TYPES = ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/x-wav", "audio/x-m4a"];
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -14,7 +13,10 @@ const WHISPER_LOCAL_URL = process.env["WHISPER_LOCAL_URL"];
 
 @Injectable()
 export class AudioService {
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly providerService: ProviderService,
+    private readonly modelProviderRegistry: ModelProviderRegistry,
+  ) {}
 
   validateFile(mimeType: string, size: number): void {
     if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
@@ -43,49 +45,37 @@ export class AudioService {
       return this.transcribeLocal(audioBuffer, mimeType, options);
     }
 
-    const provider = (options.provider ?? "openrouter").toLowerCase();
+    const provider = (options.provider ?? "").toLowerCase();
+    if (!provider) {
+      throw new BadRequestException("No se especificó un proveedor para la transcripción.");
+    }
+    if (!options.model) {
+      throw new BadRequestException("No se especificó un modelo para la transcripción.");
+    }
 
-    if (provider === "openai") {
-      const apiKey = orgId
-        ? await this.settings.getRawValue(orgId, "api_keys", "openai_key")
-        : process.env.OPENAI_API_KEY;
-      const adapter = new OpenAIDirectAdapter({ apiKey: apiKey ?? undefined });
-      const result = await adapter.transcribeAudio(
-        audioBuffer,
-        {
-          model: options.model ?? AI_DEFAULTS.transcription,
-          language: options.language,
-          responseFormat: options.responseFormat ?? "json",
-          temperature: options.temperature,
-        },
-        correlationId,
-      );
-      if (!result.ok) {
-        throw new BadRequestException(`Transcription failed: ${result.error.message}`);
-      }
-      return result.value;
+    const factory = this.modelProviderRegistry.resolve(provider);
+    if (!factory) {
+      throw new BadRequestException(`Proveedor "${provider}" no soportado para transcripción.`);
     }
 
     const apiKey = orgId
-      ? await this.settings.getRawValue(orgId, "api_keys", "openrouter_key")
-      : process.env.OPENROUTER_API_KEY;
+      ? await this.providerService.getApiKey(orgId, provider)
+      : process.env[`${provider.toUpperCase()}_API_KEY`];
 
-    const adapter = new OpenRouterAdapter({ apiKey: apiKey ?? undefined });
+    const adapter = factory.makeAdapter({ apiKey: apiKey ?? undefined });
     const result = await adapter.transcribeAudio(
       audioBuffer,
       {
-        model: options.model ?? AI_DEFAULTS.transcription,
+        model: options.model,
         language: options.language,
         responseFormat: options.responseFormat ?? "json",
         temperature: options.temperature,
       },
       correlationId,
     );
-
     if (!result.ok) {
       throw new BadRequestException(`Transcription failed: ${result.error.message}`);
     }
-
     return result.value;
   }
 
