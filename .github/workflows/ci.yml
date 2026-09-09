@@ -29,11 +29,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check API
-        run: pnpm --filter api-orchestrator exec tsc --noEmit
+      - name: Generate Prisma client
+        run: pnpm --filter @inverai/database exec prisma generate
 
-      - name: Type check Web
-        run: pnpm --filter web exec tsc --noEmit
+      - name: Type check (turbo)
+        run: pnpm typecheck
 
   build:
     name: Build Images
