@@ -51,7 +51,9 @@ export function middleware(request: NextRequest) {
 
   if (pathname.startsWith('/admin')) {
     const payload = parseToken(token);
-    if (!payload) {
+    const roles = payload?.roles ?? (payload?.role ? [payload.role] : []);
+    const isAdmin = roles.some((r: string) => ['admin', 'superadmin', 'root', 'Administrador', 'Root'].includes(r));
+    if (!payload || !isAdmin) {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
   }

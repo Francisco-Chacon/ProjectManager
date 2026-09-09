@@ -415,7 +415,7 @@ function spawnOpenCode(
     });
 
     // Timeout
-    const timeoutMs = (Number(record.taskId.length) * 1000) || 600_000;
+    const timeoutMs = 600_000;
     setTimeout(() => {
       if (!proc.killed) {
         proc.kill("SIGTERM");

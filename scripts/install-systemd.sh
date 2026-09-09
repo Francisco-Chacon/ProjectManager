@@ -3,7 +3,7 @@ SERVICE_FILE="/etc/systemd/system/inverai-api.service"
 USER=$(whoami)
 PROJECT_DIR="/home/invering03/Documentos/InverAI"
 
-echo "invering" | sudo -S tee $SERVICE_FILE > /dev/null << EOF
+sudo tee $SERVICE_FILE > /dev/null << EOF
 [Unit]
 Description=InverAI API Orchestrator
 After=network.target docker.service
@@ -13,7 +13,7 @@ Requires=docker.service
 Type=simple
 User=$USER
 WorkingDirectory=$PROJECT_DIR/apps/api-orchestrator
-Environment="DATABASE_URL=postgresql://inverai:inverai_dev@localhost:5432/inverai"
+EnvironmentFile=/etc/inverai/env
 Environment="NODE_ENV=production"
 ExecStart=/usr/bin/node dist/main.js
 Restart=always
@@ -25,8 +25,8 @@ StandardError=append:/tmp/inverai-api.log
 WantedBy=multi-user.target
 EOF
 
-echo "invering" | sudo -S systemctl daemon-reload
-echo "✅ Service installed."
+sudo systemctl daemon-reload
+echo "Service installed."
 echo "  sudo systemctl start inverai-api"
 echo "  sudo systemctl enable inverai-api"
 echo "  sudo systemctl status inverai-api"

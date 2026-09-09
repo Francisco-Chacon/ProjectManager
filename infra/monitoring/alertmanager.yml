@@ -1,5 +1,9 @@
 global:
   resolve_timeout: 5m
+  smtp_smarthost: "${SMTP_HOST}:${SMTP_PORT}"
+  smtp_from: "${ALERT_EMAIL_FROM}"
+  smtp_auth_username: "${SMTP_USER}"
+  smtp_auth_password: "${SMTP_PASSWORD}"
 
 route:
   receiver: "default"
@@ -18,16 +22,25 @@ route:
 
 receivers:
   - name: "default"
-    slack_configs: []
-    email_configs: []
+    email_configs:
+      - to: "${ALERT_EMAIL_TO}"
+        send_resolved: true
 
   - name: "critical"
-    slack_configs: []
-    email_configs: []
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_URL}"
+        channel: "#alerts-critical"
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+    email_configs:
+      - to: "${ALERT_EMAIL_TO}"
+        send_resolved: true
 
   - name: "warning"
-    slack_configs: []
-    email_configs: []
+    email_configs:
+      - to: "${ALERT_EMAIL_TO}"
+        send_resolved: true
 
 inhibit_rules:
   - source_match:

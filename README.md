@@ -30,11 +30,11 @@ pnpm install
 
 ```bash
 # Arrancar servicios (PostgreSQL, Redis, MinIO)
-echo "invering" | sudo -S docker run -d --name inverai-postgres --network host \
+sudo docker run -d --name inverai-postgres --network host \
   -e POSTGRES_USER=inverai -e POSTGRES_PASSWORD=inverai_dev -e POSTGRES_DB=inverai \
   pgvector/pgvector:pg16
-echo "invering" | sudo -S docker run -d --name inverai-redis --network host redis:7.4-alpine redis-server --appendonly yes
-echo "invering" | sudo -S docker run -d --name inverai-minio --network host \
+sudo docker run -d --name inverai-redis --network host redis:7.4-alpine redis-server --appendonly yes
+sudo docker run -d --name inverai-minio --network host \
   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
   minio/minio:RELEASE.2024-12-18T13-15-44Z server /data --console-address ":9001"
 

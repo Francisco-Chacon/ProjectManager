@@ -60,6 +60,32 @@ export class ProxyController {
     return paginate(data, page);
   }
 
+  @Post("projects")
+  async createProject(
+    @CurrentUser("organizationId") orgId: string,
+    @Body() body: { name: string; slug?: string; description?: string; organizationId?: string },
+  ) {
+    const targetOrgId = body.organizationId || orgId;
+    const slug = body.slug || body.name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const existing = await this.prisma.project.findFirst({ where: { slug, organizationId: targetOrgId } });
+    if (existing) return { ok: false, message: "Ya existe un proyecto con ese slug" };
+
+    const project = await this.prisma.project.create({
+      data: { name: body.name, slug, description: body.description ?? "", organizationId: targetOrgId },
+    });
+    return { ok: true, project };
+  }
+
+  @Patch("projects/:id")
+  async updateProject(
+    @CurrentUser("organizationId") orgId: string,
+    @Param("id") id: string,
+    @Body() body: { name?: string; slug?: string; description?: string },
+  ) {
+    await this.prisma.project.updateMany({ where: { id, organizationId: orgId }, data: body });
+    return { ok: true };
+  }
+
   @Delete("projects/:id")
   async deleteProject(@CurrentUser("organizationId") orgId: string, @Param("id") id: string) {
     await this.prisma.project.deleteMany({ where: { id, organizationId: orgId } });

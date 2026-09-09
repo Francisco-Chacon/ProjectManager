@@ -1,0 +1,64 @@
+name: CI — Pull Request Validation
+
+on:
+  pull_request:
+    branches: [main, demo]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Type Check
+    runs-on: nas
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check API
+        run: pnpm --filter api-orchestrator exec tsc --noEmit
+
+      - name: Type check Web
+        run: pnpm --filter web exec tsc --noEmit
+
+  build:
+    name: Build Images
+    runs-on: nas
+    needs: lint-and-typecheck
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build API image
+        run: |
+          docker build \
+            -t inverai/api-orchestrator:pr-${{ github.event.pull_request.number }} \
+            -f apps/api-orchestrator/Dockerfile \
+            .
+
+      - name: Build Web image
+        run: |
+          docker build \
+            -t inverai/web:pr-${{ github.event.pull_request.number }} \
+            -f apps/web/Dockerfile \
+            .
+
+      - name: Verify images
+        run: docker image ls --filter "reference=inverai/*"

@@ -604,7 +604,7 @@ async execute(
         projectId: projectId as SandboxConfig["projectId"],
         worktreeId: worktreeId as SandboxConfig["worktreeId"],
         image: DEFAULT_IMAGE,
-        allowedCommands: ["git", "find", "cat", "ls", "mkdir", "echo", "cp", "mv", "rm", "npm", "npx", "node", "sh", "opencode"],
+        allowedCommands: ["git", "find", "cat", "ls", "mkdir", "echo", "cp", "mv", "rm", "npm", "npx", "node", "opencode"],
         allowedNetworkDestinations: [],
         environmentVariables: {
           ...envVars,
