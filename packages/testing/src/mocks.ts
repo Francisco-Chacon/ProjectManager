@@ -28,6 +28,7 @@ export function createMockAgentRuntimePort(): AgentRuntimePort {
   return {
     executeTask: async () => { throw new Error("Mock not implemented"); },
     getStatus: async () => { throw new Error("Mock not implemented"); },
+    getUsage: async () => { throw new Error("Mock not implemented"); },
     cancelTask: async () => { throw new Error("Mock not implemented"); },
     registerRuntime: async () => { throw new Error("Mock not implemented"); },
     verifyRuntime: async () => { throw new Error("Mock not implemented"); },
