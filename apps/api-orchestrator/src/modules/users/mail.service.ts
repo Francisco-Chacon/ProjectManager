@@ -54,7 +54,7 @@ export class MailService {
     const transporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
-      secure: config.ssl,
+      secure: config.ssl || config.port === 465,
       auth: config.auth ? { user: config.user, pass: config.pass } : undefined,
     });
 

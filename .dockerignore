@@ -1,8 +1,45 @@
+# ─── InverAI .dockerignore ───────────────────────────────────────────────
+# Excluir todo lo que NO se necesita dentro de la imagen Docker.
+# Reduce el build context y acelera los builds en el runner de la NAS.
+
+# Deps (se instalan dentro del container)
 node_modules
+.pnpm-store
+
+# VCS
 .git
+.gitignore
+
+# Build outputs (se generan dentro del container)
 dist
 .next
+.turbo
+
+# Env / secrets
 .env
+.env.*
+!.env.example
+
+# CI/CD (no se necesita dentro de la imagen)
+.github
+.forgejo
+
+# Dev tools
+.husky
+.vscode
+.idea
+.cursor
 coverage
+*.log
+
+# Docs (no se necesitan en runtime)
 *.md
 !README.md
+
+# Tests (no se necesitan en produccion)
+**/*.spec.ts
+**/*.test.ts
+**/*.e2e-spec.ts
+**/test/
+**/tests/
+**/__tests__/

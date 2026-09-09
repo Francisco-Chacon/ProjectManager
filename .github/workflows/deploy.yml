@@ -1,192 +1,72 @@
-name: Deploy
+name: Build & Deploy InverAI
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Docker image tag (default: commit sha)"
-        required: false
-        type: string
-
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  REGISTRY: ghcr.io
-  ORG: ${{ github.repository_owner }}
-  NODE_VERSION: "22"
-  PNPM_VERSION: "9"
 
 jobs:
-  build-and-push:
-    name: Build & Push Images
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
+  build-and-deploy:
+    name: Build & Deploy Production
+    runs-on: nas
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate image tags
-        id: meta
+      - name: Build API
         run: |
-          SHA=${{ github.sha }}
-          TAG=${{ inputs.tag || github.sha }}
-          echo "tag=${TAG}" >> $GITHUB_OUTPUT
-          echo "sha=${SHA}" >> $GITHUB_OUTPUT
+          docker build \
+            -t inverai/api-orchestrator:latest \
+            -t inverai/api-orchestrator:${{ github.sha }} \
+            -f apps/api-orchestrator/Dockerfile \
+            .
 
-      - name: Build and push api-orchestrator
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/api-orchestrator/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/api-orchestrator:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/api-orchestrator:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Build Web
+        run: |
+          docker build \
+            -t inverai/web:latest \
+            -t inverai/web:${{ github.sha }} \
+            -f apps/web/Dockerfile \
+            .
 
-      - name: Build and push web
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/web/Dockerfile.dev
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/web:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/web:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Verify images
+        run: |
+          echo "=== Imagenes InverAI ==="
+          docker image ls --filter "reference=inverai/*"
 
-      - name: Build and push hermes-agent
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/hermes-agent/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/hermes-agent:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/hermes-agent:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Deploy
+        run: |
+          COMPOSE_FILE="/home/inveringnas/inverai/docker-compose.yml"
+          if [ ! -f "$COMPOSE_FILE" ]; then
+            echo "ERROR: No se encuentra $COMPOSE_FILE"
+            echo "Asegurate de que el runner tiene el volumen montado."
+            exit 1
+          fi
+          echo "=== Desplegando InverAI ==="
+          docker compose -f "$COMPOSE_FILE" up -d --force-recreate --remove-orphans
+          echo "=== Estado de contenedores ==="
+          docker compose -f "$COMPOSE_FILE" ps
 
-      - name: Build and push sandbox-manager
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/sandbox-manager/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/sandbox-manager:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/sandbox-manager:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Run database migrations
+        run: |
+          COMPOSE_FILE="/home/inveringnas/inverai/docker-compose.yml"
+          echo "=== Esperando que PostgreSQL este listo ==="
+          for i in $(seq 1 30); do
+            if docker compose -f "$COMPOSE_FILE" exec -T postgres pg_isready -U inverai -d inverai > /dev/null 2>&1; then
+              echo "PostgreSQL listo"
+              break
+            fi
+            echo "  Intento $i/30..."
+            sleep 2
+          done
 
-      - name: Build and push pi-worker
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/pi-worker/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/pi-worker:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/pi-worker:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Build and push opencode-runtime
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/opencode-runtime/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/opencode-runtime:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/opencode-runtime:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Build and push codebase-memory-mcp
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/codebase-memory-mcp/Dockerfile.dev
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.ORG }}/codebase-memory-mcp:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.ORG }}/codebase-memory-mcp:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  deploy:
-    name: Deploy to Server
-    runs-on: ubuntu-24.04
-    needs: [build-and-push]
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Copy compose files to server
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          source: "infra/docker/docker-compose.yml,infra/docker/docker-compose.prod.yml"
-          target: "/opt/inverai/"
-          strip_components: 2
-
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
-            cd /opt/inverai
-
-            export DOMAIN=${{ secrets.DOMAIN }}
-            export LETSENCRYPT_EMAIL=${{ secrets.LETSENCRYPT_EMAIL }}
-
-            echo "${{ secrets.ENV_FILE }}" > .env.prod
-
-            docker compose \
-              --env-file .env.prod \
-              -f docker-compose.yml \
-              -f docker-compose.prod.yml \
-              pull
-
-            # Run migrations before deploying new version
-            docker compose \
-              --env-file .env.prod \
-              -f docker-compose.yml \
-              -f docker-compose.prod.yml \
-              run --rm api-migrate
-
-            docker compose \
-              --env-file .env.prod \
-              -f docker-compose.yml \
-              -f docker-compose.prod.yml \
-              up -d --remove-orphans
-
-            docker image prune -f
+          echo "=== Ejecutando migraciones ==="
+          docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c "apt-get update -qq && apt-get install -y -qq coreutils > /dev/null 2>&1 || true"
+          docker cp infra/database/run-migrations.sh inverai-postgres:/tmp/run-migrations.sh
+          docker cp infra/database/prisma/migrations/. inverai-postgres:/tmp/migrations/
+          docker compose -f "$COMPOSE_FILE" exec -T \
+            -e DATABASE_URL="postgresql://inverai:inverai@localhost:5432/inverai" \
+            -e MIGRATIONS_DIR="/tmp/migrations" \
+            postgres bash /tmp/run-migrations.sh

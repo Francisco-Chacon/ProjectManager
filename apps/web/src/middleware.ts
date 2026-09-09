@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 
 interface JwtPayload {
   sub: string;
@@ -11,7 +11,7 @@ interface JwtPayload {
 
 function parseToken(token: string): JwtPayload | null {
   try {
-    const payload = token.split(".")[1];
+    const payload = token.split('.')[1];
     if (!payload) return null;
     const decoded = atob(payload);
     return JSON.parse(decoded) as JwtPayload;
@@ -33,22 +33,29 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get("inverai_token")?.value;
+  const token = request.cookies.get('inverai_token')?.value;
 
-  if (pathname.startsWith("/login") || pathname.startsWith("/auth/change-password") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
+  if (
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/auth/change-password') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password')
+  ) {
     return NextResponse.next();
   }
 
   if (!token) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith('/admin')) {
     const payload = parseToken(token);
-    if (!payload) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+    const roles = payload?.roles ?? (payload?.role ? [payload.role] : []);
+    const isAdmin = roles.some((r: string) => ['admin', 'superadmin', 'root', 'Administrador', 'Root'].includes(r));
+    if (!payload || !isAdmin) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
     }
   }
 

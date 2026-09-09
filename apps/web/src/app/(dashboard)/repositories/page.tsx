@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BranchCombobox } from "@/components/shared/branch-combobox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -16,6 +18,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   FolderGit2,
   GitBranch,
   RotateCw,
@@ -23,11 +33,17 @@ import {
   Loader2,
   XCircle,
   Shield,
+  Plus,
 } from "lucide-react";
 import { useRepositories, type Repository } from "@/hooks/use-repositories";
+import { useCreateRepository } from "@/hooks/admin/use-admin-repositories";
+import { useProjects } from "@/hooks/admin/use-projects";
 import { useAuth } from "@/hooks/use-auth";
 import { SearchInput } from "@/components/shared/search-input";
 import { Pagination } from "@/components/shared/pagination";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 const PAGE_SIZE = 12;
 
@@ -37,14 +53,40 @@ const statusConfig: Record<string, { icon: React.ElementType; color: string }> =
   error: { icon: XCircle, color: "text-red-500" },
 };
 
+const repoSchema = z.object({
+  fullName: z.string().min(1, "Requerido (ej: org/nombre-repo)"),
+  projectId: z.string().min(1, "Seleccioná un proyecto"),
+  defaultBranch: z.string().default("main"),
+});
+type RepoForm = z.infer<typeof repoSchema>;
+
 export default function RepositoriesPage() {
   const { user, can } = useAuth();
   const { data: repositories, isLoading, isError, refetch } = useRepositories();
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [showCreate, setShowCreate] = useState(false);
 
   const isAdmin = can("admin_repositories:ver");
+  const createRepo = useCreateRepository();
+  const { data: projData } = useProjects();
+  const projects_list = projData?.data ?? [];
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors },
+  } = useForm<RepoForm>({ resolver: zodResolver(repoSchema), defaultValues: { defaultBranch: "main" } });
+
+  const onSubmit = async (values: RepoForm) => {
+    await createRepo.mutateAsync(values);
+    refetch();
+    setShowCreate(false);
+    reset();
+  };
 
   const projects = repositories
     ? [...new Set(repositories.map((r) => r.projectName))]
@@ -73,12 +115,72 @@ export default function RepositoriesPage() {
           <p className="text-sm text-muted-foreground">Repositorios autorizados para el agente</p>
         </div>
         {isAdmin && (
-          <Button>
+          <Button onClick={() => setShowCreate(true)}>
             <FolderGit2 className="mr-2 h-4 w-4" />
             Nuevo repositorio
           </Button>
         )}
       </div>
+
+      {/* Dialog: crear repositorio */}
+      <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) reset(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Nuevo repositorio</DialogTitle>
+            <DialogDescription>
+              Agrega un repositorio de Forgejo o GitHub al agente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-1">
+              <Label htmlFor="fullName">Ruta del repositorio</Label>
+              <Input
+                id="fullName"
+                placeholder="org/nombre-repo"
+                {...register("fullName")}
+              />
+              {errors.fullName && (
+                <p className="text-xs text-destructive">{errors.fullName.message}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="projectId">Proyecto</Label>
+              <Select onValueChange={(v) => setValue("projectId", v)}>
+                <SelectTrigger id="projectId">
+                  <SelectValue placeholder="Seleccioná un proyecto" />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects_list.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.projectId && (
+                <p className="text-xs text-destructive">{errors.projectId.message}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="defaultBranch">Branch por defecto</Label>
+              <Input
+                id="defaultBranch"
+                placeholder="main"
+                {...register("defaultBranch")}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => { setShowCreate(false); reset(); }}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={createRepo.isPending}>
+                {createRepo.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Crear repositorio
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {repositories && projects.length > 0 && (
         <div className="flex items-center gap-4 flex-wrap">
@@ -134,6 +236,12 @@ export default function RepositoriesPage() {
                 ? "No hay repositorios en este proyecto"
                 : "No hay repositorios autorizados aún"}
           </p>
+          {isAdmin && !search && projectFilter === "all" && (
+            <Button size="sm" onClick={() => setShowCreate(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Agregar repositorio
+            </Button>
+          )}
         </div>
       ) : (
         <>

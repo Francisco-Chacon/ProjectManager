@@ -11,7 +11,7 @@ export interface AuditEvent {
   resourceType: string;
   organizationId?: string;
   metadata?: Record<string, unknown>;
-  timestamp: string;
+  createdAt: string;
 }
 
 export function useAuditEvents(params?: {

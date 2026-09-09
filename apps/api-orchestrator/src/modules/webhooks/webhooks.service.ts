@@ -142,6 +142,15 @@ export class WebhooksService {
         correlationId: deliveryId,
       },
     });
+
+    if (pr?.number && (action === "closed" || action === "merged" || action === "reopened")) {
+      const merged = action === "merged" || (action === "closed" && Boolean((pr as any).merged));
+      const newStatus = action === "reopened" ? "open" : merged ? "merged" : "closed";
+      await this.prisma.pullRequest.updateMany({
+        where: { repositoryId: repo.id, githubPrNumber: Number(pr.number) },
+        data: { status: newStatus },
+      });
+    }
   }
 
   private async handleIssues(deliveryId: string, payload: Record<string, unknown>): Promise<void> {

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Activity, Clock, User, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { api } from "@/lib/api-client";
 
 interface ActivityEvent {
   type: "task" | "audit";
@@ -34,8 +35,7 @@ export default function ActivityPage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/activity");
-      const json = await res.json();
+      const json = await api.get<any>("/activity");
       const data = json.data ?? json;
       setEvents(data.events ?? []);
       setActiveTasks(data.activeTasks ?? []);

@@ -55,6 +55,3 @@ export {
 } from "./metrics";
 export type { ProviderCallInput, TaskTokenInfo } from "./metrics";
 
-export function placeholder(): string {
-  return "Observability package — real implementation with Pino, OpenTelemetry, and Prometheus";
-}

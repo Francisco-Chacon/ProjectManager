@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, CheckCheck, MailOpen, Mail, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { api } from "@/lib/api-client";
 
 interface Notification {
   id: string;
@@ -30,8 +31,7 @@ export default function NotificationsPage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/notifications");
-      const json = await res.json();
+      const json = await api.get<any>("/notifications");
       const data = json.data ?? json;
       setNotifications(data.data ?? data);
       setUnread(data.unread ?? 0);
@@ -41,13 +41,13 @@ export default function NotificationsPage() {
   }
 
   async function markRead(id: string) {
-    await fetch(`/api/v1/notifications/${id}/read`, { method: "POST" });
+    await api.post(`/notifications/${id}/read`);
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     setUnread((u) => Math.max(0, u - 1));
   }
 
   async function markAllRead() {
-    await fetch("/api/v1/notifications/read-all", { method: "POST" });
+    await api.post("/notifications/read-all");
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnread(0);
   }
