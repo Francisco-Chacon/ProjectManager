@@ -5,7 +5,7 @@ describe("AudioService", () => {
   let service: AudioService;
 
   beforeAll(() => {
-    service = new AudioService({ getRawValue: async () => "" } as any);
+    service = new AudioService({} as any, {} as any);
   });
 
   describe("validateFile", () => {

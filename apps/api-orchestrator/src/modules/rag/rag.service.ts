@@ -1,7 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/database/prisma.service";
-import { OpenRouterAdapter } from "@inverai/provider-adapters";
-import { AI_DEFAULTS } from "../../common/ai-config";
+import { OpenRouterAdapter, OpenAIDirectAdapter } from "@inverai/provider-adapters";
+import { CryptoService } from "../../common/crypto.service";
+import { ModelProviderRegistry } from "../provider-access/model-provider.registry";
 import type {
   RAGPort,
   RAGQuery,
@@ -83,32 +84,61 @@ const EMBEDDING_BATCH_SIZE = 100;
 @Injectable()
 export class RAGService implements RAGPort {
   private readonly logger = new Logger(RAGService.name);
-  private readonly embeddingAdapter: OpenRouterAdapter | null;
 
-  constructor(private readonly prisma: PrismaService) {
-    try {
-      this.embeddingAdapter = new OpenRouterAdapter();
-    } catch {
-      this.embeddingAdapter = null;
-      this.logger.warn("OpenRouterAdapter no disponible — RAG sin búsqueda vectorial");
-    }
-  }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+    private readonly modelProviderRegistry: ModelProviderRegistry,
+  ) {}
 
   private isoNow(): ISODateTime {
     return new Date().toISOString() as ISODateTime;
   }
 
-  private async generateEmbeddings(texts: string[]): Promise<number[][] | null> {
-    if (!this.embeddingAdapter || texts.length === 0) return null;
+  private async resolveEmbeddingAdapter(
+    orgId: OrgId,
+  ): Promise<{ adapter: OpenRouterAdapter | OpenAIDirectAdapter; model: string } | null> {
+    const model = process.env["AI_EMBEDDING_MODEL"]?.trim();
+    if (!model) {
+      this.logger.warn("AI_EMBEDDING_MODEL no configurado — RAG sin búsqueda vectorial");
+      return null;
+    }
+
+    const providerRec = await this.prisma.provider.findFirst({
+      where: { organizationId: orgId, status: "active" },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (!providerRec?.apiKeyEncrypted) {
+      this.logger.warn("Sin proveedor activo con API key — RAG sin búsqueda vectorial");
+      return null;
+    }
+
+    const apiKey = this.crypto.decrypt(providerRec.apiKeyEncrypted);
+    const baseUrl = providerRec.baseUrl ?? undefined;
+    const provider = providerRec.name.trim().toLowerCase();
+    const factory = this.modelProviderRegistry.resolve(provider);
+    if (!factory) {
+      this.logger.warn(`Proveedor de embeddings "${provider}" no soportado — RAG sin búsqueda vectorial`);
+      return null;
+    }
+    return { adapter: factory.makeAdapter({ apiKey, baseUrl }) as OpenRouterAdapter | OpenAIDirectAdapter, model };
+  }
+
+  private async generateEmbeddings(texts: string[], orgId: OrgId): Promise<number[][] | null> {
+    if (texts.length === 0) return null;
+    const resolved = await this.resolveEmbeddingAdapter(orgId);
+    if (!resolved) return null;
+    const { adapter, model } = resolved;
 
     const allEmbeddings: number[][] = [];
     for (let i = 0; i < texts.length; i += EMBEDDING_BATCH_SIZE) {
       const batch = texts.slice(i, i + EMBEDDING_BATCH_SIZE);
       try {
         const cid = `rag-embed-${Date.now()}-${Math.random().toString(36).slice(2, 9)}` as unknown as CorrelationId;
-        const result = await this.embeddingAdapter.generateEmbedding(
+        const result = await adapter.generateEmbedding(
           batch,
-          { model: AI_DEFAULTS.embedding },
+          { model },
           cid,
         );
         if (!result.ok) {
@@ -163,7 +193,7 @@ export class RAGService implements RAGPort {
       });
 
       const texts = chunks.map((c) => c.content);
-      const embeddings = await this.generateEmbeddings(texts);
+      const embeddings = await this.generateEmbeddings(texts, organizationId);
 
       let inserted = 0;
       for (let i = 0; i < chunks.length; i++) {
@@ -246,9 +276,9 @@ export class RAGService implements RAGPort {
       let rows: Record<string, unknown>[] = [];
       let scores: Map<string, number> = new Map();
 
-      if (useHybrid && this.embeddingAdapter && searchTerms) {
+      if (useHybrid && searchTerms) {
         try {
-          const queryEmbedding = await this.generateEmbeddings([query.query]);
+          const queryEmbedding = await this.generateEmbeddings([query.query], organizationId);
           if (queryEmbedding?.[0]) {
             const vectorStr = formatVector(queryEmbedding[0]);
             const hybridSql = `

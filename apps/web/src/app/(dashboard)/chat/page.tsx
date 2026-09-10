@@ -217,7 +217,7 @@ export default function ChatPage() {
         const response = await fetch(`/api/v1/conversations/${conversationId}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: selectedProvider, model: selectedModel || "openai/gpt-4o", message: content }),
+          body: JSON.stringify({ provider: selectedProvider, model: selectedModel, message: content }),
         });
         if (!response.ok) {
           throw new Error(`El servidor respondió con estado ${response.status}`);

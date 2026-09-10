@@ -1,6 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { RAGService, chunkText } from "./rag.service";
 import { PrismaService } from "../../common/database/prisma.service";
+import { CryptoService } from "../../common/crypto.service";
 import type { RAGQuery, PaginationParams, CorrelationId, OrgId, ProjectId } from "@inverai/contracts";
 import { DataClassification } from "@inverai/contracts";
 
@@ -69,7 +70,7 @@ describe("RAGService (real)", () => {
   beforeEach(async () => {
     prisma = mockPrisma();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [RAGService, { provide: PrismaService, useValue: prisma }],
+      providers: [RAGService, { provide: PrismaService, useValue: prisma }, CryptoService],
     }).compile();
     service = module.get(RAGService);
   });

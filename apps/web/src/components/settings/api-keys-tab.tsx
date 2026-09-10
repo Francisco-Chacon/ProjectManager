@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Eye, EyeOff, Plus, Trash2, Key } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
@@ -112,6 +112,7 @@ export function ApiKeysTab() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Agregar proveedor</DialogTitle>
+              <DialogDescription>Configurar la API key de un proveedor externo</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 pt-4">
               <div className="space-y-2">

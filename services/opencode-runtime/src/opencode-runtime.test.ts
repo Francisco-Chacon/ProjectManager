@@ -115,9 +115,12 @@ void describe("routeModelByProvider", () => {
     assert.equal(routeModelByProvider("openai/gpt-5", "openai"), "openai/gpt-5");
   });
 
-  void it("defaults to openrouter when provider unknown", () => {
-    assert.equal(routeModelByProvider("some/model", "unknown"), "openrouter/some/model");
-    assert.equal(routeModelByProvider("gpt-4o", undefined), "openrouter/gpt-4o");
+  void it("throws when provider is unknown", () => {
+    assert.throws(() => routeModelByProvider("some/model", "unknown"), /No se pudo resolver el proveedor/);
+  });
+
+  void it("throws when provider is missing", () => {
+    assert.throws(() => routeModelByProvider("gpt-4o", undefined), /No se pudo resolver el proveedor/);
   });
 });
 

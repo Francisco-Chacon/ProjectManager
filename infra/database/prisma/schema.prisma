@@ -562,7 +562,7 @@ model Provider {
   id             String   @id @default(uuid())
   organizationId String   @map("organization_id")
   name           String
-  baseUrl        String   @map("base_url")
+  baseUrl        String?  @map("base_url")
   apiKeyEncrypted Bytes?   @map("api_key_encrypted")
   config         Json     @default("{}")
   status         String   @default("active")

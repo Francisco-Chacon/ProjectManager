@@ -1,9 +1,9 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import {
   TaskOrchestratorService,
-  GIT_HOSTING_PORT_TOKEN,
   RUNTIME_PORT_TOKEN,
 } from "./task-orchestrator.service";
+import { GitProviderRegistry } from "./git-provider.registry";
 import { EventService } from "./event.service";
 import { RedisLockService } from "./redis-lock.service";
 import { CheckpointService } from "../checkpoint/checkpoint.service";
@@ -11,6 +11,7 @@ import { BudgetService } from "../budgets/budget.service";
 import { NotificationService } from "../notifications/notification.service";
 import { SettingsService } from "../settings/settings.service";
 import { GitHubUserTokenSource } from "../user-provider-keys/github-token-source";
+import { CryptoService } from "../../common/crypto.service";
 import { PrismaService } from "../../common/database/prisma.service";
 import type {
   AgentRuntimePort,
@@ -251,7 +252,7 @@ describe("TaskOrchestratorService", () => {
         { provide: PrismaService, useValue: prisma },
         { provide: RedisLockService, useValue: lock },
         { provide: CheckpointService, useValue: mockCheckpoint() },
-        { provide: GIT_HOSTING_PORT_TOKEN, useValue: github },
+        { provide: GitProviderRegistry, useValue: { resolve: jest.fn().mockResolvedValue(github) } },
         { provide: RUNTIME_PORT_TOKEN, useValue: runtime },
         { provide: BudgetService, useValue: budget },
         {
@@ -265,6 +266,10 @@ describe("TaskOrchestratorService", () => {
         {
           provide: GitHubUserTokenSource,
           useValue: { resolve: jest.fn().mockResolvedValue(null), store: jest.fn(), revoke: jest.fn() },
+        },
+        {
+          provide: CryptoService,
+          useValue: { decrypt: jest.fn().mockReturnValue(""), encrypt: jest.fn().mockReturnValue(Buffer.from("")), mask: jest.fn().mockReturnValue("****") },
         },
       ],
     }).compile();

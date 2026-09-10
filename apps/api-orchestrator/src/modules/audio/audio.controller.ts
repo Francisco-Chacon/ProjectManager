@@ -3,7 +3,6 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiConsumes, ApiBody } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { AudioService } from "./audio.service";
-import { AI_DEFAULTS } from "../../common/ai-config";
 import { TranscribeAudioDto } from "./dto/transcribe-audio.dto";
 import type { CorrelationId } from "@inverai/contracts";
 
@@ -55,7 +54,7 @@ export class AudioController {
       language: result.language,
       durationSeconds: result.durationSeconds,
       segments: result.segments,
-      model: dto.model ?? AI_DEFAULTS.transcription,
+      model: dto.model,
     };
   }
 }
