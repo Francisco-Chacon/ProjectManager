@@ -14,31 +14,46 @@ git clone <repo-url> && cd InverAI
 pnpm install
 ```
 
-## 2. Iniciar la plataforma
+## 2. Iniciar la plataforma (desarrollo)
 
 ```bash
-docker compose -f infra/docker/docker-compose.yml up -d
+docker compose up -d
 ```
 
-Esto levanta 18 servicios en 5 redes aisladas: API, frontend, base de datos, Redis, MinIO, agentes, sandbox, monitoreo.
+> Desde la raíz del repo, `docker compose` incluye automáticamente
+> `infra/docker/docker-compose.yml` (vía el archivo raíz `docker-compose.yml`).
+> También funciona el comando explícito equivalente:
+> `docker compose -f infra/docker/docker-compose.yml up -d`.
 
-## 3. Ejecutar migraciones
+Esto levanta los servicios en 5 redes aisladas (API, frontend, base de datos,
+Redis, MinIO, agentes, sandbox, monitoreo) **y aplica automáticamente**:
+
+1. **Migración de la base** (`api-migrate`): habilita la extensión `pgvector`
+   y sincroniza el schema de Prisma (idempotente).
+2. **Seed de datos demo** (`api-seed`): crea usuarios, roles, proyectos y
+   configuración de ejemplo (idempotente, usa `upsert`).
+3. **Bucket de MinIO** (`minio-init`): crea y deja privado el bucket inicial.
+
+No se requieren pasos manuales adicionales para tener la plataforma operativa.
+
+## 3. Iniciar la plataforma (producción)
 
 ```bash
-docker exec inverai-postgres psql -U inverai -d inverai \
-  -f infra/database/prisma/migrations/017_source_target_branch.sql
+# 1) Construir las imágenes de producción
+docker compose -f infra/docker/docker-compose.prod.yml build
 
-docker exec inverai-postgres psql -U inverai -d inverai \
-  -f infra/database/prisma/migrations/018_add_memberships_and_environments.sql
+# 2) Aplicar migraciones (explícito, no automático en prod)
+docker compose -f infra/docker/docker-compose.prod.yml run --rm api-migrate
+
+# 3) Levantar
+docker compose -f infra/docker/docker-compose.prod.yml up -d
 ```
 
-## 4. Sembrar datos iniciales
+> El compose de producción (`docker-compose.prod.yml`) es standalone: usa
+> imágenes compiladas `:latest`, no hace build en `up`, y **no** corre
+> migraciones/seed automáticos (se aplican explícitamente o en CI/CD).
 
-```bash
-cd infra/database && npx prisma db seed
-```
-
-## 5. Verificar
+## 4. Verificar
 
 ```bash
 curl http://localhost:4000/api/v1/health
@@ -70,17 +85,17 @@ curl http://localhost:4000/api/v1/health
 ## Detener
 
 ```bash
-docker compose -f infra/docker/docker-compose.yml down
+docker compose down
 ```
 
 ## Solución de problemas
 
 | Problema | Solución |
 |----------|----------|
-| Contenedores no arrancan | `docker compose -f infra/docker/docker-compose.yml down -v && docker compose -f infra/docker/docker-compose.yml up -d` |
+| Contenedores no arrancan | `docker compose down -v && docker compose up -d` |
 | API no responde | `docker logs inverai-api-orchestrator --tail 30` |
 | "API key not configured" | Ir a Ajustes → API Keys y configurar OpenRouter |
-| Jaeger no arranca | `docker compose -f infra/docker/docker-compose.yml up -d jaeger` |
+| Jaeger no arranca | `docker compose up -d jaeger` |
 | Error de login | Limpiar cookies del navegador y recargar |
 
 ---

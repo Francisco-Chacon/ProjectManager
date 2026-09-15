@@ -1,76 +1,28 @@
 # =============================================================================
-# InverAI Platform — Docker Compose (PRODUCTION OVERRIDES)
+# InverAI Platform — Docker Compose de PRODUCCIÓN (standalone)
 # =============================================================================
-# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# USO (desde la raíz del repo):
+#   docker compose -f infra/docker/docker-compose.prod.yml up -d
+#
+# NOTA: este archivo es STANDALONE: contiene redes, volúmenes y servicios
+# propios. No depende de docker-compose.yml (dev). A diferencia del dev:
+#   - usa imágenes compiladas :latest (NO hace build en tiempo de up)
+#   - NO corre migraciones/seed automáticos (se aplican en CI/CD o manual)
+#   - sin monitoreo dev (Jaeger/Grafana/Prometheus locales)
+#   - redes internas marcadas internal:true donde aplica
+#   - redis con requirepass
+#
+# Antes de desplegar:
+#   docker compose -f infra/docker/docker-compose.prod.yml build
+#   docker compose -f infra/docker/docker-compose.prod.yml run --rm api-migrate
+#   docker compose -f infra/docker/docker-compose.prod.yml up -d
+#
+# NO desplegar automáticamente a producción. Requiere revisión y aprobación
+# humana (ver AGENTS.md, reglas innegociables).
 # =============================================================================
 
-services:
-  postgres:
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-inverai}
-    networks:
-      - datos
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  redis:
-    restart: always
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
-    networks:
-      - datos
-    volumes:
-      - redis_data:/data
-
-  minio:
-    restart: always
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    networks:
-      - datos
-    volumes:
-      - minio_data:/data
-
-  api-orchestrator:
-    image: inverai/api-orchestrator:latest
-    restart: always
-    environment:
-      NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-inverai}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      MINIO_ENDPOINT: minio
-      MINIO_PORT: "9000"
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
-      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-    networks:
-      - aplicacion
-      - datos
-    ports:
-      - "127.0.0.1:4000:4000"
-    depends_on:
-      - postgres
-      - redis
-
-  web:
-    image: inverai/web:latest
-    restart: always
-    environment:
-      NODE_ENV: production
-      API_UPSTREAM_URL: http://api-orchestrator:4000
-    networks:
-      - exposicion
-      - aplicacion
-    ports:
-      - "127.0.0.1:3000:3000"
-    depends_on:
-      - api-orchestrator
-
+# ─── REDES ────────────────────────────────────────────────────────────────────
 networks:
   exposicion:
     name: inverai_exposicion
@@ -83,6 +35,7 @@ networks:
     driver: bridge
     internal: true
 
+# ─── VOLÚMENES ────────────────────────────────────────────────────────────────
 volumes:
   postgres_data:
     name: inverai_postgres_data
@@ -90,3 +43,211 @@ volumes:
     name: inverai_redis_data
   minio_data:
     name: inverai_minio_data
+  upload_data:
+    name: inverai_upload_data
+
+# ─── SERVICIOS ────────────────────────────────────────────────────────────────
+services:
+
+  # ── WEB (Next.js Frontend) ─────────────────────────────────────────────────
+  web:
+    image: inverai/web:latest
+    container_name: inverai-web
+    networks:
+      - exposicion
+      - aplicacion
+    expose:
+      - "3000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - NODE_ENV=production
+      - API_UPSTREAM_URL=http://api-orchestrator:4000
+    restart: always
+    depends_on:
+      api-orchestrator:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── API-ORCHESTRATOR (NestJS Backend) ───────────────────────────────────────
+  api-orchestrator:
+    image: inverai/api-orchestrator:latest
+    container_name: inverai-api-orchestrator
+    networks:
+      - aplicacion
+      - datos
+    expose:
+      - "4000"
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-inverai}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - GITHUB_APP_ID=${GITHUB_APP_ID}
+      - GITHUB_APP_PRIVATE_KEY=${GITHUB_APP_PRIVATE_KEY}
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - UPLOAD_DIR=/uploads
+    env_file:
+      - ../../.env
+    volumes:
+      - upload_data:/uploads
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ── API-MIGRATE (one-shot, bajo demanda / CI) ───────────────────────────────
+  # NO corre automáticamente en `up -d` de producción. Se ejecuta explícitamente:
+  #   docker compose -f infra/docker/docker-compose.prod.yml run --rm api-migrate
+  api-migrate:
+    image: inverai/api-orchestrator:latest
+    container_name: inverai-api-migrate
+    networks:
+      - datos
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-inverai}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "printf 'CREATE EXTENSION IF NOT EXISTS vector;' | pnpm --filter @inverai/database exec prisma db execute --url \"$DATABASE_URL\" --stdin && pnpm --filter @inverai/database exec prisma db push --schema=prisma/schema.prisma"]
+    restart: "no"
+    profiles:
+      - migrate
+
+  # ── POSTGRES (PostgreSQL + pgvector) ────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: inverai-postgres
+    networks:
+      - datos
+    expose:
+      - "5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-inverai}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-inverai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── REDIS ───────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: inverai-redis
+    networks:
+      - datos
+    expose:
+      - "6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # ── MINIO (Object Storage) ──────────────────────────────────────────────────
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    container_name: inverai-minio
+    networks:
+      - datos
+    expose:
+      - "9000"
+      - "9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── MINIO-INIT (crea bucket inicial) ────────────────────────────────────────
+  minio-init:
+    image: minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    container_name: inverai-minio-init
+    networks:
+      - datos
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      echo 'Esperando a MinIO...';
+      until mc alias set inverai-minio http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} 2>/dev/null; do
+        sleep 2;
+      done;
+      mc mb --ignore-existing inverai-minio/inverai;
+      mc anonymous set private inverai-minio/inverai;
+      echo 'Bucket inverai listo.';
+      exit 0;
+      "
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "1"

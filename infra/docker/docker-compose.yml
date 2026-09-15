@@ -1,12 +1,21 @@
 # =============================================================================
-# InverAI Platform — Docker Compose (LOCAL DEVELOPMENT ONLY)
+# InverAI Platform — Docker Compose de DESARROLLO LOCAL
 # =============================================================================
+#
+# USO:
+#   docker compose up -d          # desde la raíz (incluye este archivo)
+#   docker compose -f infra/docker/docker-compose.yml up -d   # explícito
 #
 # ESTE ARCHIVO ES EXCLUSIVO PARA DESARROLLO LOCAL Y PRUEBAS.
 # NO DESPLEGAR EN PRODUCCIÓN.
 #
 # Secretos: definidos en archivos .env (gitignored). Ver .env.example para
 # valores de referencia. Nunca commitear secretos reales.
+#
+# Bootstrap automático (no requiere pasos manuales):
+#   - api-migrate habilita la extensión vector y sincroniza el schema (db push, idempotente)
+#   - api-seed siembra datos de demo (upsert, idempotente)
+#   - minio-init crea el bucket privado
 #
 # Redes (5 redes aisladas según spec):
 #   exposicion  — reverse-proxy + web (única con puertos al host)
@@ -59,47 +68,6 @@ volumes:
 
 # ─── SERVICIOS ────────────────────────────────────────────────────────────────
 services:
-
-  # ── REVERSE-PROXY ───────────────────────────────────────────────────────────
-  # Desactivado en demo-local: Nginx en el host maneja TLS y reverse proxy.
-  # reverse-proxy:
-  #   image: traefik:v3.2.0
-  #   container_name: inverai-reverse-proxy
-  #   networks:
-  #     - exposicion
-  #     - aplicacion
-  #   ports:
-  #     - "80:80"
-  #     - "443:443"
-  #   command:
-  #     - "--api.insecure=false"
-  #     - "--providers.file.directory=/certs"
-  #     - "--providers.file.watch=true"
-  #     - "--entrypoints.web.address=:80"
-  #     - "--entrypoints.websecure.address=:443"
-  #     - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-  #     - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-  #     - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
-  #     - "--log.level=DEBUG"
-  #   volumes:
-  #     - /var/run/docker.sock:/var/run/docker.sock:ro
-  #     - ./certs:/certs:ro
-  #   restart: unless-stopped
-  #   logging:
-  #     driver: "json-file"
-  #     options:
-  #       max-size: "10m"
-  #       max-file: "3"
-  #   healthcheck:
-  #     test: ["CMD", "traefik", "healthcheck", "--ping"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 3
-  #     start_period: 10s
-  #   labels:
-  #     - "traefik.enable=true"
-  #     - "traefik.http.routers.dashboard.rule=Host(`traefik.inverai.local`)"
-  #     - "traefik.http.routers.dashboard.service=api@internal"
 
   # ── WEB (Next.js Frontend) ─────────────────────────────────────────────────
   web:
@@ -182,6 +150,10 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+      api-migrate:
+        condition: service_completed_successfully
+      api-seed:
+        condition: service_completed_successfully
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -194,6 +166,42 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  # ── API-MIGRATE (one-shot Prisma migration) ──────────────────────────────────
+  # Corre automáticamente en cada `docker compose up -d`.
+  # Usa `db push` (idempotente): sincroniza el schema de Prisma. Primero
+  # habilita la extensión `vector` (necesaria para los campos Unsupported vector).
+  # Este proyecto usa archivos .sql planos (no carpetas de migración de Prisma),
+  # por lo que `migrate deploy` no aplica y `db push` es el mecanismo correcto.
+  # NO usar `db push --accept-data-loss` (puede dropear datos en silencio).
+  api-migrate:
+    image: inverai/api-orchestrator:dev
+    container_name: inverai-api-migrate
+    networks:
+      - datos
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "printf 'CREATE EXTENSION IF NOT EXISTS vector;' | pnpm --filter @inverai/database exec prisma db execute --url \"$$DATABASE_URL\" --stdin && pnpm --filter @inverai/database exec prisma db push --schema=prisma/schema.prisma"]
+    restart: "no"
+
+  # ── API-SEED (one-shot Prisma seed) ─────────────────────────────────────────
+  # Corre automáticamente tras la migración. Es idempotente (usa upsert), así
+  # que es seguro re-ejecutarlo en cada `docker compose up -d`.
+  api-seed:
+    image: inverai/api-orchestrator:dev
+    container_name: inverai-api-seed
+    networks:
+      - datos
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      api-migrate:
+        condition: service_completed_successfully
+    command: ["sh", "-c", "pnpm --filter @inverai/database exec prisma generate --schema=prisma/schema.prisma && pnpm --filter @inverai/database db:seed"]
+    restart: "no"
 
   # ── WHISPER-SERVICE (Local Whisper.cpp — transcripción gratuita) ──────────────
   whisper-service:
@@ -559,10 +567,6 @@ services:
     container_name: inverai-minio
     networks:
       - datos
-    # Puertos comentados — expuestos solo en docker-compose.override.yml
-    # ports:
-    #   - "9000:9000"
-    #   - "9001:9001"
     environment:
       - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
@@ -779,21 +783,3 @@ services:
       options:
         max-size: "5m"
         max-file: "1"
-
-  # ── API-MIGRATE (one-shot Prisma migration) ──────────────────────────────────
-  api-migrate:
-    image: inverai/api-orchestrator:dev
-    container_name: inverai-api-migrate
-    networks:
-      - datos
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    env_file:
-      - ../../.env.demo-local
-    depends_on:
-      postgres:
-        condition: service_healthy
-    command: ["sh", "-c", "pnpm --filter @inverai/database exec prisma db push --accept-data-loss"]
-    restart: "no"
-    profiles:
-      - migrate
